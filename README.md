@@ -47,6 +47,7 @@ Aucune installation ni build nécessaire :
 - Les parcours ajoutés sont disponibles partout (nouvelle partie, invitations, défis) et gérables dans **Profil → Mes parcours**
 - Sources : sites officiels des clubs et cartes de score officielles Migros (PDF), souslepar.com, flyawaygolf.com, offcourse.co, allsquaregolf.com, provisualizer.com, golfclub-oberkirch.ch, golfify.io, 1golf.eu
 - Ratings officiels issus des tables de Course Handicap fournies : Holzhäusern/Zugersee 2019 (Blancs CR 71.9/Slope 133), Bern-Moossee 2026 (CR 73.5/Slope 132), Signal de Bougy hommes (CR 68.4/Slope 123). Les départs Jaunes/Bleus/Rouges existent aussi dans ces tables.
+- Signal de Bougy : par, SI et distances (départ Blancs, 5433 m) issus de la carte de score officielle fournie ; totaux Out 2620 / In 2813 vérifiés.
 - Golfpark Oberkirch — 18 Panorama : ratings officiels connus (hommes Blancs CR 71.8 / Par 71 / Slope 139) mais données trou par trou pas encore intégrées ; seul le Campus 9 trous est jouable, départ Jaunes.
 - Réserves de données : Les Brocards (par, distances, CR/Slope mais SI par trou non publié) ; distances Otelfingen/Moossee/Waldkirch/Holzhäusern converties des yards (× 0,9144). Les données manquantes pourront être complétées avec les cartulaires fournis.
 

@@ -36,17 +36,19 @@ Aucune installation ni build nécessaire :
 | Golf Club Esery — Sacconay | Reignier-Esery, Haute-Savoie 🇫🇷 | 72 | 73.7 / 146 |
 | Golf & Country Club de Bossey | Bogève, Haute-Savoie 🇫🇷 | 71 | 72.2 / 135 |
 | Golfpark Otelfingen — Lägern | Otelfingen, Zurich 🇨🇭 | 72 | 73.3 / 133 |
-| Golfpark Moossee — Bern 18 | Moosseedorf, Berne 🇨🇭 | 72 | 73.2 / 133 |
-| Golfpark Holzhäusern — Zugersee | Holzhäusern, Zoug 🇨🇭 | 72 | — / 133 |
+| Golfpark Moossee — Bern 18 | Moosseedorf, Berne 🇨🇭 | 72 | 73.5 / 132 |
+| Golfpark Holzhäusern — Zugersee | Holzhäusern, Zoug 🇨🇭 | 72 | 71.9 / 133 |
 | Golfpark Waldkirch — Orange | Waldkirch, Saint-Gall 🇨🇭 | 71 | 70.9 / 133 |
-| Golfparc Signal de Bougy | Bougy-Villars, Vaud 🇨🇭 | 70 | 68.7 / 119 |
+| Golfparc Signal de Bougy | Bougy-Villars, Vaud 🇨🇭 | 70 | 68.4 / 123 |
 | Golfpark Oberkirch — Campus | Oberkirch, Lucerne 🇨🇭 | 32 (9 t) | — |
 
 - La carte de score affiche pour chaque trou : **par, handicap de trou, distance et coups reçus** (répartition EGA selon le SI)
 - **Ajouter un parcours** : nom, ville/région, 9 ou 18 trous, **par de chaque trou modifiable** avec par total calculé en direct
 - Les parcours ajoutés sont disponibles partout (nouvelle partie, invitations, défis) et gérables dans **Profil → Mes parcours**
 - Sources : sites officiels des clubs et cartes de score officielles Migros (PDF), souslepar.com, flyawaygolf.com, offcourse.co, allsquaregolf.com, provisualizer.com, golfclub-oberkirch.ch, golfify.io, 1golf.eu
-- Réserves de données : Les Brocards (par, distances, CR/Slope mais SI par trou non publié), Holzhäusern (CR non publié, slope officiel 133), Oberkirch (parcours Campus 9 trous, départ Jaunes) ; distances Otelfingen/Moossee/Waldkirch/Holzhäusern converties des yards (× 0,9144). Les données manquantes pourront être complétées avec les cartulaires fournis.
+- Ratings officiels issus des tables de Course Handicap fournies : Holzhäusern/Zugersee 2019 (Blancs CR 71.9/Slope 133), Bern-Moossee 2026 (CR 73.5/Slope 132), Signal de Bougy hommes (CR 68.4/Slope 123). Les départs Jaunes/Bleus/Rouges existent aussi dans ces tables.
+- Golfpark Oberkirch — 18 Panorama : ratings officiels connus (hommes Blancs CR 71.8 / Par 71 / Slope 139) mais données trou par trou pas encore intégrées ; seul le Campus 9 trous est jouable, départ Jaunes.
+- Réserves de données : Les Brocards (par, distances, CR/Slope mais SI par trou non publié) ; distances Otelfingen/Moossee/Waldkirch/Holzhäusern converties des yards (× 0,9144). Les données manquantes pourront être complétées avec les cartulaires fournis.
 
 ### Fonctionnalités premières
 - **Enregistrer ses cartes de score** — assistant en 3 étapes : parcours (4 parcours de démo dont un 9 trous), format (**amical, compétition, match-play**), puis saisie trou par trou avec steppers +/− et calcul **Stableford en direct** (points, brut, vs par). En match-play, on peut saisir aussi le score de l'adversaire : le résultat du match (« Victoire 3 up »…) est calculé automatiquement.

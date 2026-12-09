@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b6e4f" />
+  <title>Pitcher Golf — Le golf, simplement</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%E2%9B%B3%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="stage">
+    <div class="phone" id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-flag">⛳</span>
+          <span class="brand-name">Pitcher<em>golf</em></span>
+        </div>
+        <button class="bell" id="bellBtn" data-action="open-notifs" aria-label="Notifications">
+          <span class="ico" data-icon="bell"></span>
+          <span class="badge hidden" id="notifBadge"></span>
+        </button>
+      </header>
+
+      <main id="view" class="view"></main>
+
+      <nav class="bottomnav" id="bottomnav">
+        <button class="navbtn" data-nav="accueil" data-action="nav" aria-label="Accueil">
+          <span class="ico" data-icon="home"></span><span class="navlabel">Accueil</span>
+        </button>
+        <button class="navbtn" data-nav="stats" data-action="nav" aria-label="Statistiques">
+          <span class="ico" data-icon="chart"></span><span class="navlabel">Stats</span>
+        </button>
+        <button class="navbtn navbtn-play" data-nav="jouer" data-action="nav" aria-label="Nouvelle partie">
+          <span class="playdisc"><span class="ico" data-icon="flag"></span></span>
+          <span class="navlabel">Jouer</span>
+        </button>
+        <button class="navbtn" data-nav="amis" data-action="nav" aria-label="Amis">
+          <span class="ico" data-icon="users"></span><span class="navlabel">Amis</span>
+        </button>
+        <button class="navbtn" data-nav="profil" data-action="nav" aria-label="Profil">
+          <span class="ico" data-icon="user"></span><span class="navlabel">Profil</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <div id="modal-root" class="modal-root hidden"></div>
+  <div id="toast-root" class="toast-root"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/logic.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -3,13 +3,19 @@
    Stableford, match-play, statistiques, classement
    ============================================================ */
 
-/* Coups reçus sur un trou selon l'index (répartition simple) */
+/* Coups reçus sur un trou selon l'index.
+   Règle EGA : répartition par handicap de trou (SI) quand il est connu. */
 function strokesReceived(index, course, holeIdx) {
   var n = course.pars.length;
   var idx = Math.max(0, Math.round(index));
-  var base = Math.floor(idx / n);
+  if (course.hcp && course.hcp[holeIdx]) {
+    var base = Math.floor(idx / n);
+    var rem = idx % n;
+    return base + (course.hcp[holeIdx] <= rem ? 1 : 0);
+  }
+  var base2 = Math.floor(idx / n);
   var extra = idx % n;
-  return base + (holeIdx < extra ? 1 : 0);
+  return base2 + (holeIdx < extra ? 1 : 0);
 }
 
 /* Points Stableford d'un trou : net = coups - reçus ; net par = 2 pts */

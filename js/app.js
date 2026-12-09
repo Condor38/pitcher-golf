@@ -203,7 +203,7 @@ function acComputeTotal() {
 
 function acFormHtml() {
   var n = uiState.acHoles;
-  var template = n === 18 ? courseById("c1").pars : courseById("c4").pars;
+  var template = n === 18 ? courseById("gc1").pars : courseById("ac").pars;
   var cells = "";
   for (var i = 0; i < n; i++) {
     cells +=
@@ -567,7 +567,8 @@ function viewProfil() {
     html += '<div class="friend-card">' +
       '<div class="course-ico">' + ico("flag") + "</div>" +
       '<div class="friend-info"><div class="player-name">' + esc(c.name) + (c.custom ? ' <span class="pill">perso</span>' : "") + '</div>' +
-      '<div class="player-sub">Par ' + coursePar(c) + " · " + c.pars.length + " trous" + (c.city ? " · " + esc(c.city) : "") + "</div></div>" +
+      '<div class="player-sub">Par ' + coursePar(c) + " · " + c.pars.length + " trous" + (c.cr ? " · CR " + c.cr + " / Slope " + c.slope : "") + "</div>" +
+      '<div class="player-sub">' + (c.city ? esc(c.city) : "") + "</div></div>" +
       (c.custom ? '<button class="iconbtn" style="width:32px;height:32px" title="Supprimer" data-action="course-delete" data-id="' + c.id + '">' + ico("trash") + "</button>" : "") +
       "</div>";
   });
@@ -616,10 +617,12 @@ function viewScorecard() {
       '<button class="btn btn-ghost btn-block" style="margin-bottom:12px" data-action="add-course">＋ Ajouter un parcours</button>';
     getCourses().forEach(function (c) {
       var sel = wizard.courseId === c.id;
+      var rating = c.cr ? " · CR " + c.cr + " / Slope " + c.slope : "";
       html += '<div class="card course-card ' + (sel ? "selected" : "") + '" data-action="wiz-course" data-id="' + c.id + '">' +
         '<div class="course-ico">' + ico("flag") + "</div>" +
         '<div class="course-info"><div class="course-name">' + esc(c.name) + '</div>' +
-        '<div class="course-sub">Par ' + coursePar(c) + " · " + c.pars.length + " trous · " + esc(c.city) + '</div></div>' +
+        '<div class="course-sub">Par ' + coursePar(c) + " · " + c.pars.length + " trous" + rating + '</div>' +
+        '<div class="course-sub">' + esc(c.city) + "</div></div>" +
         '<div class="check">' + ico("check") + "</div></div>";
     });
     html += '<div style="margin-top:16px"><button class="btn btn-primary btn-lg btn-block" data-action="wiz-next">Continuer</button></div>';
@@ -678,9 +681,12 @@ function viewScorecard() {
     var rec = strokesReceived(me.index, course, h);
     var pts = stablefordHole(wizard.scores[h], par, rec);
     var ptsCls = pts >= 4 ? "p4" : pts >= 3 ? "p3" : pts === 0 ? "p0" : "";
+    var holeMeta = "Par " + par;
+    if (course.hcp && course.hcp[h]) holeMeta += " · Hcp " + course.hcp[h];
+    if (rec) holeMeta += " · +" + rec + " coup" + (rec > 1 ? "s" : "");
     html += '<div class="hole-row ' + (wizard.includeOpp && isMatch ? "has-opp" : "") + '">' +
-      '<div class="hole-num">N°' + (h + 1) + "<small>Par " + par + (rec ? " · +" + rec : "") + "</small></div>" +
-      '<div></div>' +
+      '<div class="hole-num">N°' + (h + 1) + "<small>" + holeMeta + "</small></div>" +
+      '<div class="hole-dist">' + (course.meters && course.meters[h] ? course.meters[h] + " m" : "") + "</div>" +
       '<div class="stepper"><button data-action="step" data-hole="' + h + '" data-dir="-1">−</button>' +
       '<span class="val">' + wizard.scores[h] + "</span>" +
       '<button data-action="step" data-hole="' + h + '" data-dir="1">+</button></div>' +

@@ -21,8 +21,21 @@ Aucune installation ni build nécessaire :
 - La création d'un compte part d'un historique vierge tout en gardant la communauté de démonstration
 
 ### Parcours
+- **6 parcours réels pré-intégrés** (Rhône-Alpes & Suisse) avec données officielles : **par et handicap (SI) de chaque trou, distances (m) du départ Blancs, CR et Slope** :
+
+| Parcours | Lieu | Par | CR / Slope |
+|---|---|---|---|
+| Golf Club de Genève | Vandœuvres, Suisse 🇨🇭 | 72 | 72.9 / 132 |
+| Golf Club de Lausanne | Lausanne, Suisse 🇨🇭 | 72 | 73.5 / 143 |
+| Crans-sur-Sierre — Sev. Ballesteros | Crans-Montana, Suisse 🇨🇭 | 71 | 72.2 / 140 |
+| Golf Domaine de Divonne | Divonne-les-Bains, Ain 🇫🇷 | 72 | 71.7 / 131 |
+| Evian Resort — Champions Course | Évian-les-Bains, Haute-Savoie 🇫🇷 | 72 | 71.8 / 145 |
+| Golf Club de Chamonix | Les Praz, Haute-Savoie 🇫🇷 | 72 | 71.4 / 125 |
+
+- La carte de score affiche pour chaque trou : **par, handicap de trou, distance et coups reçus** (répartition EGA selon le SI)
 - **Ajouter un parcours** : nom, ville/région, 9 ou 18 trous, **par de chaque trou modifiable** avec par total calculé en direct
 - Les parcours ajoutés sont disponibles partout (nouvelle partie, invitations, défis) et gérables dans **Profil → Mes parcours**
+- Sources : sites officiels des clubs, golfify.io, 1golf.eu, tableau slope officiel de Crans-sur-Sierre (distances arrondies yards → mètres pour Crans)
 
 ### Fonctionnalités premières
 - **Enregistrer ses cartes de score** — assistant en 3 étapes : parcours (4 parcours de démo dont un 9 trous), format (**amical, compétition, match-play**), puis saisie trou par trou avec steppers +/− et calcul **Stableford en direct** (points, brut, vs par). En match-play, on peut saisir aussi le score de l'adversaire : le résultat du match (« Victoire 3 up »…) est calculé automatiquement.

@@ -4,28 +4,78 @@
 
 var STORE_KEY = "pitchergolf.v1";
 
-/* ---------- Parcours de démonstration ---------- */
+/* ---------- Parcours intégrés ----------
+   Données réelles relevées sur les sites officiels et bases de scorecards
+   (golfify.io, sites des clubs, 1golf.eu). Distances du départ de référence. */
 var COURSES = [
   {
-    id: "c1",
-    name: "Golf de la Dombes",
-    city: "Ain — Auvergne-Rhône-Alpes",
-    pars: [4, 5, 3, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 3, 4, 5, 4, 4],
+    id: "gc1",
+    name: "Golf Club de Genève",
+    city: "Vandœuvres — Suisse 🇨🇭",
+    pars: [4, 4, 3, 4, 5, 4, 3, 5, 4, 4, 3, 4, 5, 4, 5, 4, 3, 4],
+    hcp: [17, 5, 9, 15, 13, 1, 7, 11, 3, 16, 18, 6, 8, 2, 4, 14, 12, 10],
+    meters: [292, 358, 163, 315, 443, 378, 196, 466, 389, 337, 180, 377, 512, 411, 513, 337, 160, 401],
+    teeName: "Blancs",
+    cr: 72.9,
+    slope: 132,
   },
   {
-    id: "c2",
-    name: "Golf du Forez",
-    city: "Loire — Auvergne-Rhône-Alpes",
-    pars: [5, 4, 3, 4, 4, 3, 5, 4, 3, 4, 5, 3, 4, 4, 3, 4, 4, 4],
+    id: "gc2",
+    name: "Golf Club de Lausanne",
+    city: "Lausanne — Suisse 🇨🇭",
+    pars: [4, 4, 3, 4, 4, 5, 4, 3, 5, 4, 3, 4, 5, 4, 4, 4, 3, 5],
+    hcp: [7, 5, 17, 3, 1, 9, 15, 11, 13, 2, 18, 12, 14, 4, 6, 8, 10, 16],
+    meters: [382, 379, 124, 396, 399, 502, 314, 184, 480, 401, 134, 320, 431, 364, 373, 365, 152, 497],
+    teeName: "Blancs",
+    cr: 73.5,
+    slope: 143,
   },
   {
-    id: "c3",
-    name: "Golf des Volcans",
-    city: "Puy-de-Dôme — Auvergne-Rhône-Alpes",
-    pars: [4, 4, 5, 3, 4, 4, 3, 5, 4, 5, 4, 4, 4, 3, 5, 4, 4, 4],
+    id: "gc3",
+    name: "Crans-sur-Sierre — Sev. Ballesteros",
+    city: "Crans-Montana — Suisse 🇨🇭",
+    pars: [4, 5, 4, 4, 3, 4, 4, 3, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5],
+    hcp: [7, 3, 13, 11, 17, 1, 9, 15, 5, 8, 4, 16, 2, 10, 6, 18, 12, 14],
+    meters: [410, 499, 376, 376, 174, 405, 403, 144, 405, 354, 359, 143, 465, 369, 331, 139, 335, 509],
+    teeName: "Blancs",
+    cr: 72.2,
+    slope: 140,
   },
   {
-    id: "c4",
+    id: "gc4",
+    name: "Golf Domaine de Divonne",
+    city: "Divonne-les-Bains, Ain 🇫🇷",
+    pars: [3, 4, 4, 4, 3, 5, 5, 5, 4, 3, 4, 3, 5, 5, 4, 3, 5, 3],
+    hcp: [9, 15, 3, 1, 5, 13, 7, 17, 11, 12, 8, 6, 2, 4, 18, 14, 16, 10],
+    meters: [132, 286, 322, 333, 156, 425, 417, 403, 317, 125, 349, 176, 476, 482, 258, 158, 396, 190],
+    teeName: "Blancs",
+    cr: 71.7,
+    slope: 131,
+  },
+  {
+    id: "gc5",
+    name: "Evian Resort — Champions Course",
+    city: "Évian-les-Bains, Haute-Savoie 🇫🇷",
+    pars: [4, 3, 4, 4, 3, 4, 5, 3, 5, 4, 4, 4, 5, 3, 5, 3, 4, 5],
+    hcp: [1, 17, 7, 3, 5, 4, 11, 16, 12, 6, 9, 2, 18, 14, 10, 13, 8, 15],
+    meters: [414, 162, 354, 417, 186, 397, 541, 194, 505, 404, 339, 425, 483, 226, 519, 139, 334, 471],
+    teeName: "Blancs",
+    cr: 71.8,
+    slope: 145,
+  },
+  {
+    id: "gc6",
+    name: "Golf Club de Chamonix",
+    city: "Les Praz-de-Chamonix, Haute-Savoie 🇫🇷",
+    pars: [4, 4, 3, 4, 5, 5, 4, 3, 4, 4, 3, 5, 3, 5, 4, 4, 5, 3],
+    hcp: [3, 9, 15, 11, 13, 7, 1, 17, 5, 6, 16, 12, 18, 4, 8, 2, 10, 14],
+    meters: [362, 339, 131, 370, 462, 505, 382, 142, 380, 337, 122, 479, 118, 515, 293, 361, 434, 165],
+    teeName: "Blancs",
+    cr: 71.4,
+    slope: 125,
+  },
+  {
+    id: "ac",
     name: "Pitcher Academy",
     city: "Parcours compact 9 trous",
     pars: [4, 3, 5, 4, 3, 4, 4, 3, 5],
@@ -92,10 +142,13 @@ function daysAhead(n, hour) {
 }
 
 function seedState() {
-  var c1 = courseById("c1");
-  var c2 = courseById("c2");
-  var c3 = courseById("c3");
-  var c4 = courseById("c4");
+  var gc1 = courseById("gc1");
+  var gc2 = courseById("gc2");
+  var gc3 = courseById("gc3");
+  var gc4 = courseById("gc4");
+  var gc5 = courseById("gc5");
+  var gc6 = courseById("gc6");
+  var ac = courseById("ac");
 
   var players = [
     { id: "me", name: "Alex Martin", index: 14.2, color: "#0b6e4f", isPro: false },
@@ -114,16 +167,16 @@ function seedState() {
   var suggestionIds = ["u9", "u10"];
 
   var rounds = [
-    { id: "r1", userId: "me", courseId: "c1", type: "competition", date: daysAgo(3), scores: genScores(101, c1, 3, 1.4), oppScores: null },
-    { id: "r2", userId: "me", courseId: "c4", type: "amical", date: daysAgo(7), scores: genScores(102, c4, 1, 1.2), oppScores: null },
-    { id: "r3", userId: "u2", courseId: "c2", type: "competition", date: daysAgo(5), scores: genScores(103, c2, -1, 1.1), oppScores: null },
-    { id: "r4", userId: "u5", courseId: "c1", type: "competition", date: daysAgo(5), scores: genScores(104, c1, -2, 1.0), oppScores: null },
-    { id: "r5", userId: "u3", courseId: "c1", type: "amical", date: daysAgo(4), scores: genScores(105, c1, 5, 1.6), oppScores: null },
-    { id: "r6", userId: "u7", courseId: "c3", type: "competition", date: daysAgo(6), scores: genScores(106, c3, -3, 0.9), oppScores: null },
-    { id: "r7", userId: "me", courseId: "c2", type: "matchplay", date: daysAgo(10), scores: genScores(107, c2, 2, 1.5), oppScores: genOppScores(107, c2, 3, 1.5), oppId: "u3" },
-    { id: "r8", userId: "u6", courseId: "c4", type: "amical", date: daysAgo(8), scores: genScores(108, c4, 3, 1.3), oppScores: null },
-    { id: "r9", userId: "u2", courseId: "c4", type: "amical", date: daysAgo(12), scores: genScores(109, c4, 0, 1.0), oppScores: null },
-    { id: "r10", userId: "me", courseId: "c3", type: "amical", date: daysAgo(16), scores: genScores(110, c3, 4, 1.5), oppScores: null },
+    { id: "r1", userId: "me", courseId: "gc4", type: "competition", date: daysAgo(3), scores: genScores(101, gc4, 3, 1.4), oppScores: null },
+    { id: "r2", userId: "me", courseId: "ac", type: "amical", date: daysAgo(7), scores: genScores(102, ac, 1, 1.2), oppScores: null },
+    { id: "r3", userId: "u2", courseId: "gc1", type: "competition", date: daysAgo(5), scores: genScores(103, gc1, -1, 1.1), oppScores: null },
+    { id: "r4", userId: "u5", courseId: "gc6", type: "competition", date: daysAgo(5), scores: genScores(104, gc6, -2, 1.0), oppScores: null },
+    { id: "r5", userId: "u3", courseId: "gc4", type: "amical", date: daysAgo(4), scores: genScores(105, gc4, 5, 1.6), oppScores: null },
+    { id: "r6", userId: "u7", courseId: "gc5", type: "competition", date: daysAgo(6), scores: genScores(106, gc5, -3, 0.9), oppScores: null },
+    { id: "r7", userId: "me", courseId: "gc2", type: "matchplay", date: daysAgo(10), scores: genScores(107, gc2, 2, 1.5), oppScores: genOppScores(107, gc2, 3, 1.5), oppId: "u3" },
+    { id: "r8", userId: "u6", courseId: "ac", type: "amical", date: daysAgo(8), scores: genScores(108, ac, 3, 1.3), oppScores: null },
+    { id: "r9", userId: "u2", courseId: "ac", type: "amical", date: daysAgo(12), scores: genScores(109, ac, 0, 1.0), oppScores: null },
+    { id: "r10", userId: "me", courseId: "gc3", type: "amical", date: daysAgo(16), scores: genScores(110, gc3, 4, 1.5), oppScores: null },
   ];
 
   var posts = [
@@ -136,32 +189,32 @@ function seedState() {
 
   var invites = [
     {
-      id: "i1", fromId: "u3", toIds: ["me"], courseId: "c1",
-      date: daysAhead(2, 9), message: "Départ 9h30, on se fait la Dombes ?",
-      status: "pending", date: daysAhead(2, 9),
+      id: "i1", fromId: "u3", toIds: ["me"], courseId: "gc4",
+      date: daysAhead(2, 9), message: "Départ 9h30, on se fait Divonne ?",
+      status: "pending",
     },
     {
-      id: "i2", fromId: "me", toIds: ["u2", "u5"], courseId: "c4",
+      id: "i2", fromId: "me", toIds: ["u2", "u5"], courseId: "ac",
       date: daysAhead(5, 14), message: "Petit tour à l'académie dans la semaine ?",
       status: "pending",
     },
     {
-      id: "i3", fromId: "u6", toIds: ["me"], courseId: "c2",
-      date: daysAhead(1, 15), message: "Partie tranquille au Forez ?",
+      id: "i3", fromId: "u6", toIds: ["me"], courseId: "gc2",
+      date: daysAhead(1, 15), message: "Partie tranquille à Lausanne ?",
       status: "accepted",
     },
   ];
 
   var challenges = [
-    { id: "ch1", fromId: "u2", toId: "me", courseId: "c1", status: "pending", date: daysAgo(1) },
-    { id: "ch2", fromId: "me", toId: "u5", courseId: "c2", status: "accepted", date: daysAgo(2) },
+    { id: "ch1", fromId: "u2", toId: "me", courseId: "gc4", status: "pending", date: daysAgo(1) },
+    { id: "ch2", fromId: "me", toId: "u5", courseId: "gc1", status: "accepted", date: daysAgo(2) },
   ];
 
   var notifications = [
-    { id: "n1", type: "invite", emoji: "📅", text: "<b>Maxime</b> t'a envoyé une demande de partie au Golf de la Dombes.", date: daysAgo(1, 9), read: false },
-    { id: "n2", type: "defi", emoji: "⚔️", text: "<b>Léa</b> te défie en match-play au Golf de la Dombes !", date: daysAgo(1, 12), read: false },
+    { id: "n1", type: "invite", emoji: "📅", text: "<b>Maxime</b> t'a envoyé une demande de partie au Golf Domaine de Divonne.", date: daysAgo(1, 9), read: false },
+    { id: "n2", type: "defi", emoji: "⚔️", text: "<b>Léa</b> te défie en match-play à Divonne !", date: daysAgo(1, 12), read: false },
     { id: "n3", type: "reaction", emoji: "🔥", text: "<b>Thomas</b> et 3 autres ont réagi à ton dernier score.", date: daysAgo(2, 18), read: false },
-    { id: "n4", type: "score", emoji: "⛳", text: "<b>Emma</b> a signé 39 points en compétition aux Volcans.", date: daysAgo(6, 20), read: true },
+    { id: "n4", type: "score", emoji: "⛳", text: "<b>Emma</b> a signé 39 points en compétition à l'Evian Resort.", date: daysAgo(6, 20), read: true },
   ];
 
   return {

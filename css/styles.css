@@ -623,3 +623,42 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
 .legend { display: flex; gap: 14px; margin-top: 10px; font-size: 11px; color: var(--ink-soft); font-weight: 600; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+/* ---------- Connexion / inscription ---------- */
+.auth-hero { text-align: center; padding: 26px 10px 20px; }
+.auth-logo {
+  width: 76px; height: 76px;
+  margin: 0 auto 12px;
+  border-radius: 24px;
+  display: grid; place-items: center;
+  font-size: 36px;
+  background: linear-gradient(140deg, var(--green-700), var(--green-600));
+  box-shadow: 0 14px 30px rgba(14, 138, 99, 0.4);
+}
+.auth-name { font-size: 26px; font-weight: 800; letter-spacing: -0.3px; color: var(--green-900); }
+.auth-name em { font-style: normal; font-weight: 500; color: var(--ink-soft); }
+.auth-tag { font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
+.auth-note { font-size: 12px; color: var(--ink-faint); text-align: center; margin: 12px 4px 4px; }
+.auth-demo { margin-top: 10px; }
+
+/* ---------- Formulaire d'ajout de parcours ---------- */
+.par-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.parcell {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: #f6faf7;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 2px 4px;
+}
+.parcell span { font-size: 9.5px; font-weight: 700; color: var(--ink-faint); }
+.parcell select {
+  border: none; background: transparent;
+  font-size: 12.5px; font-weight: 700; color: var(--green-800);
+  outline: none; width: 100%; text-align: center; cursor: pointer;
+}
+.ac-total { margin-top: 12px; font-size: 13.5px; color: var(--ink-soft); }
+.ac-total b { color: var(--green-800); font-size: 15px; }

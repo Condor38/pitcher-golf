@@ -14,6 +14,16 @@ Aucune installation ni build nécessaire :
 
 ## ✨ Fonctionnalités (périmètre « versions de base » du business plan)
 
+### Connexion
+- **Écran d'accueil avec inscription** : nom, prénom, adresse e-mail, pseudo, mot de passe (stocké haché en local — pas de backend en V1)
+- **Connexion** par pseudo ou e-mail, déconnexion, session persistante
+- **Mode démonstration** pour explorer l'app avec des données d'exemple sans créer de compte
+- La création d'un compte part d'un historique vierge tout en gardant la communauté de démonstration
+
+### Parcours
+- **Ajouter un parcours** : nom, ville/région, 9 ou 18 trous, **par de chaque trou modifiable** avec par total calculé en direct
+- Les parcours ajoutés sont disponibles partout (nouvelle partie, invitations, défis) et gérables dans **Profil → Mes parcours**
+
 ### Fonctionnalités premières
 - **Enregistrer ses cartes de score** — assistant en 3 étapes : parcours (4 parcours de démo dont un 9 trous), format (**amical, compétition, match-play**), puis saisie trou par trou avec steppers +/− et calcul **Stableford en direct** (points, brut, vs par). En match-play, on peut saisir aussi le score de l'adversaire : le résultat du match (« Victoire 3 up »…) est calculé automatiquement.
 - **Statistiques** — parties jouées, score moyen vs par, moyenne Stableford, record, graphique des 8 dernières parties, répartition par parcours, historique complet.
@@ -40,9 +50,9 @@ pitcher-golf/
 ├── index.html        # Structure & navigation
 ├── css/styles.css    # Design system (cartes, segments, steppers, modales…)
 └── js/
-    ├── data.js       # Données de démo + persistance
+    ├── data.js       # Données de démo + persistance (session, parcours perso)
     ├── logic.js      # Stableford, match-play, stats, classement
-    └── app.js        # Vues, navigation, interactions
+    └── app.js        # Vues, navigation, interactions (auth, wizard, parcours)
 ```
 
 ## 🔮 Suites prévues (hors périmètre MVP)

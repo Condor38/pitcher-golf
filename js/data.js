@@ -32,8 +32,18 @@ var COURSES = [
   },
 ];
 
+/* Tous les parcours : intégrés + parcours ajoutés par l'utilisateur */
+function customCourses() {
+  return (typeof state !== "undefined" && state && state.courses) ? state.courses : [];
+}
+
+function getCourses() {
+  return COURSES.concat(customCourses());
+}
+
 function courseById(id) {
-  for (var i = 0; i < COURSES.length; i++) if (COURSES[i].id === id) return COURSES[i];
+  var all = getCourses();
+  for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
   return COURSES[0];
 }
 
@@ -165,15 +175,30 @@ function seedState() {
     challenges: challenges,
     notifications: notifications,
     settings: { notifsEnabled: true },
+    auth: { loggedIn: false, mode: null, account: null },
+    courses: [],
     wizard: null,
   };
+}
+
+/* Hash simple (démo locale — pas de backend) */
+function hashPass(str) {
+  var h = 5381;
+  for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+  return "h" + h.toString(36) + str.length;
 }
 
 /* ---------- Persistance ---------- */
 function loadState() {
   try {
     var raw = localStorage.getItem(STORE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (!s.auth) s.auth = { loggedIn: false, mode: null, account: null };
+      if (!s.courses) s.courses = [];
+      if (!s.settings) s.settings = { notifsEnabled: true };
+      return s;
+    }
   } catch (e) { /* stockage indisponible : état en mémoire */ }
   return seedState();
 }
@@ -185,8 +210,12 @@ function saveState() {
 }
 
 function resetState() {
+  var keepAuth = state && state.auth ? state.auth : null;
+  var keepCourses = state && state.courses ? state.courses.slice() : [];
   try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
   state = seedState();
+  if (keepAuth) state.auth = keepAuth;
+  if (keepCourses.length) state.courses = keepCourses;
   saveState();
 }
 

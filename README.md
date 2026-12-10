@@ -42,7 +42,7 @@ Aucune installation ni build nécessaire :
 | Golfparc Signal de Bougy | Bougy-Villars, Vaud 🇨🇭 | 70 | 68.4 / 123 |
 | Golfpark Oberkirch — Campus | Oberkirch, Lucerne 🇨🇭 | 32 (9 t) | — |
 | Golfpark Oberkirch — 18 trous Panorama | Oberkirch, Lucerne 🇨🇭 | 71 | 71.8 / 139 |
-| Domaine Impérial | Anières, Genève 🇨🇭 | 72 | — |
+| Domaine Impérial | Anières, Genève 🇨🇭 | 72 | 73.2 / 132 |
 | Golf de Vuissens | Vuissens, Fribourg/Vaud 🇨🇭 | 72 | 72.4 / 133 |
 | UGolf des Trois Vallons | L'Isle-d'Abeau, Isère 🇫🇷 (9 t ×2) | 72 | 71.6 / 143 |
 
@@ -54,7 +54,7 @@ Aucune installation ni build nécessaire :
 - Signal de Bougy : par, SI et distances (départ Blancs, 5433 m) issus de la carte de score officielle fournie ; totaux Out 2620 / In 2813 vérifiés.
 - Moossee Bern 18 : SI et distances (départ 6283 m) issus de la carte Strokesaver 2026 fournie ; sous-totaux Aller 3101 / Retour 3182 vérifiés. Le SI 2026 diffère de la version précédente (trous 3, 8, 10, 12, 14, 16, 17 modifiés).
 - Oberkirch 18 Panorama : pars, SI et distances (départ Blancs 5904 m) issus de la carte officielle fournie ; sous-totaux 2901 / 3003 vérifiés, SI aller = impairs / retour = pairs complet.
-- Domaine Impérial : pars, SI et distances (départ Blancs 6217 m) issus de la carte officielle fournie ; totaux des 5 départs vérifiés (Noir 6307, Blanc 6217, Jaune 5890, Bleu 5476, Rouge 4960) ; CR/Slope non imprimés sur la carte.
+- Domaine Impérial : pars, SI et distances (départ Blancs 6217 m) issus de la carte officielle fournie ; totaux des 5 départs vérifiés (Noir 6307, Blanc 6217, Jaune 5890, Bleu 5476, Rouge 4960). Ratings officiels (table Course Handicap Stand 11.04.26) : Weiss 73.2/132, Gelb 71.5/131, Blau 69.6/129, Rot 66.8/127 — le départ Noir (6307 m) n'y figure pas.
 - Vuissens : pars, SI et distances (départ Blancs 6150 m, CR 72.4/Slope 133) issus de la carte officielle fournie ; totaux des 4 départs vérifiés (6150/5651/5212/4791). Nom du départ (« Blancs ») supposé — non imprimé sur la carte.
 - UGolf des Trois Vallons : parcours 9 trous homologué joué 2× (carte 18 trous fournie). Départ Repère 1 (2829 m ×2 = 5658 m, CR 71.6/Slope 143, sous-total vérifié). SI aller = impairs / retour = pairs.
 - Bossey : CR/Slope corrigés d'après la carte officielle fournie (départ 1 : 71.6/140, hypothèse départ 1 = Blancs ; l'ancienne valeur 72.2/135 venait d'annuaires en ligne). Par et SI confirmés identiques sur la carte.

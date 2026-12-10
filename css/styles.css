@@ -669,3 +669,119 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
 }
 .ac-total { margin-top: 12px; font-size: 13.5px; color: var(--ink-soft); }
 .ac-total b { color: var(--green-800); font-size: 15px; }
+
+/* ============================================================
+   MODULE STATISTIQUES AVANCÉ
+   ============================================================ */
+
+/* Filtres & onglets */
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px; margin-bottom: 12px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0; border: 1.5px solid var(--line); background: var(--card); color: var(--ink-soft);
+  font: inherit; font-size: 12px; font-weight: 700; padding: 8px 14px; border-radius: 20px; cursor: pointer;
+  transition: all 0.15s;
+}
+.chip.active { background: var(--green-700); border-color: var(--green-700); color: #fff; }
+.chip.sm { padding: 6px 11px; font-size: 11.5px; }
+.filter-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.filter-select {
+  flex: 1; min-width: 130px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink);
+  padding: 9px 10px; border-radius: var(--radius-sm); border: 1.5px solid var(--line); background: var(--card);
+}
+.fmt-chips { margin-bottom: 0; }
+
+/* Jauges circulaires */
+.gauge-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+.gauge-row.two { grid-template-columns: repeat(2, 1fr); }
+.gauge {
+  position: relative; background: var(--card); border-radius: var(--radius); padding: 10px;
+  box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center;
+}
+.gauge svg { width: 100%; max-width: 104px; display: block; }
+.gauge-bg { fill: none; stroke: #e3ede7; stroke-width: 9; }
+.gauge-fg { fill: none; stroke-width: 9; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.gauge-center .g-v { font-size: 17px; font-weight: 800; color: var(--green-800); }
+.gauge-center .g-v small { font-size: 10px; color: var(--ink-soft); }
+.gauge-center .g-l { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink-soft); margin-top: 1px; }
+
+/* Courbes d'évolution */
+.line-chart { position: relative; margin: 8px 0 2px; }
+.line-chart svg { width: 100%; height: 110px; display: block; }
+.lc-min, .lc-max { position: absolute; font-size: 10px; font-weight: 700; color: var(--ink-soft); }
+.lc-max { top: 0; right: 2px; }
+.lc-min { bottom: 0; right: 2px; }
+.lc-dates { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-faint); margin-top: 4px; }
+.chart-empty { font-size: 12px; color: var(--ink-faint); padding: 18px 4px; text-align: center; line-height: 1.5; }
+
+/* Histogramme de répartition */
+.dist-bars .bar-label small { color: var(--ink-faint); font-size: 9px; display: block; }
+.dist-bars .bar-col { gap: 4px; }
+
+/* Grille trou par trou (scoring) */
+.hole-avg-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.ha-cell { background: var(--bg); border-radius: 10px; padding: 7px 4px; text-align: center; font-weight: 800; font-size: 12.5px; color: var(--ink); }
+.ha-cell span { display: block; font-size: 9px; font-weight: 700; color: var(--ink-faint); margin-bottom: 2px; }
+.ha-cell.good { background: var(--green-50); color: var(--green-700); }
+.ha-cell.bad { background: #fdeeee; color: #a83232; }
+.ha-cell.na { opacity: 0.45; }
+
+/* Barre FIR (touchés / gauche / droite) */
+.fir-bar { display: flex; height: 14px; border-radius: 8px; overflow: hidden; margin: 10px 0 8px; background: var(--bg); }
+.fir-bar div { height: 100%; }
+.fir-bar div + div { margin-left: 1px; }
+
+.rank-num.txt { width: auto; min-width: 40px; border-radius: 10px; padding: 0 8px; font-size: 10px; }
+.gap-good { color: var(--green-600); font-weight: 800; }
+.gap-bad { color: #d9534f; font-weight: 800; }
+.note { font-size: 11px; color: var(--ink-faint); margin: 8px 2px 0; line-height: 1.5; }
+
+/* Analyse automatique */
+.insight { display: flex; gap: 10px; align-items: flex-start; padding: 11px 2px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.insight + .insight { border-top: 1px solid var(--line); }
+.insight .i-emoji { font-size: 18px; flex-shrink: 0; }
+.insight.plus { color: var(--green-800); }
+.insight.moins { color: #8a3b38; }
+
+/* Détails par trou (carte de score) */
+.hole-row .hole-detail {
+  grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  background: var(--bg); border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 2px;
+}
+.hd-cell { display: flex; align-items: center; gap: 6px; }
+.hd-l { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink-soft); }
+.hd-na { font-size: 11px; color: var(--ink-faint); }
+.hd-stepper { display: flex; align-items: center; gap: 5px; background: var(--card); border: 1.5px solid var(--line); border-radius: 9px; padding: 2px 4px; }
+.hd-stepper button { width: 22px; height: 22px; border: none; background: none; font-size: 14px; font-weight: 800; color: var(--green-700); cursor: pointer; line-height: 1; padding: 0; }
+.hd-stepper .hd-v { min-width: 14px; text-align: center; font-weight: 800; font-size: 12.5px; }
+.fw-set { display: flex; gap: 4px; }
+.fw-btn {
+  border: 1.5px solid var(--line); background: var(--card); border-radius: 8px;
+  font: inherit; font-size: 10.5px; font-weight: 800; padding: 4px 8px; color: var(--ink-soft); cursor: pointer;
+}
+.fw-btn.on { background: var(--green-600); border-color: var(--green-600); color: #fff; }
+
+/* Mérites (badges du profil) */
+.badge-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.badge {
+  background: var(--card); border-radius: var(--radius); padding: 12px 8px; text-align: center;
+  box-shadow: var(--shadow); border: 1.5px solid transparent;
+}
+.badge .b-emoji { font-size: 24px; line-height: 1; }
+.badge .b-name { font-size: 11.5px; font-weight: 800; margin-top: 5px; color: var(--ink); }
+.badge .b-desc { font-size: 9.5px; color: var(--ink-soft); margin-top: 2px; line-height: 1.35; }
+.badge.earned { border-color: var(--gold); background: linear-gradient(180deg, #fff8ea, #fff); }
+.badge.locked { opacity: 0.45; filter: grayscale(0.85); }
+
+/* Posts record dans le fil */
+.pill.record { background: var(--green-50); color: var(--green-700); }
+.record-box {
+  display: flex; gap: 12px; align-items: center;
+  background: linear-gradient(135deg, #f0faf5, #e8f5ee);
+  border: 1.5px solid var(--green-100); border-radius: var(--radius-sm);
+  padding: 12px; margin-top: 8px;
+}
+.record-box .r-emoji { font-size: 26px; line-height: 1; }
+.record-box .r-title { font-weight: 800; font-size: 13.5px; color: var(--green-800); }
+.record-box .r-text { font-size: 12px; color: var(--ink-soft); margin-top: 1px; line-height: 1.4; }

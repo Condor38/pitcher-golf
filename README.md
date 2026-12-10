@@ -63,9 +63,23 @@ Aucune installation ni build nécessaire :
 
 ### Fonctionnalités premières
 - **Enregistrer ses cartes de score** — assistant en 3 étapes : parcours (4 parcours de démo dont un 9 trous), format (**amical, compétition, match-play**), puis saisie trou par trou avec steppers +/− et calcul **Stableford en direct** (points, brut, vs par). En match-play, on peut saisir aussi le score de l'adversaire : le résultat du match (« Victoire 3 up »…) est calculé automatiquement.
-- **Statistiques** — parties jouées, score moyen vs par, moyenne Stableford, record, graphique des 8 dernières parties, répartition par parcours, historique complet.
+- **Saisie détaillée par trou (optionnelle)** — un interrupteur « Détails par trou » ajoute pour chaque trou : **putts, fairway (touché / manqué gauche / manqué droite, par 4 et 5 uniquement), coups de pénalité et sorties de bunker**. Ces données alimentent automatiquement le centre de performance.
+- **Statistiques** — voir « Centre de performance » ci-dessous.
 - **Ajouter / trouver des amis** — recherche, liste d'amis, suggestions.
 - **Demande de partie** — invitation à un ami (parcours, date/heure, message), suivi des prochaines parties et des demandes envoyées.
+
+### 📊 Centre de performance (module statistiques)
+
+Le cœur analytique de l'app, organisé en **5 onglets + filtres**, calculé uniquement à partir des données réellement saisies (une donnée manquante n'est jamais comptée comme un échec).
+
+- **Filtres dynamiques** : période (5 / 10 / 20 dernières parties, saison en cours, toutes), parcours, format (9 ou 18 trous), type de partie (amical, compétition, match-play). Tous les chiffres se recalculent instantanément.
+- **Vue d'ensemble** : parties, trous joués, score moyen vs par, écart moyen par trou, meilleure carte, moyenne Stableford — **jauges circulaires** GIR / FIR / par ou mieux, **histogramme de répartition des scores** (albatros → triple bogey), moyenne par parcours, faits marquants (meilleure partie, record de birdies, meilleur putting, pénalités).
+- **Scoring** : birdies / pars / bogeys / doubles et +, moyennes par par 3 / 4 / 5, aller vs retour, **trou le plus favorable et le plus difficile**, % de trous au par ou mieux, grille de l'écart moyen trou par trou.
+- **Putting** : putts par trou et par partie, % de trous à 1 / 2 / 3+ putts, total des three-putts, **putts sur les greens en régulation**, courbe d'évolution.
+- **GIR & FIR** : GIR par type de trou, barre de précision aux départs (touchés / gauche / droite), scramble (pars sauvés), courbes d'évolution. Règles officielles : **GIR = green atteint avec au moins deux coups de moins que le par** (déduit des putts) · **FIR compté sur les par 4 et 5 uniquement** · les trous non renseignés sont exclus des calculs (jamais comptés comme des échecs).
+- **Ma progression** : courbes d'évolution (score vs par, putts, GIR, FIR, birdies, doubles, index au départ de chaque partie), **analyse automatique** en phrases générées à partir des données réelles (ex. « Ton putting progresse : tu as gagné 0,8 putt par parcours »), et **aperçu de comparaison avec le circuit pro** (moyenne / top 50 / top 10 préconfigurés).
+- **Records & notifications** : à chaque partie enregistrée, les **records** (meilleure carte, record de birdies, premier eagle, trou en un, records de GIR/FIR, pars sauvés…) sont détectés automatiquement → **notification + publication dans le fil d'actualité** pour que les amis réagissent.
+- **Mérites (badges)** : 13 récompenses calculées automatiquement (Baptême, Premier birdie, Chasseur d'aigles, Carte au par, Sniper du green, Main de velours…) affichées sur le profil, avec notification à chaque nouveau mérite débloqué.
 
 ### Fonctionnalités secondaires
 - **Diffuser ses performances** — chaque partie enregistrée est publiée dans le **fil d'actualité** chronologique.
@@ -85,13 +99,27 @@ Aucune installation ni build nécessaire :
 ```
 pitcher-golf/
 ├── index.html        # Structure & navigation
-├── css/styles.css    # Design system (cartes, segments, steppers, modales…)
+├── css/styles.css    # Design system (cartes, segments, steppers, modales, jauges, courbes…)
 └── js/
     ├── data.js       # Données de démo + persistance (session, parcours perso)
-    ├── logic.js      # Stableford, match-play, stats, classement
-    └── app.js        # Vues, navigation, interactions (auth, wizard, parcours)
+    ├── logic.js      # Stableford, match-play, stats de base, classement
+    ├── stats.js      # Couche calcul statistique pure (sans DOM, testable)
+    └── app.js        # Vues, navigation, interactions, composants graphiques SVG
 ```
+
+### Architecture du module statistiques (3 couches)
+
+1. **`stats.js` — calcul pur** : fonctions sans accès au DOM, testables unitairement — `holeFacts` (putts, GIR, FIR, pénalités, bunkers par trou), `roundDetail` (agrégats d'une partie), `filterRounds` (période / parcours / format / type), `aggregateStats` (agrégat multi-parties + séries chronologiques), `windowCompare` + `computeInsights` (analyse automatique), `detectRecords` (records au moment de la sauvegarde), `BADGES` + `evaluateBadges` (mérites), `PRO_BENCHMARKS` + `compareWithPros` (comparaisons futures).
+2. **`app.js` — interface** : onglets, filtres, composants graphiques SVG réutilisables (`gaugeHtml`, `distBarsHtml`, `lineChartHtml`), formulaire de saisie détaillée.
+3. **`data.js` — modèle & persistance** : chaque partie stocke `index` (handicap au moment de la partie) et `details[]` par trou `{ p: putts, f: fairway, pen: pénalités, b: bunkers }` — toutes les valeurs sont facultatives (`null` = non renseigné).
 
 ## 🔮 Suites prévues (hors périmètre MVP)
 
-Version premium (réductions greenfee chez les golfs partenaires), parrainage, comptes multi-utilisateurs réels et backend, notifications push, profils enseignants, version iOS/Android.
+**Module statistiques — comparaisons (architecture déjà en place)** :
+- Comparaison avec les **amis** : score moyen, putts, GIR, FIR, birdies, évolution croisée.
+- Comparaison avec les **pros** : niveaux de référence sélectionnables (moyenne du circuit, top 50, top 10) — `PRO_BENCHMARKS` et `compareWithPros` sont prêts, un aperçu est déjà visible dans « Ma progression ».
+- Mode **stroke play** trou par trou sur un parcours identique (scores bruts séparés des points Stableford).
+
+**Système de badges & récompenses (idées proposées, non développées)** : couleurs de profil par niveau (fer → bronze → argent → or), décorations de drapeau à côté de l'avatar, titres saisonniers (« Roi des pars 5 »), trophées partageables dans le fil, séries de défis personnels avec streaks.
+
+Version premium (réductions greenfee chez les golfs partenaires), parrainage, comptes multi-utilisateurs réels et backend, notifications push, profils enseignants, export des statistiques, données GPS/capteurs (distance de drive), version iOS/Android.

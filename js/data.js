@@ -278,6 +278,26 @@ function genOppScores(seed, course, avgDiff, spread) {
   return genScores(seed + 77, course, avgDiff, spread);
 }
 
+/* Détails par trou : putts / fairway / pénalités / bunkers (démo déterministe) */
+function genDetails(seed, course, skill) {
+  var rnd = lcg(seed * 31 + 7);
+  var out = [];
+  for (var h = 0; h < course.pars.length; h++) {
+    var r = rnd();
+    var putts = r < 0.17 ? 1 : r < 0.82 ? 2 : r < 0.97 ? 3 : 4;
+    if (skill > 0.6 && putts === 3 && rnd() < 0.4) putts = 2;
+    var d = { p: putts, f: null, pen: 0, b: 0 };
+    if (course.pars[h] >= 4) {
+      var f = rnd();
+      d.f = f < skill ? "hit" : f < skill + 0.14 ? "left" : f < skill + 0.26 ? "right" : "hit";
+    }
+    var pe = rnd(); d.pen = pe < 0.93 ? 0 : pe < 0.99 ? 1 : 2;
+    var bk = rnd(); d.b = bk < 0.89 ? 0 : bk < 0.99 ? 1 : 2;
+    out.push(d);
+  }
+  return out;
+}
+
 /* ---------- État de démonstration ---------- */
 function daysAgo(n, hour) {
   var d = new Date();
@@ -318,16 +338,25 @@ function seedState() {
   var suggestionIds = ["u9", "u10"];
 
   var rounds = [
-    { id: "r1", userId: "me", courseId: "gc4", type: "competition", date: daysAgo(3), scores: genScores(101, gc4, 3, 1.4), oppScores: null },
-    { id: "r2", userId: "me", courseId: "ac", type: "amical", date: daysAgo(7), scores: genScores(102, ac, 1, 1.2), oppScores: null },
-    { id: "r3", userId: "u2", courseId: "gc1", type: "competition", date: daysAgo(5), scores: genScores(103, gc1, -1, 1.1), oppScores: null },
-    { id: "r4", userId: "u5", courseId: "gc6", type: "competition", date: daysAgo(5), scores: genScores(104, gc6, -2, 1.0), oppScores: null },
-    { id: "r5", userId: "u3", courseId: "gc4", type: "amical", date: daysAgo(4), scores: genScores(105, gc4, 5, 1.6), oppScores: null },
-    { id: "r6", userId: "u7", courseId: "gc5", type: "competition", date: daysAgo(6), scores: genScores(106, gc5, -3, 0.9), oppScores: null },
-    { id: "r7", userId: "me", courseId: "gc2", type: "matchplay", date: daysAgo(10), scores: genScores(107, gc2, 2, 1.5), oppScores: genOppScores(107, gc2, 3, 1.5), oppId: "u3" },
-    { id: "r8", userId: "u6", courseId: "ac", type: "amical", date: daysAgo(8), scores: genScores(108, ac, 3, 1.3), oppScores: null },
-    { id: "r9", userId: "u2", courseId: "ac", type: "amical", date: daysAgo(12), scores: genScores(109, ac, 0, 1.0), oppScores: null },
-    { id: "r10", userId: "me", courseId: "gc3", type: "amical", date: daysAgo(16), scores: genScores(110, gc3, 4, 1.5), oppScores: null },
+    { id: "r1", userId: "me", courseId: "gc4", type: "competition", date: daysAgo(3), index: 14.2, scores: genScores(101, gc4, 3, 1.4), details: genDetails(101, gc4, 0.58), oppScores: null },
+    { id: "r2", userId: "me", courseId: "ac", type: "amical", date: daysAgo(7), index: 14.2, scores: genScores(102, ac, 1, 1.2), details: genDetails(102, ac, 0.6), oppScores: null },
+    { id: "r3", userId: "u2", courseId: "gc1", type: "competition", date: daysAgo(5), index: 9.8, scores: genScores(103, gc1, -1, 1.1), details: genDetails(103, gc1, 0.68), oppScores: null },
+    { id: "r4", userId: "u5", courseId: "gc6", type: "competition", date: daysAgo(5), index: 5.2, scores: genScores(104, gc6, -2, 1.0), details: genDetails(104, gc6, 0.72), oppScores: null },
+    { id: "r5", userId: "u3", courseId: "gc4", type: "amical", date: daysAgo(4), index: 18.4, scores: genScores(105, gc4, 5, 1.6), details: genDetails(105, gc4, 0.42), oppScores: null },
+    { id: "r6", userId: "u7", courseId: "gc5", type: "competition", date: daysAgo(6), index: 2.4, scores: genScores(106, gc5, -3, 0.9), details: genDetails(106, gc5, 0.78), oppScores: null },
+    { id: "r7", userId: "me", courseId: "gc2", type: "matchplay", date: daysAgo(10), index: 14.4, scores: genScores(107, gc2, 2, 1.5), details: genDetails(107, gc2, 0.56), oppScores: genOppScores(107, gc2, 3, 1.5), oppId: "u3" },
+    { id: "r8", userId: "u6", courseId: "ac", type: "amical", date: daysAgo(8), index: 16.5, scores: genScores(108, ac, 3, 1.3), details: genDetails(108, ac, 0.48), oppScores: null },
+    { id: "r9", userId: "u2", courseId: "ac", type: "amical", date: daysAgo(12), index: 10.0, scores: genScores(109, ac, 0, 1.0), details: genDetails(109, ac, 0.66), oppScores: null },
+    { id: "r10", userId: "me", courseId: "gc3", type: "amical", date: daysAgo(16), index: 14.8, scores: genScores(110, gc3, 4, 1.5), details: genDetails(110, gc3, 0.52), oppScores: null },
+    { id: "r11", userId: "me", courseId: "mg2", type: "competition", date: daysAgo(24), index: 15.0, scores: genScores(111, courseById("mg2"), 4, 1.4), details: genDetails(111, courseById("mg2"), 0.5), oppScores: null },
+    { id: "r12", userId: "me", courseId: "gc1", type: "amical", date: daysAgo(31), index: 15.2, scores: genScores(112, gc1, 5, 1.6), details: genDetails(112, gc1, 0.46), oppScores: null },
+    { id: "r13", userId: "me", courseId: "bo1", type: "competition", date: daysAgo(38), index: 15.5, scores: genScores(113, courseById("bo1"), 4, 1.5), details: genDetails(113, courseById("bo1"), 0.48), oppScores: null },
+    { id: "r14", userId: "me", courseId: "gc2", type: "amical", date: daysAgo(45), index: 15.8, scores: genScores(114, gc2, 5, 1.7), details: genDetails(114, gc2, 0.44), oppScores: null },
+    { id: "r15", userId: "me", courseId: "gc6", type: "competition", date: daysAgo(58), index: 16.3, scores: genScores(115, gc6, 6, 1.8), details: genDetails(115, gc6, 0.4), oppScores: null },
+    { id: "r16", userId: "me", courseId: "mg5", type: "amical", date: daysAgo(66), index: 16.8, scores: genScores(116, courseById("mg5"), 5, 1.6), details: genDetails(116, courseById("mg5"), 0.44), oppScores: null },
+    { id: "r17", userId: "me", courseId: "imp1", type: "amical", date: daysAgo(80), index: 17.2, scores: genScores(117, courseById("imp1"), 6, 1.9), details: genDetails(117, courseById("imp1"), 0.38), oppScores: null },
+    { id: "r18", userId: "me", courseId: "es1", type: "competition", date: daysAgo(95), index: 17.5, scores: genScores(118, courseById("es1"), 7, 2.0), details: genDetails(118, courseById("es1"), 0.36), oppScores: null },
+    { id: "r19", userId: "u5", courseId: "gc2", type: "amical", date: daysAgo(14), index: 5.2, scores: genScores(119, gc2, -1, 1.0), details: genDetails(119, gc2, 0.74), oppScores: null },
   ];
 
   var posts = [

@@ -407,7 +407,7 @@ function seedState() {
     invites: invites,
     challenges: challenges,
     notifications: notifications,
-    settings: { notifsEnabled: true },
+    settings: { notifsEnabled: true, defaultType: "amical" },
     auth: { loggedIn: false, mode: null, account: null },
     courses: [],
     favCourses: [],
@@ -431,7 +431,8 @@ function loadState() {
       if (!s.auth) s.auth = { loggedIn: false, mode: null, account: null };
       if (!s.courses) s.courses = [];
       if (!s.favCourses) s.favCourses = [];
-      if (!s.settings) s.settings = { notifsEnabled: true };
+      if (!s.settings) s.settings = { notifsEnabled: true, defaultType: "amical" };
+      if (!s.settings.defaultType) s.settings.defaultType = "amical";
       return s;
     }
   } catch (e) { /* stockage indisponible : état en mémoire */ }

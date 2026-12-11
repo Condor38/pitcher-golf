@@ -17,10 +17,23 @@ var ICONS = {
   swords: '<svg class="stroke" viewBox="0 0 24 24"><path d="M4 4l7 7"/><path d="M4 4v4M4 4h4"/><path d="M20 4l-7 7"/><path d="M20 4v4M20 4h-4"/><path d="M4 20l5-5"/><path d="M20 20l-5-5"/><path d="M4 20h3M20 20h-3"/></svg>',
   calendar: '<svg class="stroke" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/></svg>',
   trophy: '<svg class="stroke" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 5"/><path d="M17 6h3a3 3 0 0 1-3 5"/><path d="M12 14v3"/><path d="M8.5 20.5h7"/><path d="M12 17c-1.5 0-2.5 1.2-2.7 3.5h5.4C14.5 18.2 13.5 17 12 17z"/></svg>',
+  /* Icônes golf de la navigation */
+  clubhouse: '<svg class="stroke" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.2V20h13v-9.8"/><path d="M10 20v-5h4v5"/><path d="M12 4V1.6"/><path d="M12 1.6h3.6L13 3.6l2.6 2H12"/></svg>',
+  tee: '<svg class="stroke" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.7"/><path d="M12 13.2v3.6"/><path d="M9.4 16.8h5.2"/><path d="M10.6 20h2.8"/></svg>',
+  scorecard: '<svg class="stroke" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M8 7.6h.01M12 7.6h.01M16 7.6h.01"/><path d="M7 14h7M7 17h4.5"/></svg>',
+  partners: '<svg class="stroke" viewBox="0 0 24 24"><circle cx="8" cy="7.5" r="2.9"/><path d="M3.5 20c0-3.5 2-5.6 4.5-5.6s4.5 2.1 4.5 5.6"/><path d="M15.2 20 19.6 6.2"/><circle cx="19.9" cy="16.6" r="1.5"/></svg>',
+  locker: '<svg class="stroke" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M12 3.5v17"/><path d="M7.5 8h1.8M14.7 8h1.8M7.5 11.5h1.8M14.7 11.5h1.8"/><path d="M9.5 20.5v-2.2M14.5 20.5v-2.2"/></svg>',
 };
 
 function ico(name) {
   return '<span class="ico">' + (ICONS[name] || "") + "</span>";
+}
+
+function hydrateIcons() {
+  document.querySelectorAll("[data-icon]").forEach(function (el) {
+    var name = el.getAttribute("data-icon");
+    if (ICONS[name]) el.innerHTML = ICONS[name];
+  });
 }
 
 /* ---------- État d'interface ---------- */
@@ -567,7 +580,24 @@ function viewStats() {
   html += '<div class="segments">' +
     '<button class="segment ' + (uiState.statsTab === "stats" ? "active" : "") + '" data-action="stats-tab" data-tab="stats">Statistiques</button>' +
     '<button class="segment ' + (uiState.statsTab === "classement" ? "active" : "") + '" data-action="stats-tab" data-tab="classement">Classement</button>' +
+    '<button class="segment ' + (uiState.statsTab === "cartes" ? "active" : "") + '" data-action="stats-tab" data-tab="cartes">Cartes</button>' +
     "</div>";
+
+  if (uiState.statsTab === "cartes") {
+    var myCards = state.rounds.filter(function (r) { return r.userId === state.me; });
+    html += '<p style="font-size:12.5px;color:var(--ink-faint);margin:2px 4px 12px">Toutes tes cartes de score, de la plus récente à la plus ancienne.</p>';
+    if (!myCards.length) {
+      html += '<div class="card empty"><div class="e-ico">⛳</div><div class="e-title">Aucune carte enregistrée</div><div class="e-sub">Tes parties apparaîtront ici après ton premier départ.</div></div>';
+      return html;
+    }
+    html += '<div class="card list-card">';
+    myCards.forEach(function (r, i) {
+      if (i) html += '<div class="divider"></div>';
+      html += roundItemHtml(r);
+    });
+    html += "</div>";
+    return html;
+  }
 
   if (uiState.statsTab === "classement") {
     var rows = leaderboard();
@@ -870,15 +900,14 @@ function viewFriends() {
 function viewProfil() {
   var me = playerById(state.me);
   var stats = statsFor(state.me);
-  var html = '<div class="hello"><h1>Profil</h1><p>Ton compte et ton historique</p></div>';
+  var html = '<div class="hello"><h1>Vestiaire</h1><p>Ton profil et tes réglages</p></div>';
 
   html += '<div class="profile-head">' + avatarHtml(me, "lg") +
     '<div><div class="ph-name">' + esc(me.name) + (me.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
     '<div class="ph-sub">Index ' + me.index.toFixed(1) + " · " + stats.count + " partie" + (stats.count > 1 ? "s" : "") + " enregistrée" + (stats.count > 1 ? "s" : "") + "</div></div></div>";
 
   html += '<div class="actions-row" style="margin:0 0 14px">' +
-    '<button class="btn btn-ghost" data-action="edit-profile">Modifier le profil</button>' +
-    '<button class="btn btn-primary" data-action="wiz-start">' + ico("flag") + " Nouvelle partie</button></div>";
+    '<button class="btn btn-ghost btn-block" data-action="edit-profile">' + ico("user") + " Modifier le profil</button></div>";
 
   if (state.auth && state.auth.mode === "account") {
     html += '<div style="margin:0 2px 14px"><button class="btn btn-danger btn-sm" data-action="auth-logout">Se déconnecter</button></div>';
@@ -892,18 +921,6 @@ function viewProfil() {
     html += '<div class="badge-grid">';
     badges.forEach(function (b) {
       html += '<div class="badge ' + (b.earned ? "earned" : "locked") + '"><div class="b-emoji">' + b.emoji + '</div><div class="b-name">' + esc(b.name) + '</div><div class="b-desc">' + esc(b.desc) + "</div></div>";
-    });
-    html += "</div>";
-  }
-
-  html += sectionTitle("Historique des parties");
-  if (!stats.rounds.length) {
-    html += '<div class="card empty"><div class="e-ico">⛳</div><div class="e-title">Aucune partie</div><div class="e-sub">Tes cartes de score apparaîtront ici.</div></div>';
-  } else {
-    html += '<div class="card list-card">';
-    stats.rounds.forEach(function (r, i) {
-      if (i) html += '<div class="divider"></div>';
-      html += roundItemHtml(r);
     });
     html += "</div>";
   }
@@ -924,11 +941,22 @@ function viewProfil() {
   });
   html += '</div><button class="btn btn-ghost btn-block" style="margin-top:10px;margin-bottom:6px" data-action="add-course">＋ Ajouter un parcours</button>';
 
+  var defType = (state.settings && state.settings.defaultType) || "amical";
+  var typeLabels = { amical: "Amical", competition: "Compétition", matchplay: "Match-play" };
   html += sectionTitle("Réglages");
   html += '<div class="card">' +
     '<div class="opp-toggle" style="border:none;padding:6px 2px;margin:0">' +
     '<div><div class="player-name">Notifications</div><div class="player-sub">Défis, demandes de partie et réactions</div></div>' +
     '<div class="switch ' + (state.settings.notifsEnabled ? "on" : "") + '" data-action="toggle-notifs"></div></div>' +
+    '<div class="divider" style="margin:8px 2px"></div>' +
+    '<div style="padding:8px 2px 6px">' +
+    '<div class="player-name" style="margin-bottom:2px">Format de partie par défaut</div>' +
+    '<div class="player-sub" style="margin-bottom:8px">Préselectionné à chaque nouveau départ</div>' +
+    '<div class="chips">';
+  Object.keys(typeLabels).forEach(function (t) {
+    html += '<button class="chip ' + (defType === t ? "active" : "") + '" data-action="set-default-type" data-t="' + t + '">' + typeLabels[t] + "</button>";
+  });
+  html += '</div></div>' +
     '<div class="divider" style="margin:8px 2px"></div>' +
     '<div style="padding:10px 2px 4px"><button class="btn btn-danger btn-sm btn-block" data-action="reset-demo">Réinitialiser les données de démonstration</button></div>' +
     "</div>";
@@ -1159,7 +1187,7 @@ function startWizard() {
   wizard = {
     step: 1,
     courseId: getCourses()[0].id,
-    type: "amical",
+    type: (state.settings && state.settings.defaultType) || "amical",
     date: todayISO(),
     oppId: null,
     scores: null,
@@ -1540,6 +1568,11 @@ document.addEventListener("click", function (e) {
     state.posts = state.posts.filter(function (p) { return p.roundId !== rId; });
     saveState(); render(); toast("Partie supprimée");
   }
+  else if (action === "set-default-type") {
+    state.settings.defaultType = el.dataset.t;
+    saveState(); render();
+    toast("Format par défaut mis à jour");
+  }
   else if (action === "toggle-notifs") {
     state.settings.notifsEnabled = !state.settings.notifsEnabled;
     saveState(); render();
@@ -1591,5 +1624,6 @@ document.addEventListener("keydown", function (e) {
   else if (e.target.id && e.target.id.indexOf("li-") === 0) doLogin();
 });
 
-/* Rendu initial */
+/* Hydratation des icônes statiques puis rendu initial */
+hydrateIcons();
 render();

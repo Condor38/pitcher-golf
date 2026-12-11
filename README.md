@@ -14,6 +14,17 @@ Aucune installation ni build nécessaire :
 
 ## ✨ Fonctionnalités (périmètre « versions de base » du business plan)
 
+### Navigation (thème golf)
+| Onglet | Rôle |
+|---|---|
+| **⛳ Club-House** | Accueil : fil d'actualité, communauté, prochaines parties |
+| **📇 Carnet** | Centre de performance (Statistiques), Classement et **toutes tes cartes de score** (onglet Cartes) |
+| **⚪ Départ** | Lancer une nouvelle partie (assistant 3 étapes) |
+| **👥 Partenaires** | Amis, invitations, défis |
+| **🔒 Vestiaire** | Profil, mérites, mes parcours et **réglages de l'app** (notifications, format de partie par défaut, réinitialisation) |
+
+Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec drapeau, balle sur tee, carte de score, golfeur, vestiaire) + **cloche de notifications** avec badge non-lus.
+
 ### Connexion
 - **Écran d'accueil avec inscription** : nom, prénom, adresse e-mail, pseudo, mot de passe (stocké haché en local — pas de backend en V1)
 - **Connexion** par pseudo ou e-mail, déconnexion, session persistante
@@ -21,7 +32,7 @@ Aucune installation ni build nécessaire :
 - La création d'un compte part d'un historique vierge tout en gardant la communauté de démonstration
 
 ### Parcours
-- **★ Favoris** — marque tes parcours préférés d'une étoile (assistant de partie et Profil → Mes parcours) : ils remontent en tête de liste et un filtre « ★ Favoris » les affiche seuls. Choix conservé d'une session à l'autre.
+- **★ Favoris** — marque tes parcours préférés d'une étoile (assistant de partie et Vestiaire → Mes parcours) : ils remontent en tête de liste et un filtre « ★ Favoris » les affiche seuls. Choix conservé d'une session à l'autre.
 - **21 parcours réels pré-intégrés** (Rhône-Alpes & Suisse, dont les 6 golf parcs Migros) avec données officielles : **par et handicap (SI) de chaque trou, distances (m), CR et Slope** :
 
 | Parcours | Lieu | Par | CR / Slope |
@@ -49,7 +60,7 @@ Aucune installation ni build nécessaire :
 
 - La carte de score affiche pour chaque trou : **par, handicap de trou, distance et coups reçus** (répartition EGA selon le SI)
 - **Ajouter un parcours** : nom, ville/région, 9 ou 18 trous, **par de chaque trou modifiable** avec par total calculé en direct
-- Les parcours ajoutés sont disponibles partout (nouvelle partie, invitations, défis) et gérables dans **Profil → Mes parcours**
+- Les parcours ajoutés sont disponibles partout (nouvelle partie, invitations, défis) et gérables dans **Vestiaire → Mes parcours**
 - Sources : sites officiels des clubs et cartes de score officielles Migros (PDF), souslepar.com, flyawaygolf.com, offcourse.co, allsquaregolf.com, provisualizer.com, golfclub-oberkirch.ch, golfify.io, 1golf.eu
 - Ratings officiels issus des tables de Course Handicap fournies : Holzhäusern/Zugersee 2019 (Blancs CR 71.9/Slope 133), Bern-Moossee 2026 (CR 73.5/Slope 132), Signal de Bougy hommes (CR 68.4/Slope 123), Oberkirch 18 Panorama (Blancs CR 71.8/Par 71/Slope 139). Les départs Jaunes/Bleus/Rouges existent aussi dans ces tables.
 - Signal de Bougy : par, SI et distances (départ Blancs, 5433 m) issus de la carte de score officielle fournie ; totaux Out 2620 / In 2813 vérifiés.
@@ -88,13 +99,13 @@ Le cœur analytique de l'app, organisé en **5 onglets + filtres**, calculé uni
 - **Classement** — système de points Pitcher : compétition = points Stableford · amical = 1 pt · match-play gagné = 3 pts, avec podium.
 - **Défis** — défier un ami en match-play, accepter/refuser, défi clôturé automatiquement à l'enregistrement du score.
 - **Notifications** — demandes de partie, défis, réactions et scores des amis, avec badge non-lus.
-- **Profil** — nom, index de jeu, historique, réglages.
+- **Vestiaire** — nom, index de jeu, mérites, mes parcours, réglages (notifications, **format de partie par défaut** amical / compétition / match-play, réinitialisation).
 
 ## 🧱 Technique
 
 - **HTML / CSS / JavaScript vanilla** — zéro dépendance, zéro build.
 - Données de **démonstration** incluses (joueurs, parties, fil, défis) + **persistance localStorage**.
-- Bouton « Réinitialiser les données de démonstration » dans le Profil.
+- Bouton « Réinitialiser les données de démonstration » dans le Vestiaire → Réglages.
 - Design mobile-first (responsive), palette vert golf, penseé pour évoluer vers une app iOS/Android.
 
 ```

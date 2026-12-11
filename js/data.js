@@ -410,6 +410,7 @@ function seedState() {
     settings: { notifsEnabled: true },
     auth: { loggedIn: false, mode: null, account: null },
     courses: [],
+    favCourses: [],
     wizard: null,
   };
 }
@@ -429,6 +430,7 @@ function loadState() {
       var s = JSON.parse(raw);
       if (!s.auth) s.auth = { loggedIn: false, mode: null, account: null };
       if (!s.courses) s.courses = [];
+      if (!s.favCourses) s.favCourses = [];
       if (!s.settings) s.settings = { notifsEnabled: true };
       return s;
     }

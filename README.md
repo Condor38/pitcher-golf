@@ -21,6 +21,7 @@ Aucune installation ni build nécessaire :
 - La création d'un compte part d'un historique vierge tout en gardant la communauté de démonstration
 
 ### Parcours
+- **★ Favoris** — marque tes parcours préférés d'une étoile (assistant de partie et Profil → Mes parcours) : ils remontent en tête de liste et un filtre « ★ Favoris » les affiche seuls. Choix conservé d'une session à l'autre.
 - **21 parcours réels pré-intégrés** (Rhône-Alpes & Suisse, dont les 6 golf parcs Migros) avec données officielles : **par et handicap (SI) de chaque trou, distances (m), CR et Slope** :
 
 | Parcours | Lieu | Par | CR / Slope |
@@ -62,7 +63,7 @@ Aucune installation ni build nécessaire :
 - Trois Vallons : le total Repère 4 imprimé sur la carte (5108 m) ne correspond pas à la somme des valeurs trou par trou (2301 m ×2) ; seul le Repère 1 (vérifié) est intégré.
 
 ### Fonctionnalités premières
-- **Enregistrer ses cartes de score** — assistant en 3 étapes : parcours (4 parcours de démo dont un 9 trous), format (**amical, compétition, match-play**), puis une **grille de score façon carte officielle** : les 18 trous à la suite, on tape un trou puis on saisit son score brut (gros boutons +/− ou saisie directe en un tap avec passage automatique au trou suivant). Calcul **Stableford en direct** (points, brut, vs par, putts, GIR) dans une barre de score permanente. En match-play, on peut saisir aussi le score de l'adversaire : le résultat du match (« Victoire 3 up »…) est calculé automatiquement.
+- **Enregistrer ses cartes de score** — assistant en 3 étapes : parcours (4 parcours de démo dont un 9 trous), format (**amical, compétition, match-play**), puis une **grille de score façon carte officielle** : les 18 trous à la suite, on tape un trou puis on saisit son score brut au **pavé numérique** (touches 1-9, 10, remise au par, gros boutons +/−) avec passage automatique au trou suivant. Calcul **Stableford en direct** (points, brut, vs par, putts, GIR) dans une barre de score permanente. En match-play, on peut saisir aussi le score de l'adversaire : le résultat du match (« Victoire 3 up »…) est calculé automatiquement.
 - **Saisie détaillée par trou (optionnelle)** — un interrupteur « Détails par trou » ajoute pour chaque trou : **putts, fairway (touché / manqué gauche / manqué droite, par 4 et 5 uniquement), green en régulation (bouton 3 états : auto / oui / non), coups de pénalité et sorties de bunker**. Ces données alimentent automatiquement le centre de performance.
 - **Statistiques** — voir « Centre de performance » ci-dessous.
 - **Ajouter / trouver des amis** — recherche, liste d'amis, suggestions.

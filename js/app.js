@@ -26,7 +26,7 @@ function ico(name) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "" };
+var uiState = { statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "" };
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -48,6 +48,27 @@ function toast(msg) {
 function todayISO() {
   var d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+/* ---------- Parcours favoris ---------- */
+function isFav(id) {
+  return state.favCourses && state.favCourses.indexOf(id) !== -1;
+}
+function toggleFav(id) {
+  if (!state.favCourses) state.favCourses = [];
+  var i = state.favCourses.indexOf(id);
+  if (i === -1) state.favCourses.push(id);
+  else state.favCourses.splice(i, 1);
+  saveState();
+}
+function coursesSorted() {
+  var cs = getCourses().slice();
+  cs.sort(function (a, b) { return (isFav(b.id) ? 1 : 0) - (isFav(a.id) ? 1 : 0); });
+  return cs;
+}
+function favBtnHtml(c, cls) {
+  var on = isFav(c.id);
+  return '<button class="' + (cls || "fav-btn") + (on ? " on" : "") + '" title="' + (on ? "Retirer des favoris" : "Ajouter aux favoris") + '" data-action="fav-toggle" data-id="' + c.id + '">' + (on ? "★" : "☆") + "</button>";
 }
 
 /* ---------- Modales ---------- */
@@ -887,17 +908,19 @@ function viewProfil() {
     html += "</div>";
   }
 
-  html += sectionTitle("Mes parcours", '<span style="font-size:11.5px;color:var(--ink-faint)">' + getCourses().length + " parcours</span>");
+  html += sectionTitle("Mes parcours", '<span style="font-size:11.5px;color:var(--ink-faint)">' + coursesSorted().length + " parcours</span>");
   html += '<div class="card list-card">';
-  getCourses().forEach(function (c, i) {
+  coursesSorted().forEach(function (c, i) {
     if (i) html += '<div class="divider"></div>';
     html += '<div class="friend-card">' +
       '<div class="course-ico">' + ico("flag") + "</div>" +
-      '<div class="friend-info"><div class="player-name">' + esc(c.name) + (c.custom ? ' <span class="pill">perso</span>' : "") + '</div>' +
+      '<div class="friend-info"><div class="player-name">' + esc(c.name) + (c.custom ? ' <span class="pill">perso</span>' : "") + (isFav(c.id) ? ' <span class="pill">★</span>' : "") + '</div>' +
       '<div class="player-sub">Par ' + coursePar(c) + " · " + c.pars.length + " trous" + (c.cr ? " · CR " + c.cr + " / Slope " + c.slope : "") + "</div>" +
       '<div class="player-sub">' + (c.city ? esc(c.city) : "") + "</div></div>" +
+      '<div class="friend-actions">' +
+      '<button class="iconbtn fav ' + (isFav(c.id) ? "on" : "") + '" style="width:32px;height:32px;font-size:16px" title="Favori" data-action="fav-toggle" data-id="' + c.id + '">' + (isFav(c.id) ? "★" : "☆") + "</button>" +
       (c.custom ? '<button class="iconbtn" style="width:32px;height:32px" title="Supprimer" data-action="course-delete" data-id="' + c.id + '">' + ico("trash") + "</button>" : "") +
-      "</div>";
+      "</div></div>";
   });
   html += '</div><button class="btn btn-ghost btn-block" style="margin-top:10px;margin-bottom:6px" data-action="add-course">＋ Ajouter un parcours</button>';
 
@@ -942,7 +965,14 @@ function viewScorecard() {
       '<div class="steps">' +
       '<div class="step-dot active">1</div><div class="step-line"></div><div class="step-dot">2</div><div class="step-line"></div><div class="step-dot">3</div></div>' +
       '<button class="btn btn-ghost btn-block" style="margin-bottom:12px" data-action="add-course">＋ Ajouter un parcours</button>';
-    getCourses().forEach(function (c) {
+    var wizCourses = coursesSorted();
+    var favCount = wizCourses.filter(function (c) { return isFav(c.id); }).length;
+    html += '<div class="chips">' +
+      '<button class="chip ' + (uiState.wizCourseFilter !== "fav" ? "active" : "") + '" data-action="wiz-cf" data-f="all">Tous (' + wizCourses.length + ')</button>' +
+      '<button class="chip ' + (uiState.wizCourseFilter === "fav" ? "active" : "") + '" data-action="wiz-cf" data-f="fav">★ Favoris (' + favCount + ')</button>' +
+      "</div>";
+    wizCourses.forEach(function (c) {
+      if (uiState.wizCourseFilter === "fav" && !isFav(c.id)) return;
       var sel = wizard.courseId === c.id;
       var rating = c.cr ? " · CR " + c.cr + " / Slope " + c.slope : "";
       html += '<div class="card course-card ' + (sel ? "selected" : "") + '" data-action="wiz-course" data-id="' + c.id + '">' +
@@ -950,6 +980,7 @@ function viewScorecard() {
         '<div class="course-info"><div class="course-name">' + esc(c.name) + '</div>' +
         '<div class="course-sub">Par ' + coursePar(c) + " · " + c.pars.length + " trous" + rating + '</div>' +
         '<div class="course-sub">' + esc(c.city) + "</div></div>" +
+        favBtnHtml(c) +
         '<div class="check">' + ico("check") + "</div></div>";
     });
     html += '<div style="margin-top:16px"><button class="btn btn-primary btn-lg btn-block" data-action="wiz-next">Continuer</button></div>';
@@ -1018,8 +1049,6 @@ function viewScorecard() {
 
   /* Pavé de saisie ergonomique du trou sélectionné */
   var sh = wizard.selHole, shPar = course.pars[sh], shRec = strokesReceived(me.index, course, sh);
-  var quick = "";
-  for (var v = 1; v <= Math.min(shPar + 2, 8); v++) quick += '<button class="pq-btn" data-action="pad-set" data-v="' + v + '">' + v + "</button>";
   html += '<div class="sg-pad">' +
     '<div class="sg-pad-head"><span class="sg-hole-lbl">Trou ' + (sh + 1) + '</span><span class="sg-par-lbl">Par ' + shPar +
     (course.hcp && course.hcp[sh] ? " · Hcp " + course.hcp[sh] : "") +
@@ -1028,7 +1057,7 @@ function viewScorecard() {
     '<button class="pad-btn" data-action="pad" data-dir="-1">−</button>' +
     '<div class="pad-num">' + wizard.scores[sh] + "</div>" +
     '<button class="pad-btn" data-action="pad" data-dir="1">+</button></div>' +
-    '<div class="pad-quick"><span class="pq-lbl">Direct :</span>' + quick + "</div>" +
+    keypadHtml() +
     (isMatch && wizard.includeOpp
       ? '<div class="sg-pad-opp"><span>' + esc(opp.name.split(" ")[0]) + "</span>" +
         '<button class="pad-btn sm" data-action="pad" data-dir="-1" data-opp="1">−</button>' +
@@ -1070,6 +1099,17 @@ function viewScorecard() {
     (wizard.detail ? '<div class="sb-item"><div class="sb-v">' + girCount + '</div><div class="sb-l">GIR</div></div>' : "") +
     '<button class="btn btn-primary" style="padding:12px 22px" data-action="wiz-save">Valider ✔</button></div>';
   return html;
+}
+
+function keypadHtml() {
+  var out = '<div class="pad-keypad">';
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(function (v) {
+    out += '<button class="pk-btn" data-action="pad-set" data-v="' + v + '">' + v + "</button>";
+  });
+  out += '<button class="pk-btn wide" data-action="pad-set" data-v="10">10</button>' +
+    '<button class="pk-btn wide" data-action="pad-par">Par</button>' +
+    "</div>";
+  return out;
 }
 
 function hdStepper(h, key, val) {
@@ -1462,6 +1502,16 @@ document.addEventListener("click", function (e) {
     wizard.details[gh].g = gv === "yes" ? true : gv === "no" ? false : null;
     render();
   }
+  else if (action === "pad-par") {
+    wizard.scores[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
+    render();
+  }
+  else if (action === "fav-toggle") {
+    toggleFav(id);
+    render();
+    toast(isFav(id) ? "★ " + courseById(id).name + " ajouté aux favoris" : "Favori retiré");
+  }
+  else if (action === "wiz-cf") { uiState.wizCourseFilter = el.dataset.f; render(); }
   else if (action === "wiz-detail-toggle") { wizard.detail = !wizard.detail; render(); }
   else if (action === "step-detail") {
     var dh = Number(el.dataset.hole);
@@ -1495,7 +1545,7 @@ document.addEventListener("click", function (e) {
     saveState(); render();
     toast(state.settings.notifsEnabled ? "Notifications activées" : "Notifications désactivées");
   }
-  else if (action === "reset-demo") { resetState(); uiState = { statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", friendsQuery: "" }; currentView = "accueil"; render(); closeModal(); toast("Données de démonstration réinitialisées"); }
+  else if (action === "reset-demo") { resetState(); uiState = { statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "" }; currentView = "accueil"; render(); closeModal(); toast("Données de démonstration réinitialisées"); }
   else if (action === "edit-profile") openEditProfile();
   else if (action === "profile-save") {
     var nameIn = document.getElementById("editName");

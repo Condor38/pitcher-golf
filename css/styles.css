@@ -910,3 +910,36 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22); transition: transform 0.12s;
 }
 .scorebar .btn-primary:active { transform: scale(0.95); }
+
+/* ============================================================
+   FAVORIS & PAVÉ NUMÉRIQUE
+   ============================================================ */
+
+.fav-btn {
+  border: none; background: none; font: inherit; font-size: 20px; line-height: 1;
+  cursor: pointer; color: #c3d2ca; padding: 6px; flex-shrink: 0;
+  transition: transform 0.12s, color 0.15s;
+}
+.fav-btn:active { transform: scale(0.78); }
+.fav-btn.on {
+  color: var(--gold);
+  filter: drop-shadow(0 2px 5px rgba(217, 164, 65, 0.45));
+}
+.iconbtn.fav { color: #c3d2ca; }
+.iconbtn.fav.on { color: var(--gold); }
+
+.pad-keypad {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+  margin-top: 13px; padding-top: 13px; border-top: 1px dashed var(--line);
+}
+.pk-btn {
+  height: 44px; border-radius: 13px; border: 1.5px solid var(--line);
+  background: var(--card); font: inherit; font-size: 17px; font-weight: 800; color: var(--ink);
+  cursor: pointer; box-shadow: 0 2px 6px rgba(11, 58, 42, 0.07);
+  transition: transform 0.12s, background 0.12s, color 0.12s;
+}
+.pk-btn:active { transform: scale(0.9); background: var(--green-50); color: var(--green-800); }
+.pk-btn.wide {
+  background: linear-gradient(180deg, #ffffff, #e9f5ef);
+  color: var(--green-700); font-size: 14px; letter-spacing: 0.3px;
+}

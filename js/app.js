@@ -982,13 +982,26 @@ function viewProfil() {
   return html;
 }
 
+/* Libellé d'un résultat match-play, net si des coups rendus sont appliqués */
+function matchLabelFor(r) {
+  var course = courseById(r.courseId);
+  var recA = null, recB = null;
+  if (r.net && r.oppScores) {
+    var opp = r.oppId ? playerById(r.oppId) : null;
+    var idxMe = r.index !== undefined ? r.index : 0;
+    var nr = netReceivers(idxMe, opp ? opp.index : idxMe, course, r.netPct);
+    recA = nr.a; recB = nr.b;
+  }
+  return matchResult(r.scores, r.oppScores, course, recA, recB).label + (r.net && r.oppScores ? " (net)" : "");
+}
+
 function roundItemHtml(r) {
   var s = roundSummary(r);
   var d = fmtDayMonth(r.date);
   var typeLabel = r.type === "competition" ? "Compétition" : r.type === "matchplay" ? "Match-play" : "Amical";
   var sub = '<span class="pill ' + (r.type === "competition" ? "comp" : r.type === "matchplay" ? "match" : "") + '">' + typeLabel + "</span> " + s.points + " pts";
   if (r.type === "matchplay" && r.oppScores) {
-    sub += " · " + matchResult(r.scores, r.oppScores, s.course).label;
+    sub += " \u00b7 " + matchLabelFor(r);
   }
   return '<div class="round-item">' +
     '<div class="round-date"><span class="d">' + d.day + '</span><span class="m">' + d.month + "</span></div>" +
@@ -1030,7 +1043,7 @@ function viewRound() {
   if (r.type === "matchplay" && r.oppScores) {
     var opp = r.oppId ? playerById(r.oppId) : null;
     html += '<div class="pill match" style="display:inline-block;margin:0 2px 12px">' +
-      (opp ? esc(opp.name) + " · " : "") + matchResult(r.scores, r.oppScores, s.course).label + "</div>";
+      (opp ? esc(opp.name) + " · " : "") + matchLabelFor(r) + (r.net ? " · " + r.netPct + "% de coups rendus" : "") + "</div>";
   }
 
   /* Grille trou par trou */
@@ -1156,7 +1169,9 @@ function viewScorecard() {
         favBtnHtml(c) +
         '<div class="check">' + ico("check") + "</div></div>";
     });
-    html += '<div style="margin-top:16px"><button class="btn btn-primary btn-lg btn-block" data-action="wiz-next">Continuer</button></div>';
+    html += '<div class="wiz-confirm"><div class="wc-info"><span class="wc-lbl">Parcours sélectionné</span><span class="wc-name">' + esc(courseById(wizard.courseId).name) + '</span></div>' +
+      '<button class="btn btn-primary" data-action="wiz-next">Continuer →</button></div>' +
+      '<div class="wiz-spacer"></div>';
     return html;
   }
 
@@ -1187,6 +1202,21 @@ function viewScorecard() {
       });
       html += "</div>";
     }
+    if (wizard.type === "matchplay" && wizard.oppId) {
+      var oppP = playerById(wizard.oppId);
+      var pct = wizard.netPct || 100;
+      html += '<div class="field"><label>Comptage</label><div class="chips">' +
+        '<button class="chip ' + (!wizard.net ? "active" : "") + '" data-action="wiz-net" data-v="gross">Brut</button>' +
+        '<button class="chip ' + (wizard.net ? "active" : "") + '" data-action="wiz-net" data-v="net">Net · coups rendus</button></div></div>';
+      if (wizard.net) {
+        var nr = netReceivers(me.index, oppP.index, course, pct);
+        html += '<div class="field net-field"><label>% de coups rendus appliqué</label>' +
+          '<input type="number" id="netPct" value="' + pct + '" min="0" max="100" step="5">' +
+          '<div class="net-hint">Le joueur le plus indexé reçoit ce pourcentage de la différence de coups rendus (tables CR / Slope du parcours), réparti sur les trous par ordre de difficulté (SI).</div>' +
+          '<div class="net-info">Coups rendus : toi ' + nr.totA + " · " + esc(oppP.name.split(" ")[0]) + " " + nr.totB +
+          (nr.eff ? " → <b>" + nr.eff + "</b> coup" + (nr.eff > 1 ? "s" : "") + " rendus effectifs" : " → aucune différence") + "</div></div>";
+      }
+    }
     html += "</div></div>" +
       '<div style="margin-top:16px"><button class="btn btn-primary btn-lg btn-block" data-action="wiz-next">Continuer</button></div>';
     return html;
@@ -1208,6 +1238,18 @@ function viewScorecard() {
     html += '<div class="opp-toggle">' +
       '<div><div class="player-name">Score de l\u2019adversaire</div><div class="player-sub">' + (opp ? "Marque aussi les coups de " + esc(opp.name.split(" ")[0]) : "") + "</div></div>" +
       '<div class="switch ' + (wizard.includeOpp ? "on" : "") + '" data-action="wiz-opp-toggle"></div></div>';
+    if (wizard.includeOpp && opp) {
+      var recMe = null, recOpp = null;
+      if (wizard.net) {
+        var nrL = netReceivers(me.index, opp.index, course, wizard.netPct || 100);
+        recMe = nrL.a; recOpp = nrL.b;
+      }
+      var mr = matchResult(wizard.scores, wizard.oppScores, course, recMe, recOpp);
+      var liveCls = mr.lead > 0 ? "up" : mr.lead < 0 ? "down" : "even";
+      var liveTxt = mr.lead > 0 ? "Tu es " + mr.lead + " UP" : mr.lead < 0 ? "Tu es " + Math.abs(mr.lead) + " DOWN" : "À égalité";
+      html += '<div class="match-live ' + liveCls + '"><span class="ml-val">' + liveTxt + "</span>" +
+        '<span class="ml-sub">provisoire · trous non saisis comptés égaux' + (wizard.net ? " · net " + (wizard.netPct || 100) + "%" : "") + "</span></div>";
+    }
   }
 
   html += '<div class="opp-toggle"><div><div class="player-name">Détails avancés par trou</div><div class="player-sub">Départ fairway, pénalités et bunkers — optionnel</div></div>' +
@@ -1293,13 +1335,23 @@ function keypadHtml(inPutts) {
 /* Grille de saisie : lignes Score / GIR / Putts, pastel alterné thématique golf */
 function scoreGridHtml(course) {
   var n = course.pars.length;
+  var recA = null, recB = null;
+  if (wizard.type === "matchplay" && wizard.net && wizard.oppId) {
+    var nrG = netReceivers(playerById(state.me).index, playerById(wizard.oppId).index, course, wizard.netPct || 100);
+    recA = nrG.a; recB = nrG.b;
+  }
   var blocks = n > 9 ? [[0, 9, "Aller · trous 1-9"], [9, n, "Retour · trous 10-" + n]] : [[0, n, n + " trous"]];
   var out = "";
   blocks.forEach(function (b) {
     out += '<div class="sg-block"><div class="sg-block-title">' + b[2] + '</div><div class="sg-rows">';
     out += '<div class="sg-r"><span class="sg-lbl">Trou</span>';
     for (var h = b[0]; h < b[1]; h++) {
-      out += '<span class="sg-h' + (h % 2 ? " alt" : "") + '"><b>' + (h + 1) + "</b><i>Par " + course.pars[h] + "</i></span>";
+      var mCls = "";
+      if (wizard.type === "matchplay" && wizard.includeOpp) {
+        var sa = wizard.scores[h] - (recA ? recA[h] : 0), sb = wizard.oppScores[h] - (recB ? recB[h] : 0);
+        mCls = sa < sb ? " won" : sa > sb ? " lost" : " half";
+      }
+      out += '<span class="sg-h' + (h % 2 ? " alt" : "") + mCls + '"><b>' + (h + 1) + "</b><i>Par " + course.pars[h] + "</i></span>";
     }
     out += '</div><div class="sg-r"><span class="sg-lbl">Score</span>';
     for (var hs = b[0]; hs < b[1]; hs++) {
@@ -1375,6 +1427,8 @@ function startWizard() {
     details: null,
     selHole: 0,
     entryTarget: "score",
+    net: false,
+    netPct: 100,
   };
   currentView = "scorecard";
   render();
@@ -1399,6 +1453,8 @@ function updateSavedRound() {
   r.details = wizard.details.some(function (d) { return d.p !== null || d.g !== null || d.f !== null || d.pen > 0 || d.b > 0; })
     ? wizard.details.map(function (d) { return { p: d.p, f: d.f, pen: d.pen, b: d.b, g: d.g }; }) : null;
   r.oppScores = wizard.type === "matchplay" && wizard.includeOpp ? wizard.oppScores.slice() : null;
+  r.net = wizard.type === "matchplay" && wizard.net ? true : false;
+  r.netPct = wizard.type === "matchplay" && wizard.net ? (wizard.netPct || 100) : null;
   saveState();
   wizard = null;
   uiState.roundId = r.id;
@@ -1430,6 +1486,8 @@ function saveRound() {
       ? wizard.details.map(function (d) { return { p: d.p, f: d.f, pen: d.pen, b: d.b, g: d.g }; }) : null,
     oppScores: wizard.type === "matchplay" && wizard.includeOpp ? wizard.oppScores.slice() : null,
     oppId: wizard.type === "matchplay" ? wizard.oppId : null,
+    net: wizard.type === "matchplay" && wizard.net ? true : false,
+    netPct: wizard.type === "matchplay" && wizard.net ? (wizard.netPct || 100) : null,
   };
   state.rounds.unshift(round);
 
@@ -1470,9 +1528,10 @@ function saveRound() {
     var ch = findChallenge(state.me, round.oppId);
     if (ch && ch.status !== "completed") {
       ch.status = "completed";
-      var res = matchResult(round.scores, round.oppScores || round.scores.map(function (s) { return s; }), course);
+      var nrC = round.net ? netReceivers(me.index, playerById(round.oppId).index, course, round.netPct) : null;
+      var res = matchResult(round.scores, round.oppScores || round.scores.map(function (s) { return s; }), course, nrC ? nrC.a : null, nrC ? nrC.b : null);
       if (res.win !== null) {
-        notify("⚔️", "Défi vs <b>" + esc(playerById(round.oppId).name) + "</b> terminé : " + res.label + ".", "defi");
+        notify("⚔️", "Défi vs <b>" + esc(playerById(round.oppId).name) + "</b> terminé : " + res.label + (round.net ? " (net)" : "") + ".", "defi");
       }
     }
   }
@@ -1699,11 +1758,14 @@ document.addEventListener("click", function (e) {
   else if (action === "wiz-format") { wizard.type = id; if (id !== "matchplay") wizard.oppId = null; render(); }
   else if (action === "wiz-opp") { wizard.oppId = id; render(); }
   else if (action === "wiz-opp-toggle") { wizard.includeOpp = !wizard.includeOpp; render(); }
+  else if (action === "wiz-net") { wizard.net = el.dataset.v === "net"; render(); }
   else if (action === "wiz-next") {
     if (wizard.step === 1) { wizardInitScores(); wizard.step = 2; }
     else if (wizard.step === 2) {
       var dateInput = document.getElementById("wizDate");
       if (dateInput && dateInput.value) wizard.date = dateInput.value;
+      var npInput = document.getElementById("netPct");
+      if (npInput) wizard.netPct = Math.max(0, Math.min(100, Number(npInput.value) || 0));
       if (wizard.type === "matchplay" && !wizard.oppId) { toast("Choisis un adversaire pour le match-play"); return; }
       wizard.step = 3;
     }
@@ -1800,6 +1862,8 @@ document.addEventListener("click", function (e) {
       scores: rE.scores.slice(),
       oppScores: rE.oppScores ? rE.oppScores.slice() : cE.pars.slice(),
       includeOpp: !!rE.oppScores,
+      net: !!rE.net,
+      netPct: rE.netPct || 100,
       detail: dets.some(function (d) { return d.f !== null || d.pen > 0 || d.b > 0; }),
       details: dets,
       selHole: 0,
@@ -1863,6 +1927,7 @@ document.addEventListener("input", function (e) {
 document.addEventListener("change", function (e) {
   if (e.target.id === "statCourse") { uiState.perfCourse = e.target.value; render(); }
   else if (e.target.id === "statType") { uiState.perfType = e.target.value; render(); }
+  else if (e.target.id === "netPct" && wizard) { wizard.netPct = Math.max(0, Math.min(100, Number(e.target.value) || 0)); render(); }
 });
 
 /* Touche Entrée : valider les formulaires de connexion / inscription */

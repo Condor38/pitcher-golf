@@ -54,15 +54,43 @@ function vsParLabel(vsPar) {
 }
 
 /* Résultat d'un match-play (comparaison brut trou par trou) */
-function matchResult(scoresA, scoresB, course) {
+function matchResult(scoresA, scoresB, course, recA, recB) {
   var up = 0, holes = course.pars.length;
   for (var h = 0; h < holes; h++) {
-    if (scoresA[h] < scoresB[h]) up++;
-    else if (scoresA[h] > scoresB[h]) up--;
+    var a = scoresA[h] - (recA ? recA[h] : 0);
+    var b = scoresB[h] - (recB ? recB[h] : 0);
+    if (a < b) up++;
+    else if (a > b) up--;
   }
   if (up > 0) return { lead: up, text: "+" + up, label: "Victoire " + up + " up", win: true };
   if (up < 0) return { lead: up, text: String(up), label: "Défaite " + Math.abs(up) + " down", win: false };
   return { lead: 0, text: "É", label: "Égalité", win: null };
+}
+
+/* Coups reçus en match-play net : le joueur le plus indexé reçoit un
+   pourcentage de la différence de coups rendus (tables CR/Slope du parcours),
+   réparti sur les trous par ordre de SI. */
+function netReceivers(idxA, idxB, course, pct) {
+  var n = course.pars.length;
+  var totA = 0, totB = 0;
+  for (var h = 0; h < n; h++) {
+    totA += strokesReceived(idxA, course, h);
+    totB += strokesReceived(idxB, course, h);
+  }
+  var zeros = [];
+  for (var z = 0; z < n; z++) zeros.push(0);
+  var diff = totA - totB;
+  if (diff === 0) return { a: zeros, b: zeros, diff: 0, eff: 0, totA: totA, totB: totB };
+  var eff = Math.round(Math.abs(diff) * (pct === undefined || isNaN(pct) ? 100 : pct) / 100);
+  var base = Math.floor(eff / n);
+  var rem = eff % n;
+  var rec = [];
+  for (var r = 0; r < n; r++) {
+    var si = course.hcp && course.hcp[r] ? course.hcp[r] : r + 1;
+    rec.push(base + (si <= rem ? 1 : 0));
+  }
+  if (diff > 0) return { a: rec, b: zeros, diff: diff, eff: eff, totA: totA, totB: totB };
+  return { a: zeros, b: rec, diff: diff, eff: eff, totA: totA, totB: totB };
 }
 
 /* ---------- Statistiques d'un joueur ---------- */

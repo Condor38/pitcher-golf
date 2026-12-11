@@ -1165,3 +1165,9 @@ html, body {
   padding: 8px 10px; border-radius: 10px; margin-top: 8px;
 }
 .net-info b { color: var(--green-700); }
+
+/* Coups reçus manuels (mode net, étape 2) */
+.cr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cr-item { display: flex; flex-direction: column; gap: 4px; }
+.cr-item label { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.net-field > label { display: block; }

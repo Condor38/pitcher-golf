@@ -67,9 +67,37 @@ function matchResult(scoresA, scoresB, course, recA, recB) {
   return { lead: 0, text: "É", label: "Égalité", win: null };
 }
 
-/* Coups reçus en match-play net : le joueur le plus indexé reçoit un
-   pourcentage de la différence de coups rendus (tables CR/Slope du parcours),
-   réparti sur les trous par ordre de SI. */
+/* Répartition d'un total de coups reçus sur les trous par ordre de difficulté (SI 1 → n) */
+function distStrokes(total, course) {
+  var n = course.pars.length;
+  var t = Math.max(0, Math.round(total || 0));
+  var base = Math.floor(t / n), rem = t % n, out = [];
+  for (var h = 0; h < n; h++) {
+    var si = course.hcp && course.hcp[h] ? course.hcp[h] : h + 1;
+    out.push(base + (si <= rem ? 1 : 0));
+  }
+  return out;
+}
+
+function sumArr(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s; }
+
+/* Coups reçus effectifs : totaux saisis manuellement pour chaque joueur
+   (selon ses boules de départ), le plus indexé reçoit un pourcentage de la
+   différence, réparti sur les trous par ordre de SI. */
+function netReceiversTotals(totA, totB, course, pct) {
+  var n = course.pars.length;
+  var zeros = distStrokes(0, course);
+  var tA = totA || 0, tB = totB || 0;
+  var diff = tA - tB;
+  var p = pct === undefined || isNaN(pct) ? 100 : pct;
+  var eff = Math.round(Math.abs(diff) * p / 100);
+  var rec = distStrokes(eff, course);
+  if (diff > 0) return { a: rec, b: zeros, diff: diff, eff: eff, totA: tA, totB: tB };
+  if (diff < 0) return { a: zeros, b: rec, diff: diff, eff: eff, totA: tA, totB: tB };
+  return { a: zeros, b: zeros, diff: 0, eff: 0, totA: tA, totB: tB };
+}
+
+/* Coups reçus calculés depuis les index (conservé pour l'historique) */
 function netReceivers(idxA, idxB, course, pct) {
   var n = course.pars.length;
   var totA = 0, totB = 0;
@@ -77,20 +105,40 @@ function netReceivers(idxA, idxB, course, pct) {
     totA += strokesReceived(idxA, course, h);
     totB += strokesReceived(idxB, course, h);
   }
-  var zeros = [];
-  for (var z = 0; z < n; z++) zeros.push(0);
-  var diff = totA - totB;
-  if (diff === 0) return { a: zeros, b: zeros, diff: 0, eff: 0, totA: totA, totB: totB };
-  var eff = Math.round(Math.abs(diff) * (pct === undefined || isNaN(pct) ? 100 : pct) / 100);
-  var base = Math.floor(eff / n);
-  var rem = eff % n;
-  var rec = [];
-  for (var r = 0; r < n; r++) {
-    var si = course.hcp && course.hcp[r] ? course.hcp[r] : r + 1;
-    rec.push(base + (si <= rem ? 1 : 0));
+  return netReceiversTotals(totA, totB, course, pct);
+}
+
+/* Coups reçus pour un groupe (2 à 4 joueurs) : chacun reçoit un pourcentage
+   de son écart avec le joueur le moins indexé, réparti par SI. */
+function groupReceivers(crs, course, pct) {
+  var min = Math.min.apply(null, crs);
+  var p = pct === undefined || isNaN(pct) ? 100 : pct;
+  return crs.map(function (cr) { return distStrokes(Math.round(((cr || 0) - min) * p / 100), course); });
+}
+
+/* Scores d'équipe net par trou pour toutes les formules de match-play.
+   cfg : { team, scores, partnerScores, oppScores, opp2Scores, crs, pct, net, course }
+   - solo / foursome : balle contre balle (crs[0] vs crs[2])
+   - fourball : meilleure balle nette de chaque équipe (4 joueurs) */
+function matchPlayHoles(cfg) {
+  var course = cfg.course, n = course.pars.length;
+  var crs = cfg.net ? cfg.crs : null;
+  var a = [], b = [], h;
+  for (h = 0; h < n; h++) { a.push(0); b.push(0); }
+  if (cfg.team === "fourball" && cfg.partnerScores && cfg.opp2Scores && crs && crs.length >= 4) {
+    var recs = groupReceivers(crs, course, cfg.pct);
+    for (h = 0; h < n; h++) {
+      a[h] = Math.min(cfg.scores[h] - recs[0][h], cfg.partnerScores[h] - recs[1][h]);
+      b[h] = Math.min(cfg.oppScores[h] - recs[2][h], cfg.opp2Scores[h] - recs[3][h]);
+    }
+  } else {
+    var rec2 = crs && crs.length >= 2 ? netReceiversTotals(crs[0], crs[2], course, cfg.pct) : { a: null, b: null };
+    for (h = 0; h < n; h++) {
+      a[h] = cfg.scores[h] - (rec2.a ? rec2.a[h] : 0);
+      b[h] = cfg.oppScores[h] - (rec2.b ? rec2.b[h] : 0);
+    }
   }
-  if (diff > 0) return { a: rec, b: zeros, diff: diff, eff: eff, totA: totA, totB: totB };
-  return { a: zeros, b: rec, diff: diff, eff: eff, totA: totA, totB: totB };
+  return { a: a, b: b };
 }
 
 /* ---------- Statistiques d'un joueur ---------- */

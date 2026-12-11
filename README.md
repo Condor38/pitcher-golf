@@ -100,7 +100,11 @@ Le cœur analytique de l'app, organisé en **5 onglets + filtres**, calculé uni
 - **Interactions** — réactions (👏 🔥 ⛳ 🎉 🤯) sur les publications.
 - **Classement** — système de points Pitcher : compétition = points Stableford · amical = 1 pt · match-play gagné = 3 pts, avec podium.
 - **Défis** — défier un ami en match-play, accepter/refuser, défi clôturé automatiquement à l'enregistrement du score.
-- **Match-play net (coups rendus)** — au format match-play, choix du comptage **Brut** ou **Net** : le joueur le plus indexé reçoit un **pourcentage manuel** (0-100 %) de la différence de coups rendus issue des **tables CR / Slope du parcours**, réparti sur les trous par ordre de difficulté (SI). Le nombre de coups rendus de chaque joueur et le total effectif sont affichés en direct à l'étape 2 ; le statut live, les marqueurs, le résultat du match, l'historique et le détail de la carte tiennent compte du net (libellé « (net) » + pourcentage appliqué).
+- **Match-play net (coups rendus)** — au format match-play, choix du comptage **Brut** ou **Net**. En net, chaque joueur saisit manuellement son **nombre total de coups reçus** (prérempli selon son index et les boules de départ, via les tables CR / Slope du parcours) ; les totaux sont **répartis automatiquement sur les trous par ordre de difficulté (SI 1 → 18)**, puis un **pourcentage de différence** (ex. 50 % ou 75 %) entre le meilleur joueur et le moins bon est appliqué. Le nombre de coups rendus effectifs est affiché en direct à l'étape 2 ; le statut live, les marqueurs, le résultat du match, l'historique et le détail de la carte tiennent compte du net (libellé « (net) » + pourcentage appliqué).
+- **Formules d'équipe en match-play** — chips **Simple / Foursome / 4 Balles** :
+  - **Foursome** : 2 contre 2, une seule balle par équipe, coups alternés — coups reçus de chaque équipe = 50 % des coups reçus combinés (règle WHS), préremplis et modifiables ;
+  - **Quatre balles meilleure balle** : chacun joue sa balle, la **meilleure balle nette** de chaque équipe compte par trou — sélection des partenaires (listes déroulantes), ligne **Part.** dans la grille + onglet dédié au pavé, ligne **Adv. 2** pour le partenaire adverse, coups reçus manuels pour les 4 joueurs ;
+  - la pastille live (« Ton équipe est 2 UP »), les marqueurs trou par trou, la sauvegarde et l'historique gèrent les deux formules.
 - **Notifications** — demandes de partie, défis, réactions et scores des amis, avec badge non-lus.
 - **Vestiaire** — nom, index de jeu, mérites, mes parcours, réglages (notifications, **format de partie par défaut** amical / compétition / match-play, réinitialisation).
 
@@ -117,7 +121,7 @@ pitcher-golf/
 ├── css/styles.css    # Design system (cartes, segments, steppers, modales, jauges, courbes…)
 └── js/
     ├── data.js       # Données de démo + persistance (session, parcours perso)
-    ├── logic.js      # Stableford, match-play, stats de base, classement
+    ├── logic.js      # Stableford, match-play (simple/foursome/4 balles), coups reçus, stats, classement
     ├── stats.js      # Couche calcul statistique pure (sans DOM, testable)
     └── app.js        # Vues, navigation, interactions, composants graphiques SVG
 ```

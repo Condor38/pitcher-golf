@@ -25,6 +25,7 @@ function ico(name) {
 
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
+var lastRenderedView = null;
 var uiState = { statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "" };
 var wizard = null;
 
@@ -86,7 +87,7 @@ function render() {
   var n = unreadCount();
   badge.classList.toggle("hidden", n === 0);
   badge.textContent = n;
-  window.scrollTo(0, 0);
+  if (currentView !== lastRenderedView) { window.scrollTo(0, 0); lastRenderedView = currentView; }
 }
 
 function sectionTitle(txt, right) {
@@ -1001,34 +1002,47 @@ function viewScorecard() {
       '<div class="switch ' + (wizard.includeOpp ? "on" : "") + '" data-action="wiz-opp-toggle"></div></div>';
   }
 
-  html += '<div class="opp-toggle"><div><div class="player-name">Détails par trou</div><div class="player-sub">Putts, fairways, pénalités et bunkers — pour tes statistiques</div></div>' +
+  html += '<div class="opp-toggle"><div><div class="player-name">Détails par trou</div><div class="player-sub">Putts, fairway, GIR, pénalités et bunkers — optionnel</div></div>' +
     '<div class="switch ' + (wizard.detail ? "on" : "") + '" data-action="wiz-detail-toggle"></div></div>';
 
-  html += '<div class="holes">';
+  /* Grille de score : saisie brute de tous les trous à la suite */
+  html += '<div class="score-grid">';
   for (var h = 0; h < course.pars.length; h++) {
     var par = course.pars[h];
-    var rec = strokesReceived(me.index, course, h);
-    var pts = stablefordHole(wizard.scores[h], par, rec);
-    var ptsCls = pts >= 4 ? "p4" : pts >= 3 ? "p3" : pts === 0 ? "p0" : "";
-    var holeMeta = "Par " + par;
-    if (course.hcp && course.hcp[h]) holeMeta += " · Hcp " + course.hcp[h];
-    if (rec) holeMeta += " · +" + rec + " coup" + (rec > 1 ? "s" : "");
-    html += '<div class="hole-row ' + (wizard.includeOpp && isMatch ? "has-opp" : "") + '">' +
-      '<div class="hole-num">N°' + (h + 1) + "<small>" + holeMeta + "</small></div>" +
-      '<div class="hole-dist">' + (course.meters && course.meters[h] ? course.meters[h] + " m" : "") + "</div>" +
-      '<div class="stepper"><button data-action="step" data-hole="' + h + '" data-dir="-1">−</button>' +
-      '<span class="val">' + wizard.scores[h] + "</span>" +
-      '<button data-action="step" data-hole="' + h + '" data-dir="1">+</button></div>' +
-      (wizard.includeOpp && isMatch
-        ? '<div class="stepper opp-stepper"><button data-action="step" data-hole="' + h + '" data-dir="-1" data-opp="1">−</button>' +
-          '<span class="val">' + wizard.oppScores[h] + "</span>" +
-          '<button data-action="step" data-hole="' + h + '" data-dir="1" data-opp="1">+</button></div>'
-        : "") +
-      '<div class="hole-pts ' + ptsCls + '">' + pts + "</div>" +
-      (wizard.detail ? holeDetailHtml(h, par) : "") +
-      "</div>";
+    var diff = wizard.scores[h] - par;
+    html += '<button class="sg-cell' + (h === wizard.selHole ? " sel" : "") + (diff <= -1 ? " under" : diff >= 1 ? " over" : "") +
+      '" data-action="sg-select" data-hole="' + h + '">' +
+      '<span class="sg-num">' + (h + 1) + '</span><span class="sg-par">P' + par + '</span><span class="sg-score">' + wizard.scores[h] + "</span></button>";
   }
   html += "</div>";
+
+  /* Pavé de saisie ergonomique du trou sélectionné */
+  var sh = wizard.selHole, shPar = course.pars[sh], shRec = strokesReceived(me.index, course, sh);
+  var quick = "";
+  for (var v = 1; v <= Math.min(shPar + 2, 8); v++) quick += '<button class="pq-btn" data-action="pad-set" data-v="' + v + '">' + v + "</button>";
+  html += '<div class="sg-pad">' +
+    '<div class="sg-pad-head"><span class="sg-hole-lbl">Trou ' + (sh + 1) + '</span><span class="sg-par-lbl">Par ' + shPar +
+    (course.hcp && course.hcp[sh] ? " · Hcp " + course.hcp[sh] : "") +
+    (shRec ? " · +" + shRec + " coup" + (shRec > 1 ? "s" : "") + " reçus" : "") + "</span></div>" +
+    '<div class="sg-pad-main">' +
+    '<button class="pad-btn" data-action="pad" data-dir="-1">−</button>' +
+    '<div class="pad-num">' + wizard.scores[sh] + "</div>" +
+    '<button class="pad-btn" data-action="pad" data-dir="1">+</button></div>' +
+    '<div class="pad-quick"><span class="pq-lbl">Direct :</span>' + quick + "</div>" +
+    (isMatch && wizard.includeOpp
+      ? '<div class="sg-pad-opp"><span>' + esc(opp.name.split(" ")[0]) + "</span>" +
+        '<button class="pad-btn sm" data-action="pad" data-dir="-1" data-opp="1">−</button>' +
+        '<div class="pad-num sm">' + wizard.oppScores[sh] + "</div>" +
+        '<button class="pad-btn sm" data-action="pad" data-dir="1" data-opp="1">+</button></div>'
+      : "") +
+    "</div>";
+
+  /* Détails optionnels par trou */
+  if (wizard.detail) {
+    html += '<div class="holes">';
+    for (var h2 = 0; h2 < course.pars.length; h2++) html += detRowHtml(h2, course);
+    html += "</div>";
+  }
 
   /* Barre de score live */
   var gross = 0, pts = 0, played = 0;
@@ -1038,39 +1052,62 @@ function viewScorecard() {
     played++;
   }
   var vsPar = gross - coursePar(course);
-  var puttsTotal = null;
+  var puttsTotal = null, girCount = 0;
   if (wizard.detail) {
     puttsTotal = 0;
-    wizard.details.forEach(function (d) { if (d.p !== null) puttsTotal += d.p; });
+    for (var gi = 0; gi < course.pars.length; gi++) {
+      var dd = wizard.details[gi];
+      if (dd.p !== null) puttsTotal += dd.p;
+      var gg = (dd.g === true || dd.g === false) ? dd.g : (dd.p !== null ? (wizard.scores[gi] - dd.p) <= (course.pars[gi] - 2) : null);
+      if (gg) girCount++;
+    }
   }
   html += '<div class="scorebar">' +
     '<div class="sb-item"><div class="sb-v">' + gross + '</div><div class="sb-l">Brut</div></div>' +
     '<div class="sb-item"><div class="sb-v">' + vsParLabel(vsPar) + '</div><div class="sb-l">vs Par</div></div>' +
     '<div class="sb-item"><div class="sb-v">' + pts + '</div><div class="sb-l">Points</div></div>' +
     (wizard.detail && puttsTotal !== null ? '<div class="sb-item"><div class="sb-v">' + puttsTotal + '</div><div class="sb-l">Putts</div></div>' : "") +
+    (wizard.detail ? '<div class="sb-item"><div class="sb-v">' + girCount + '</div><div class="sb-l">GIR</div></div>' : "") +
     '<button class="btn btn-primary" style="padding:12px 22px" data-action="wiz-save">Valider ✔</button></div>';
   return html;
 }
 
-function holeDetailHtml(h, par) {
+function hdStepper(h, key, val) {
+  return '<div class="hd-stepper"><button data-action="step-detail" data-hole="' + h + '" data-key="' + key + '" data-dir="-1">−</button>' +
+    '<span class="hd-v">' + (val === null ? "–" : val) + "</span>" +
+    '<button data-action="step-detail" data-hole="' + h + '" data-key="' + key + '" data-dir="1">+</button></div>';
+}
+
+function fwSet(h, par) {
+  if (par < 4) return '<span class="hd-na">—</span>';
   var d = wizard.details[h];
-  function hdStepper(key, val) {
-    return '<div class="hd-stepper"><button data-action="step-detail" data-hole="' + h + '" data-key="' + key + '" data-dir="-1">−</button>' +
-      '<span class="hd-v">' + (val === null ? "–" : val) + "</span>" +
-      '<button data-action="step-detail" data-hole="' + h + '" data-key="' + key + '" data-dir="1">+</button></div>';
+  function fb(v, label, title) {
+    return '<button class="fw-btn ' + (d.f === v ? "on" : "") + '" title="' + title + '" data-action="fairway-set" data-hole="' + h + '" data-val="' + v + '">' + label + "</button>";
   }
-  var fw = par >= 4
-    ? '<div class="fw-set">' +
-      '<button class="fw-btn ' + (d.f === "hit" ? "on" : "") + '" title="Fairway touché" data-action="fairway-set" data-hole="' + h + '" data-val="hit">FG</button>' +
-      '<button class="fw-btn ' + (d.f === "left" ? "on" : "") + '" title="Manqué à gauche" data-action="fairway-set" data-hole="' + h + '" data-val="left">G</button>' +
-      '<button class="fw-btn ' + (d.f === "right" ? "on" : "") + '" title="Manqué à droite" data-action="fairway-set" data-hole="' + h + '" data-val="right">D</button>' +
-      "</div>"
-    : '<span class="hd-na">—</span>';
-  return '<div class="hole-detail">' +
-    '<div class="hd-cell"><span class="hd-l">Putts</span>' + hdStepper("p", d.p) + "</div>" +
-    '<div class="hd-cell"><span class="hd-l">Départ</span>' + fw + "</div>" +
-    '<div class="hd-cell"><span class="hd-l">Pén.</span>' + hdStepper("pen", d.pen) + "</div>" +
-    '<div class="hd-cell"><span class="hd-l">Bunk.</span>' + hdStepper("b", d.b) + "</div>" +
+  return '<div class="fw-set">' + fb("hit", "FG", "Fairway touché") + fb("left", "G", "Manqué à gauche") + fb("right", "D", "Manqué à droite") + "</div>";
+}
+
+function girTri(h, g) {
+  function tb(val, v, cls, title) {
+    return '<button class="tri-btn ' + (g === val ? cls : "") + '" title="' + title + '" data-action="gir-set" data-hole="' + h + '" data-val="' + v + '">' +
+      (val === null ? "–" : val ? "✓" : "✗") + "</button>";
+  }
+  return '<div class="tri-set">' +
+    tb(null, "auto", "", "Auto (calculé avec les putts)") +
+    tb(true, "yes", "yes", "Green en régulation") +
+    tb(false, "no", "no", "Green manqué") +
+    "</div>";
+}
+
+function detRowHtml(h, course) {
+  var d = wizard.details[h];
+  return '<div class="det-row">' +
+    '<div class="det-hole">N°' + (h + 1) + "</div>" +
+    '<div class="hd-cell"><span class="hd-l">Putts</span>' + hdStepper(h, "p", d.p) + "</div>" +
+    '<div class="hd-cell"><span class="hd-l">Départ</span>' + fwSet(h, course.pars[h]) + "</div>" +
+    '<div class="hd-cell"><span class="hd-l">GIR</span>' + girTri(h, d.g === undefined ? null : d.g) + "</div>" +
+    '<div class="hd-cell"><span class="hd-l">Pén.</span>' + hdStepper(h, "pen", d.pen) + "</div>" +
+    '<div class="hd-cell"><span class="hd-l">Bunk.</span>' + hdStepper(h, "b", d.b) + "</div>" +
     "</div>";
 }
 
@@ -1090,6 +1127,7 @@ function startWizard() {
     includeOpp: false,
     detail: false,
     details: null,
+    selHole: 0,
   };
   currentView = "scorecard";
   render();
@@ -1099,7 +1137,8 @@ function wizardInitScores() {
   var course = courseById(wizard.courseId);
   wizard.scores = course.pars.slice();
   wizard.oppScores = course.pars.slice();
-  wizard.details = course.pars.map(function () { return { p: null, f: null, pen: 0, b: 0 }; });
+  wizard.details = course.pars.map(function () { return { p: null, f: null, pen: 0, b: 0, g: null }; });
+  wizard.selHole = 0;
 }
 
 function saveRound() {
@@ -1120,7 +1159,7 @@ function saveRound() {
     date: ts,
     index: me.index,
     scores: wizard.scores.slice(),
-    details: wizard.detail ? wizard.details.map(function (d) { return { p: d.p, f: d.f, pen: d.pen, b: d.b }; }) : null,
+    details: wizard.detail ? wizard.details.map(function (d) { return { p: d.p, f: d.f, pen: d.pen, b: d.b, g: d.g }; }) : null,
     oppScores: wizard.type === "matchplay" && wizard.includeOpp ? wizard.oppScores.slice() : null,
     oppId: wizard.type === "matchplay" ? wizard.oppId : null,
   };
@@ -1402,11 +1441,25 @@ document.addEventListener("click", function (e) {
     }
     render();
   }
-  else if (action === "step") {
-    var h = Number(el.dataset.hole);
-    var dir = Number(el.dataset.dir);
-    if (el.dataset.opp) wizard.oppScores[h] = Math.max(1, wizard.oppScores[h] + dir);
-    else wizard.scores[h] = Math.max(1, wizard.scores[h] + dir);
+  else if (action === "sg-select") { wizard.selHole = Number(el.dataset.hole); render(); }
+  else if (action === "pad") {
+    var ph = wizard.selHole;
+    var pdir = Number(el.dataset.dir);
+    if (el.dataset.opp) wizard.oppScores[ph] = Math.max(1, wizard.oppScores[ph] + pdir);
+    else wizard.scores[ph] = Math.max(1, wizard.scores[ph] + pdir);
+    render();
+  }
+  else if (action === "pad-set") {
+    var qh = wizard.selHole;
+    var nHoles = courseById(wizard.courseId).pars.length;
+    wizard.scores[qh] = Number(el.dataset.v);
+    if (qh < nHoles - 1) wizard.selHole = qh + 1;
+    render();
+  }
+  else if (action === "gir-set") {
+    var gh = Number(el.dataset.hole);
+    var gv = el.dataset.val;
+    wizard.details[gh].g = gv === "yes" ? true : gv === "no" ? false : null;
     render();
   }
   else if (action === "wiz-detail-toggle") { wizard.detail = !wizard.detail; render(); }

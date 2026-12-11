@@ -25,7 +25,8 @@ function holeFacts(round, course, h) {
   var par = course.pars[h];
   var putts = (d.p === undefined || d.p === null || d.p === "") ? null : Number(d.p);
   var gir = null;
-  if (putts !== null && putts !== undefined) gir = (strokes - putts) <= (par - 2);
+  if (d.g === true || d.g === false) gir = d.g;   /* saisie manuelle prioritaire */
+  else if (putts !== null && putts !== undefined) gir = (strokes - putts) <= (par - 2);
   return {
     par: par,
     strokes: strokes,

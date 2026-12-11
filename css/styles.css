@@ -785,3 +785,128 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
 .record-box .r-emoji { font-size: 26px; line-height: 1; }
 .record-box .r-title { font-weight: 800; font-size: 13.5px; color: var(--green-800); }
 .record-box .r-text { font-size: 12px; color: var(--ink-soft); margin-top: 1px; line-height: 1.4; }
+
+/* ============================================================
+   CARTE DE SCORE — GRILLE & PAVÉ DE SAISIE
+   ============================================================ */
+
+/* Grille 18 trous */
+.score-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; margin-bottom: 12px; }
+.sg-cell {
+  border: 1.5px solid var(--line); background: var(--card); border-radius: 10px;
+  padding: 5px 2px 4px; text-align: center; cursor: pointer; font: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  box-shadow: 0 2px 6px rgba(11, 58, 42, 0.05); transition: transform 0.12s, box-shadow 0.15s, border-color 0.15s, background 0.15s;
+}
+.sg-cell:active { transform: scale(0.9); }
+.sg-num { font-size: 8.5px; font-weight: 700; color: var(--ink-faint); }
+.sg-par { font-size: 8px; font-weight: 600; color: var(--ink-faint); }
+.sg-score { font-size: 16px; font-weight: 800; color: var(--ink); line-height: 1.15; }
+.sg-cell.under .sg-score { color: var(--green-600); }
+.sg-cell.over .sg-score { color: #d9534f; }
+.sg-cell.sel {
+  border-color: var(--green-600); background: var(--green-50);
+  box-shadow: 0 0 0 3px rgba(18, 168, 119, 0.16), 0 4px 10px rgba(18, 168, 119, 0.15);
+}
+.sg-cell.sel .sg-score { color: var(--green-800); }
+
+/* Pavé de saisie du trou sélectionné */
+.sg-pad {
+  background: linear-gradient(165deg, #ffffff, #f2faf6);
+  border: 1.5px solid var(--green-100); border-radius: var(--radius);
+  padding: 14px; box-shadow: var(--shadow); margin-bottom: 14px;
+}
+.sg-pad-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.sg-hole-lbl { font-size: 16px; font-weight: 800; color: var(--green-800); }
+.sg-par-lbl { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); }
+.sg-pad-main { display: flex; align-items: center; gap: 12px; }
+.pad-btn {
+  width: 54px; height: 54px; border-radius: 16px; border: none; cursor: pointer;
+  font: inherit; font-size: 26px; font-weight: 800; line-height: 1; color: var(--green-700);
+  background: linear-gradient(180deg, #ffffff, #e6f4ed);
+  box-shadow: 0 3px 8px rgba(11, 58, 42, 0.14), inset 0 -2px 0 rgba(11, 58, 42, 0.08);
+  transition: transform 0.12s, box-shadow 0.12s; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; padding-bottom: 3px;
+}
+.pad-btn:active { transform: scale(0.88); box-shadow: 0 1px 3px rgba(11, 58, 42, 0.2); }
+.pad-num { min-width: 46px; text-align: center; font-size: 32px; font-weight: 800; color: var(--green-800); }
+.pad-btn.sm { width: 42px; height: 42px; font-size: 19px; border-radius: 12px; }
+.pad-num.sm { font-size: 22px; min-width: 34px; }
+.pad-quick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--line); }
+.pq-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink-faint); margin-right: 2px; }
+.pq-btn {
+  min-width: 38px; height: 36px; border-radius: 11px; border: 1.5px solid var(--line);
+  background: var(--card); font: inherit; font-size: 14.5px; font-weight: 800; color: var(--ink-soft);
+  cursor: pointer; box-shadow: 0 2px 5px rgba(11, 58, 42, 0.07); transition: transform 0.12s, background 0.12s, color 0.12s;
+}
+.pq-btn:active { transform: scale(0.88); background: var(--green-50); color: var(--green-800); }
+.sg-pad-opp {
+  display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line);
+}
+.sg-pad-opp span:first-child { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-right: auto; }
+
+/* Rangées de détails (putts, départ, GIR, pénalités, bunkers) */
+.det-row {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+  background: var(--bg); border-radius: var(--radius-sm); padding: 9px 11px;
+}
+.det-hole { font-size: 11.5px; font-weight: 800; color: var(--green-800); min-width: 30px; }
+.hd-cell { display: flex; align-items: center; gap: 6px; }
+.hd-l { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink-soft); }
+.hd-na { font-size: 11px; color: var(--ink-faint); }
+.hd-stepper {
+  display: flex; align-items: center; gap: 4px; background: var(--card);
+  border: 1.5px solid var(--line); border-radius: 11px; padding: 3px 5px;
+  box-shadow: 0 2px 4px rgba(11, 58, 42, 0.05);
+}
+.hd-stepper button {
+  width: 30px; height: 30px; border: none; border-radius: 8px; cursor: pointer;
+  background: linear-gradient(180deg, #ffffff, #eef7f2); color: var(--green-700);
+  font-size: 17px; font-weight: 800; line-height: 1; padding: 0;
+  box-shadow: 0 2px 4px rgba(11, 58, 42, 0.08); transition: transform 0.12s;
+  display: flex; align-items: center; justify-content: center; padding-bottom: 2px;
+}
+.hd-stepper button:active { transform: scale(0.85); }
+.hd-stepper .hd-v { min-width: 18px; text-align: center; font-weight: 800; font-size: 13.5px; }
+.fw-set { display: flex; gap: 4px; }
+.fw-btn {
+  border: 1.5px solid var(--line); background: var(--card); border-radius: 10px;
+  font: inherit; font-size: 11.5px; font-weight: 800; padding: 7px 11px; color: var(--ink-soft);
+  cursor: pointer; box-shadow: 0 2px 4px rgba(11, 58, 42, 0.06); transition: all 0.12s;
+}
+.fw-btn:active { transform: scale(0.9); }
+.fw-btn.on {
+  background: linear-gradient(180deg, #12a877, #0e8a63); border-color: var(--green-600); color: #fff;
+  box-shadow: 0 3px 9px rgba(18, 168, 119, 0.35);
+}
+
+/* Bouton GIR (3 états : auto / oui / non) */
+.tri-set { display: flex; gap: 4px; }
+.tri-btn {
+  width: 36px; height: 31px; border-radius: 10px; border: 1.5px solid var(--line);
+  background: var(--card); font: inherit; font-size: 13px; font-weight: 800; color: var(--ink-soft);
+  cursor: pointer; transition: all 0.12s; box-shadow: 0 2px 4px rgba(11, 58, 42, 0.06);
+}
+.tri-btn:active { transform: scale(0.88); }
+.tri-btn.yes {
+  background: linear-gradient(180deg, #12a877, #0e8a63); border-color: var(--green-600); color: #fff;
+  box-shadow: 0 3px 9px rgba(18, 168, 119, 0.35);
+}
+.tri-btn.no {
+  background: linear-gradient(180deg, #e05a56, #d9534f); border-color: #d9534f; color: #fff;
+  box-shadow: 0 3px 9px rgba(217, 83, 79, 0.3);
+}
+
+/* Barre de score live modernisée */
+.scorebar {
+  background: linear-gradient(135deg, var(--green-800), var(--green-700) 60%, #0f8f66);
+  border-radius: var(--radius); padding: 14px 16px;
+  box-shadow: 0 10px 26px rgba(11, 58, 42, 0.28);
+}
+.scorebar .sb-item .sb-v { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+.scorebar .sb-item .sb-l { color: rgba(255, 255, 255, 0.78); }
+.scorebar .btn-primary {
+  background: #fff; color: var(--green-800);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22); transition: transform 0.12s;
+}
+.scorebar .btn-primary:active { transform: scale(0.95); }

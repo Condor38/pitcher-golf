@@ -20,7 +20,7 @@ Aucune installation ni build nécessaire :
 | **⛳ Club-House** | Accueil : fil d'actualité, communauté, prochaines parties |
 | **📇 Carnet** | Centre de performance (Statistiques), Classement et **toutes tes cartes de score** (onglet Cartes) |
 | **⚪ Départ** | Lancer une nouvelle partie (assistant 3 étapes) |
-| **👥 Partenaires** | Amis, invitations, défis |
+| **👥 Partenaires** | Amis, invitations, défis — touche un partenaire pour voir son profil (stats, mérites, dernières cartes) |
 | **🔒 Vestiaire** | Profil, mérites, mes parcours et **réglages de l'app** (notifications, format de partie par défaut, réinitialisation) |
 
 Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec drapeau, balle sur tee, carte de score, golfeur, vestiaire) + **cloche de notifications** avec badge non-lus.
@@ -75,7 +75,8 @@ Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec
 
 ### Fonctionnalités premières
 - **Enregistrer ses cartes de score** — assistant en 3 étapes : parcours (4 parcours de démo dont un 9 trous), format (**amical, compétition, match-play**), puis une **grille de score façon carte officielle** en 3 lignes (Score / GIR / Putts) avec **bandes pastel alternées** thématique golf (fairway / bunker) : on tape un trou puis on saisit son score brut au **pavé numérique** (touches 1-9, 10, remise au par, gros boutons +/−) avec passage automatique au trou suivant. **Clavier physique accepté** : chiffres = score, P = par, G = GIR, T = putts, ←/→ = navigation. Ligne GIR 3 états (auto calculé avec les putts / ✓ / ✗), ligne putts, onglets Score | Putts dans le pavé. Calcul **Stableford en direct** (points, brut, vs par, putts, GIR) dans une barre de score permanente (un espace réservé permet de scroller le dernier trou au-dessus de la barre). En match-play, on peut saisir aussi le score de l'adversaire : le résultat du match (« Victoire 3 up »…) est calculé automatiquement.
-- **Revoir une carte de score** — dans Carnet > Cartes, toucher une carte pour ouvrir le **détail trou par trou** : score et résultat vs par, points Stableford, putts, GIR (✓/✗), départ fairway (● / ◄ / ►), et le résumé de la partie (brut, points, putts, GIR %, fairways %, pénalités, bunkers, index au départ).
+- **Revoir et corriger une carte de score** — dans Carnet > Cartes, toucher une carte pour ouvrir le **détail trou par trou** : score et résultat vs par, points Stableford, putts, GIR (✓/✗), départ fairway (● / ◄ / ►), et le résumé de la partie (brut, points, putts, GIR %, fairways %, pénalités, bunkers, index au départ). Le bouton **« Modifier la carte »** rouvre la saisie complète (score, putts, GIR, bunkers, pénalités, adversaire, date) pour corriger une erreur.
+- **🐦 Bestiaire des scores** — chaque trou affiche une petite icône dessinée : oiseau pour le **birdie**, aigle pour l'**eagle**, albatros planant pour l'**albatros**, balle pour le **par**, petit fantôme pour le **bogey** et petit ogre pour le **double bogey ou plus** (légende dans le détail des cartes).
 - **Saisie détaillée par trou** — putts et GIR sont directement dans la grille ; un interrupteur « Détails avancés par trou » ajoute le **départ fairway (touché / manqué gauche / manqué droite, par 4 et 5 uniquement), les coups de pénalité et les sorties de bunker**. Ces données alimentent automatiquement le centre de performance (sauvegardès dès qu'une donnée existe).
 - **Statistiques** — voir « Centre de performance » ci-dessous.
 - **Ajouter / trouver des amis** — recherche, liste d'amis, suggestions.
@@ -107,7 +108,7 @@ Le cœur analytique de l'app, organisé en **5 onglets + filtres**, calculé uni
 - **HTML / CSS / JavaScript vanilla** — zéro dépendance, zéro build.
 - Données de **démonstration** incluses (joueurs, parties, fil, défis) + **persistance localStorage**.
 - Bouton « Réinitialiser les données de démonstration » dans le Vestiaire → Réglages.
-- Design mobile-first (responsive), palette vert golf, penseé pour évoluer vers une app iOS/Android.
+- Design mobile-first (responsive), palette **vert golf + accents dorés sur fond crème**, pensé pour évoluer vers une app iOS/Android.
 
 ```
 pitcher-golf/

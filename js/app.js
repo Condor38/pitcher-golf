@@ -23,6 +23,13 @@ var ICONS = {
   scorecard: '<svg class="stroke" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M8 7.6h.01M12 7.6h.01M16 7.6h.01"/><path d="M7 14h7M7 17h4.5"/></svg>',
   partners: '<svg class="stroke" viewBox="0 0 24 24"><circle cx="8" cy="7.5" r="2.9"/><path d="M3.5 20c0-3.5 2-5.6 4.5-5.6s4.5 2.1 4.5 5.6"/><path d="M15.2 20 19.6 6.2"/><circle cx="19.9" cy="16.6" r="1.5"/></svg>',
   locker: '<svg class="stroke" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M12 3.5v17"/><path d="M7.5 8h1.8M14.7 8h1.8M7.5 11.5h1.8M14.7 11.5h1.8"/><path d="M9.5 20.5v-2.2M14.5 20.5v-2.2"/></svg>',
+  /* Bestiaire des scores (remplis, colorés via CSS) */
+  birdie: '<svg class="fill" viewBox="0 0 24 24"><path d="M6.5 8.2 3 5.5l3 4.6z"/><circle cx="12.5" cy="12.5" r="7.5"/><path d="M19.4 11.3 23 12.3l-3.4 1.7z" fill="#f2a33c"/><circle cx="15.7" cy="10.1" r="1.5" fill="#fff"/><circle cx="16.1" cy="10.2" r="0.7" fill="#26403a"/><path d="M8.3 13c1.9-1.7 4.3-1.7 6.2 0" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><path d="M10 20.2v2.3M14 20.2v2.3" fill="none" stroke="#f2a33c" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  eagle: '<svg class="fill" viewBox="0 0 24 24"><path d="M2 9.5C5 7 8.5 6.6 11 8.2l1 .8 1-.8C15.5 6.6 19 7 22 9.5c-2.6.4-5 1.4-6.8 3l1.3 7.2L12 15.2l-4.5 4.5L8.8 12.5C7 10.9 4.6 9.9 2 9.5z"/><circle cx="12" cy="9.2" r="1" fill="#fff"/></svg>',
+  albatros: '<svg class="fill" viewBox="0 0 24 24"><path d="M1.5 11c4-2.5 7.5-2.7 10.5-.6 3-2.1 6.5-1.9 10.5.6-3.2.8-6 2.2-8 4.2L12 20.2l-2.5-5c-2-2-4.8-3.4-8-4.2z"/><circle cx="12" cy="11.6" r="1" fill="#fff"/></svg>',
+  parball: '<svg class="fill" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="9.4" cy="9.8" r="1" fill="#fff"/><circle cx="13.2" cy="8.8" r="1" fill="#fff"/><circle cx="15.3" cy="12" r="1" fill="#fff"/><circle cx="11" cy="13" r="1" fill="#fff"/><circle cx="8.8" cy="14.8" r="1" fill="#fff"/></svg>',
+  bogey: '<svg class="fill" viewBox="0 0 24 24"><path d="M5 21.5v-10a7 7 0 0 1 14 0v10l-2.35-1.9-2.3 1.9-2.35-1.9-2.35 1.9-2.3-1.9z"/><circle cx="9.8" cy="10.8" r="1.3" fill="#fff"/><circle cx="14.2" cy="10.8" r="1.3" fill="#fff"/><path d="M9.6 15.3q2.4-1.9 4.8 0" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  ogre: '<svg class="fill" viewBox="0 0 24 24"><path d="M7.6 10.3 5.4 5l4.2 2.7z"/><path d="M16.4 10.3 18.6 5l-4.2 2.7z"/><path d="M5.4 21.5c-1-7 1.6-11.5 6.6-11.5s7.6 4.5 6.6 11.5z"/><circle cx="9.7" cy="14" r="1.3" fill="#fff"/><circle cx="14.3" cy="14" r="1.3" fill="#fff"/><path d="M8.6 17.6h6.8" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>',
 };
 
 function ico(name) {
@@ -36,10 +43,20 @@ function hydrateIcons() {
   });
 }
 
+/* Bestiaire : petite icône selon le résultat vs par */
+function scoreBadge(diff) {
+  if (diff <= -3) return '<span class="s-ico s-albatros" title="Albatros">' + ICONS.albatros + "</span>";
+  if (diff === -2) return '<span class="s-ico s-eagle" title="Eagle">' + ICONS.eagle + "</span>";
+  if (diff === -1) return '<span class="s-ico s-birdie" title="Birdie">' + ICONS.birdie + "</span>";
+  if (diff === 0) return '<span class="s-ico s-par" title="Par">' + ICONS.parball + "</span>";
+  if (diff === 1) return '<span class="s-ico s-bogey" title="Bogey">' + ICONS.bogey + "</span>";
+  return '<span class="s-ico s-dbl" title="Double bogey ou plus">' + ICONS.ogre + "</span>";
+}
+
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "" };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "" };
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -114,6 +131,7 @@ function render() {
   else if (currentView === "profil") view.innerHTML = viewProfil();
   else if (currentView === "scorecard") view.innerHTML = viewScorecard();
   else if (currentView === "round") view.innerHTML = viewRound();
+  else if (currentView === "player") view.innerHTML = viewPlayer();
 
   document.querySelectorAll(".navbtn").forEach(function (b) {
     b.classList.toggle("active", b.dataset.nav === currentView);
@@ -606,7 +624,7 @@ function viewStats() {
     if (!rows.length) html += '<div class="empty">Aucun joueur</div>';
     var order = ["first", "second", "third"];
     rows.forEach(function (row, i) {
-      html += '<div class="rank-row ' + (i < 3 ? order[i] : "") + '">' +
+      html += '<div class="rank-row ' + (i < 3 ? order[i] : "") + ' clickable" data-action="player-open" data-id="' + row.player.id + '">' +
         '<div class="rank-num">' + (i + 1) + "</div>" +
         avatarHtml(row.player, "sm") +
         '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.isPro ? ' <span class="pro-badge">PRO</span>' : "") + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + '</div>' +
@@ -869,8 +887,8 @@ function viewFriends() {
     friends.forEach(function (p, i) {
       if (i) html += '<div class="divider"></div>';
       html += '<div class="friend-card">' + avatarHtml(p, "sm") +
-        '<div class="friend-info"><div class="player-name">' + esc(p.name) + (p.isPro ? ' <span class="pro-badge">PRO</span>' : "") + '</div>' +
-        '<div class="player-sub">Index ' + p.index.toFixed(1) + "</div></div>" +
+        '<div class="friend-info clickable" data-action="player-open" data-id="' + p.id + '"><div class="player-name">' + esc(p.name) + (p.isPro ? ' <span class="pro-badge">PRO</span>' : "") + '</div>' +
+        '<div class="player-sub">Index ' + p.index.toFixed(1) + '</div><div class="round-more">Voir le profil ›</div></div>' +
         '<div class="friend-actions">' +
         '<button class="iconbtn" title="Demander une partie" data-action="friend-partie" data-id="' + p.id + '">' + ico("calendar") + "</button>" +
         '<button class="iconbtn gold" title="Défier en match-play" data-action="friend-defi" data-id="' + p.id + '">' + ico("swords") + "</button>" +
@@ -888,8 +906,8 @@ function viewFriends() {
     suggestions.forEach(function (p, i) {
       if (i) html += '<div class="divider"></div>';
       html += '<div class="friend-card">' + avatarHtml(p, "sm") +
-        '<div class="friend-info"><div class="player-name">' + esc(p.name) + '</div>' +
-        '<div class="player-sub">Index ' + p.index.toFixed(1) + "</div></div>" +
+        '<div class="friend-info clickable" data-action="player-open" data-id="' + p.id + '"><div class="player-name">' + esc(p.name) + '</div>' +
+        '<div class="player-sub">Index ' + p.index.toFixed(1) + '</div><div class="round-more">Voir le profil ›</div></div>' +
         '<button class="btn btn-ghost btn-sm" data-action="friend-add" data-id="' + p.id + '">Ajouter</button></div>';
     });
     html += "</div>";
@@ -1005,6 +1023,7 @@ function viewRound() {
     '<div class="rd-stat"><div class="v">' + det.penalties + '</div><div class="l">Pén.</div></div>' +
     '<div class="rd-stat"><div class="v">' + det.bunkers + '</div><div class="l">Bunkers</div></div>' +
     "</div>" +
+    '<button class="btn btn-ghost btn-sm" style="margin-top:12px" data-action="round-edit" data-id="' + r.id + '">' + ico("scorecard") + " Modifier la carte</button>" +
     '<div style="font-size:11.5px;color:var(--ink-faint);margin-top:8px">Index au départ : ' + (r.index !== undefined ? r.index.toFixed(1) : "–") + " · Par " + s.parTotal + " · " + s.holes + " trous" + (course.cr ? " · CR " + course.cr + " / Slope " + course.slope : "") + "</div>" +
     "</div>";
 
@@ -1024,8 +1043,7 @@ function viewRound() {
     html += '</div><div class="sg-r"><span class="sg-lbl">Score</span>';
     for (var hs = b[0]; hs < b[1]; hs++) {
       var f = holeFacts(r, course, hs);
-      var lbl = f.diff <= -3 ? "AL" : f.diff === -2 ? "EA" : f.diff === -1 ? "BI" : f.diff === 0 ? "PA" : f.diff === 1 ? "BO" : f.diff === 2 ? "DB" : "TR";
-      html += '<span class="sg-cell' + (hs % 2 ? " alt" : "") + (f.diff <= -1 ? " under" : f.diff >= 1 ? " over" : "") + '"><span class="sg-score">' + f.strokes + " <small>" + lbl + "</small></span></span>";
+      html += '<span class="sg-cell' + (hs % 2 ? " alt" : "") + (f.diff <= -1 ? " under" : f.diff >= 1 ? " over" : "") + '"><span class="sg-score">' + f.strokes + "</span>" + scoreBadge(f.diff) + "</span>";
     }
     html += '</div><div class="sg-r"><span class="sg-lbl">Pts</span>';
     for (var hp2 = b[0]; hp2 < b[1]; hp2++) {
@@ -1050,7 +1068,60 @@ function viewRound() {
     }
     html += "</div></div></div>";
   });
-  html += '<p style="font-size:11.5px;color:var(--ink-faint);margin:6px 4px 14px;line-height:1.5">Score : lettre = résultat vs par (B birdie, P par, B bogey…) · GIR auto déduit des putts si non saisi · Départ : ● fairway touché, ◄ manqué à gauche, ► manqué à droite.</p>';
+  html += '<div class="legend-icons">' +
+    '<span>' + scoreBadge(-3) + " albatros</span><span>" + scoreBadge(-2) + " eagle</span><span>" + scoreBadge(-1) + " birdie</span><span>" + scoreBadge(0) + " par</span><span>" + scoreBadge(1) + " bogey</span><span>" + scoreBadge(2) + " double+</span></div>" +
+    '<p style="font-size:11.5px;color:var(--ink-faint);margin:6px 4px 14px;line-height:1.5">GIR auto déduit des putts si non saisi · Départ : ● fairway touché, ◄ manqué à gauche, ► manqué à droite.</p>';
+  return html;
+}
+
+/* ---------- PROFIL D'UN PARTENAIRE ---------- */
+function viewPlayer() {
+  var p = playerById(uiState.playerId);
+  if (!p) { currentView = "amis"; return viewFriends(); }
+  var st = statsFor(p.id);
+  var isFriend = state.friendIds.indexOf(p.id) !== -1;
+  var html = '<div class="backbar"><button class="btn-back" data-action="player-back">' + ico("back") + "</button>" +
+    '<div><h2>' + esc(p.name) + '</h2><div class="sub">Profil partenaire' + (p.isPro ? " · joueur PRO" : "") + "</div></div></div>";
+
+  html += '<div class="profile-head">' + avatarHtml(p, "lg") +
+    '<div><div class="ph-name">' + esc(p.name) + (p.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
+    '<div class="ph-sub">Index ' + p.index.toFixed(1) + " · " + st.count + " partie" + (st.count > 1 ? "s" : "") + " enregistrée" + (st.count > 1 ? "s" : "") + "</div></div></div>";
+
+  html += '<div class="actions-row" style="margin:0 0 14px">';
+  if (isFriend) {
+    html += '<button class="btn btn-ghost" data-action="friend-partie" data-id="' + p.id + '">' + ico("calendar") + " Partie</button>" +
+      '<button class="btn btn-primary" data-action="friend-defi" data-id="' + p.id + '">' + ico("swords") + " Défier</button>";
+  } else {
+    html += '<button class="btn btn-primary btn-block" data-action="friend-add" data-id="' + p.id + '">Ajouter comme partenaire</button>';
+  }
+  html += "</div>";
+
+  html += '<div class="card" style="margin-bottom:14px"><div class="rd-stats">' +
+    '<div class="rd-stat"><div class="v">' + st.count + '</div><div class="l">Parties</div></div>' +
+    '<div class="rd-stat"><div class="v">' + (st.count ? vsParLabel(st.avgVsPar) : "–") + '</div><div class="l">Score moyen</div></div>' +
+    '<div class="rd-stat"><div class="v">' + (st.count ? Math.round(st.avgPoints) : "–") + '</div><div class="l">Pts / partie</div></div>' +
+    '<div class="rd-stat"><div class="v">' + (st.best ? st.best.summary.gross : "–") + '</div><div class="l">Meilleure carte</div></div>' +
+    "</div></div>";
+
+  if (st.count) {
+    var ag = aggregateStats(st.rounds);
+    var badges = evaluateBadges(ag);
+    var earnedN = badges.filter(function (b) { return b.earned; }).length;
+    html += sectionTitle("Mérites", '<span style="font-size:11.5px;color:var(--ink-faint)">' + earnedN + "/" + badges.length + "</span>");
+    html += '<div class="badge-grid">';
+    badges.forEach(function (b) {
+      html += '<div class="badge ' + (b.earned ? "earned" : "locked") + '"><div class="b-emoji">' + b.emoji + '</div><div class="b-name">' + esc(b.name) + '</div><div class="b-desc">' + esc(b.desc) + "</div></div>";
+    });
+    html += "</div>";
+
+    html += sectionTitle("Dernières cartes");
+    html += '<div class="card list-card">';
+    st.rounds.slice(0, 5).forEach(function (r, i) {
+      if (i) html += '<div class="divider"></div>';
+      html += roundItemHtml(r);
+    });
+    html += "</div>";
+  }
   return html;
 }
 
@@ -1121,13 +1192,17 @@ function viewScorecard() {
     return html;
   }
 
-  /* Étape 3 : carte de score */
+  /* Étape 3 : carte de score (création ou modification d'une carte enregistrée) */
+  var isEdit = !!wizard.editId;
   var isMatch = wizard.type === "matchplay";
   var opp = isMatch && wizard.oppId ? playerById(wizard.oppId) : null;
-  html = '<div class="backbar"><button class="btn-back" data-action="wiz-back">' + ico("back") + "</button>" +
-    '<div><h2>' + esc(course.name) + '</h2><div class="sub">Étape 3 sur 3 · Ta carte de score · Par ' + coursePar(course) + "</div></div></div>" +
-    '<div class="steps">' +
-    '<div class="step-dot done">' + ico("check") + '</div><div class="step-line"></div><div class="step-dot done">' + ico("check") + '</div><div class="step-line"></div><div class="step-dot active">3</div></div>';
+  html = '<div class="backbar"><button class="btn-back" data-action="' + (isEdit ? "round-edit-cancel" : "wiz-back") + '">' + ico("back") + "</button>" +
+    '<div><h2>' + (isEdit ? "Modifier la carte" : esc(course.name)) + '</h2><div class="sub">' +
+    (isEdit ? esc(course.name) + " · corrige score, putts, GIR…" : "Étape 3 sur 3 · Ta carte de score · Par " + coursePar(course)) + "</div></div></div>";
+  if (!isEdit) {
+    html += '<div class="steps">' +
+      '<div class="step-dot done">' + ico("check") + '</div><div class="step-line"></div><div class="step-dot done">' + ico("check") + '</div><div class="step-line"></div><div class="step-dot active">3</div></div>';
+  }
 
   if (isMatch) {
     html += '<div class="opp-toggle">' +
@@ -1194,7 +1269,7 @@ function viewScorecard() {
     '<div class="sb-item"><div class="sb-v">' + pts + '</div><div class="sb-l">Points</div></div>' +
     (anyPutts ? '<div class="sb-item"><div class="sb-v">' + puttsTotal + '</div><div class="sb-l">Putts</div></div>' : "") +
     (anyGir ? '<div class="sb-item"><div class="sb-v">' + girCount + '</div><div class="sb-l">GIR</div></div>' : "") +
-    '<button class="btn btn-primary" style="padding:12px 22px" data-action="wiz-save">Valider ✔</button></div>' +
+    '<button class="btn btn-primary" style="padding:12px 22px" data-action="wiz-save">' + (isEdit ? "Enregistrer ✔" : "Valider ✔") + "</button></div>" +
     '<div class="score-spacer"></div>';
   return html;
 }
@@ -1231,7 +1306,7 @@ function scoreGridHtml(course) {
       var diff = wizard.scores[hs] - course.pars[hs];
       out += '<button class="sg-cell' + (hs % 2 ? " alt" : "") + (hs === wizard.selHole ? " sel" : "") +
         (diff <= -1 ? " under" : diff >= 1 ? " over" : "") +
-        '" data-action="sg-select" data-hole="' + hs + '"><span class="sg-score">' + wizard.scores[hs] + "</span></button>";
+        '" data-action="sg-select" data-hole="' + hs + '"><span class="sg-score">' + wizard.scores[hs] + "</span>" + scoreBadge(diff) + "</button>";
     }
     out += '</div><div class="sg-r"><span class="sg-lbl">GIR</span>';
     for (var hg = b[0]; hg < b[1]; hg++) {
@@ -1313,7 +1388,27 @@ function wizardInitScores() {
   wizard.selHole = 0;
 }
 
+function updateSavedRound() {
+  var course = courseById(wizard.courseId);
+  var r = state.rounds.filter(function (x) { return x.id === wizard.editId; })[0];
+  if (!r) { wizard = null; currentView = "stats"; uiState.statsTab = "cartes"; render(); return; }
+  var dateParts = (wizard.date || todayISO()).split("-");
+  r.date = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]), 12).getTime();
+  r.type = wizard.type;
+  r.scores = wizard.scores.slice();
+  r.details = wizard.details.some(function (d) { return d.p !== null || d.g !== null || d.f !== null || d.pen > 0 || d.b > 0; })
+    ? wizard.details.map(function (d) { return { p: d.p, f: d.f, pen: d.pen, b: d.b, g: d.g }; }) : null;
+  r.oppScores = wizard.type === "matchplay" && wizard.includeOpp ? wizard.oppScores.slice() : null;
+  saveState();
+  wizard = null;
+  uiState.roundId = r.id;
+  currentView = "round";
+  render();
+  toast("Carte mise à jour ✔");
+}
+
 function saveRound() {
+  if (wizard.editId) { updateSavedRound(); return; }
   var course = courseById(wizard.courseId);
   var dateParts = (wizard.date || todayISO()).split("-");
   var ts = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]), 12).getTime();
@@ -1685,7 +1780,35 @@ document.addEventListener("click", function (e) {
   else if (action === "wiz-save") saveRound();
 
   /* Historique & réglages */
+  else if (action === "player-open") { uiState.playerId = id; uiState.playerBack = currentView; currentView = "player"; render(); }
+  else if (action === "player-back") { currentView = uiState.playerBack || "amis"; render(); }
   else if (action === "round-open") { uiState.roundId = id; currentView = "round"; render(); }
+  else if (action === "round-edit") {
+    var rE = state.rounds.filter(function (x) { return x.id === id; })[0];
+    if (!rE) return;
+    var cE = courseById(rE.courseId);
+    var dE = new Date(rE.date);
+    var dets = (rE.details || cE.pars.map(function () { return { p: null, f: null, pen: 0, b: 0, g: null }; }))
+      .map(function (d) { return { p: d.p === undefined ? null : d.p, f: d.f === undefined ? null : d.f, pen: d.pen || 0, b: d.b || 0, g: d.g === undefined ? null : d.g }; });
+    wizard = {
+      step: 3,
+      editId: rE.id,
+      courseId: rE.courseId,
+      type: rE.type,
+      date: dE.getFullYear() + "-" + String(dE.getMonth() + 1).padStart(2, "0") + "-" + String(dE.getDate()).padStart(2, "0"),
+      oppId: rE.oppId || null,
+      scores: rE.scores.slice(),
+      oppScores: rE.oppScores ? rE.oppScores.slice() : cE.pars.slice(),
+      includeOpp: !!rE.oppScores,
+      detail: dets.some(function (d) { return d.f !== null || d.pen > 0 || d.b > 0; }),
+      details: dets,
+      selHole: 0,
+      entryTarget: "score",
+    };
+    currentView = "scorecard";
+    render();
+  }
+  else if (action === "round-edit-cancel") { wizard = null; currentView = "round"; render(); }
   else if (action === "round-back") { currentView = "stats"; uiState.statsTab = "cartes"; render(); }
   else if (action === "round-delete") {
     var rId = id;

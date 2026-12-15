@@ -7,6 +7,7 @@
 
 /* ---------- Classification d'un écart au par ---------- */
 function scoreLabel(diff) {
+  if (diff === null || diff === undefined) return "";
   if (diff <= -3) return "albatros";
   if (diff === -2) return "eagle";
   if (diff === -1) return "birdie";
@@ -27,11 +28,14 @@ function holeFacts(round, course, h) {
   var gir = null;
   if (d.g === true || d.g === false) gir = d.g;   /* saisie manuelle prioritaire */
   else if (putts !== null && putts !== undefined) gir = (strokes - putts) <= (par - 2);
+  var isX = !strokes || strokes < 1;   /* croix (X) : trou non terminé */
+  if (gir === null && isX) gir = false;
   return {
     par: par,
     strokes: strokes,
-    diff: strokes - par,
-    label: scoreLabel(strokes - par),
+    isX: isX,
+    diff: isX ? null : strokes - par,
+    label: isX ? "" : scoreLabel(strokes - par),
     putts: putts,
     gir: gir,
     fairway: par >= 4 ? (d.f || null) : null,   /* FIR : par 4 et 5 uniquement */
@@ -62,11 +66,14 @@ function roundDetail(round) {
     var f = holeFacts(round, course, h);
     det.gross += f.strokes;
     det.parTotal += f.par;
-    det.dist[f.label]++;
-    if (f.par === 3) { det.par3.n++; det.par3.strokes += f.strokes; }
-    if (f.par === 4) { det.par4.n++; det.par4.strokes += f.strokes; }
-    if (f.par === 5) { det.par5.n++; det.par5.strokes += f.strokes; }
-    if (n >= 18 && h < 9) { frontDiff += f.diff; frontN++; } else if (n >= 18) { backDiff += f.diff; backN++; }
+    if (f.label) det.dist[f.label]++;
+    if (!f.isX) {
+      if (f.par === 3) { det.par3.n++; det.par3.strokes += f.strokes; }
+      if (f.par === 4) { det.par4.n++; det.par4.strokes += f.strokes; }
+      if (f.par === 5) { det.par5.n++; det.par5.strokes += f.strokes; }
+    }
+    if (f.diff === null) { /* croix : trou exclu des moyennes d'écart */ }
+    else if (n >= 18 && h < 9) { frontDiff += f.diff; frontN++; } else if (n >= 18) { backDiff += f.diff; backN++; }
     if (f.putts !== null) {
       det.putts += f.putts; det.puttsHoles++;
       if (f.putts === 1) det.putts1++;
@@ -168,7 +175,7 @@ function aggregateStats(rounds) {
     var course = d.course;
     for (var h = 0; h < d.holes; h++) {
       var f = holeFacts(r, course, h);
-      holeSum[h] = (holeSum[h] || 0) + f.diff; holeN[h] = (holeN[h] || 0) + 1;
+      if (f.diff !== null) { holeSum[h] = (holeSum[h] || 0) + f.diff; holeN[h] = (holeN[h] || 0) + 1; }
     }
     ag.series.push({
       date: r.date, label: fmtDayMonth ? fmtDayMonth(r.date) : null,

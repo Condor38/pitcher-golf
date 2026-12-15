@@ -52,15 +52,16 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
   position: relative;
   width: 100%;
   max-width: 480px;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--bg);
   display: flex;
   flex-direction: column;
   box-shadow: 0 0 60px rgba(11, 58, 42, 0.10);
 }
 @media (min-width: 520px) {
-  .phone { margin: 24px 0; min-height: calc(100vh - 48px); border-radius: 34px; overflow: hidden; }
+  .phone { margin: 24px 0; height: calc(100vh - 48px); border-radius: 34px; overflow: hidden; }
 }
 
 /* ---------- Barre du haut ---------- */
@@ -101,6 +102,10 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
   display: grid; place-items: center;
 }
 
+/* ---------- Croix (trou non terminé) ---------- */
+.sg-cell.pick .sg-score { color: #a89f8d; font-style: italic; }
+.sg-cell.pick, .sg-cell.pick.alt { background: #f3efe3; }
+
 /* ---------- Icônes SVG ---------- */
 .ico { display: inline-grid; place-items: center; }
 .ico svg { width: 22px; height: 22px; display: block; }
@@ -110,8 +115,11 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
 /* ---------- Zone de contenu ---------- */
 .view {
   flex: 1;
+  min-height: 0;
   padding: 16px 16px calc(var(--nav-h) + 28px);
   overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* ---------- Navigation du bas ---------- */

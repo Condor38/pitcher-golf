@@ -20,6 +20,7 @@ function strokesReceived(index, course, holeIdx) {
 
 /* Points Stableford d'un trou : net = coups - reçus ; net par = 2 pts */
 function stablefordHole(strokes, par, received) {
+  if (!strokes || strokes < 1) return 0;   /* croix (X) : trou non terminé = 0 point */
   var diff = strokes - received - par;
   if (diff <= -3) return 5;
   return Math.max(0, 2 - diff);
@@ -29,19 +30,26 @@ function stablefordHole(strokes, par, received) {
 function roundSummary(round) {
   var course = courseById(round.courseId);
   var player = playerById(round.userId);
-  var gross = 0, pts = 0, parTotal = 0;
+  var gross = 0, adj = 0, pickups = 0, pts = 0, parTotal = 0;
   for (var h = 0; h < course.pars.length; h++) {
     var par = course.pars[h];
     var rec = strokesReceived(player.index, course, h);
-    gross += round.scores[h];
-    pts += stablefordHole(round.scores[h], par, rec);
+    var sc = round.scores[h];
+    var isX = !sc || sc < 1;
+    gross += sc || 0;
+    if (isX) { pickups++; adj += par + rec + 2; }   /* brut ajusté : double bogey net */
+    else adj += sc;
+    pts += stablefordHole(sc, par, rec);
     parTotal += par;
   }
   return {
     course: course,
     gross: gross,
+    adj: adj,
+    pickups: pickups,
     points: pts,
     vsPar: gross - parTotal,
+    vsParAdj: adj - parTotal,
     holes: course.pars.length,
     parTotal: parTotal,
   };
@@ -54,17 +62,36 @@ function vsParLabel(vsPar) {
 }
 
 /* Résultat d'un match-play (comparaison brut trou par trou) */
-function matchResult(scoresA, scoresB, course, recA, recB) {
-  var up = 0, holes = course.pars.length;
-  for (var h = 0; h < holes; h++) {
-    var a = scoresA[h] - (recA ? recA[h] : 0);
-    var b = scoresB[h] - (recB ? recB[h] : 0);
-    if (a < b) up++;
-    else if (a > b) up--;
+/* Score effectif pour un comparatif de match : une croix (X) = trou concédé */
+function matchEff(sc, rec) { return (!sc || sc < 1) ? 99 : sc - (rec || 0); }
+
+/* Libellé du score de match, notation golf : « 5&4 » (écart & trous restants
+   quand le match est décidé avant la fin), « 2 up » (décidé au dernier trou)
+   ou « Égalité ». */
+function matchScoreLabel(a, b) {
+  var n = a.length, run = 0;
+  for (var h = 0; h < n; h++) {
+    var va = matchEff(a[h], 0), vb = matchEff(b[h], 0);
+    if (va < vb) run++;
+    else if (va > vb) run--;
+    var rem = n - 1 - h;
+    if (rem > 0 && Math.abs(run) > rem) return { lead: run, txt: Math.abs(run) + "&" + rem, decidedHole: h + 1 };
   }
-  if (up > 0) return { lead: up, text: "+" + up, label: "Victoire " + up + " up", win: true };
-  if (up < 0) return { lead: up, text: String(up), label: "Défaite " + Math.abs(up) + " down", win: false };
-  return { lead: 0, text: "É", label: "Égalité", win: null };
+  if (run > 0) return { lead: run, txt: run + " up", decidedHole: n };
+  if (run < 0) return { lead: run, txt: (-run) + " up", decidedHole: n };
+  return { lead: 0, txt: "Égalité", decidedHole: n };
+}
+
+function matchResult(scoresA, scoresB, course, recA, recB) {
+  var holes = course.pars.length, adjA = [], adjB = [];
+  for (var h = 0; h < holes; h++) {
+    adjA.push(matchEff(scoresA[h], recA ? recA[h] : 0));
+    adjB.push(matchEff(scoresB[h], recB ? recB[h] : 0));
+  }
+  var m = matchScoreLabel(adjA, adjB);
+  if (m.lead > 0) return { lead: m.lead, text: "+" + m.lead, label: "Victoire " + m.txt, win: true, score: m.txt, decidedHole: m.decidedHole };
+  if (m.lead < 0) return { lead: m.lead, text: String(m.lead), label: "Défaite " + m.txt, win: false, score: m.txt, decidedHole: m.decidedHole };
+  return { lead: 0, text: "É", label: "Égalité", win: null, score: "Égalité", decidedHole: holes };
 }
 
 /* Répartition d'un total de coups reçus sur les trous par ordre de difficulté (SI 1 → n) */
@@ -128,14 +155,14 @@ function matchPlayHoles(cfg) {
   if (cfg.team === "fourball" && cfg.partnerScores && cfg.opp2Scores && crs && crs.length >= 4) {
     var recs = groupReceivers(crs, course, cfg.pct);
     for (h = 0; h < n; h++) {
-      a[h] = Math.min(cfg.scores[h] - recs[0][h], cfg.partnerScores[h] - recs[1][h]);
-      b[h] = Math.min(cfg.oppScores[h] - recs[2][h], cfg.opp2Scores[h] - recs[3][h]);
+      a[h] = Math.min(matchEff(cfg.scores[h], recs[0][h]), matchEff(cfg.partnerScores[h], recs[1][h]));
+      b[h] = Math.min(matchEff(cfg.oppScores[h], recs[2][h]), matchEff(cfg.opp2Scores[h], recs[3][h]));
     }
   } else {
     var rec2 = crs && crs.length >= 2 ? netReceiversTotals(crs[0], crs[2], course, cfg.pct) : { a: null, b: null };
     for (h = 0; h < n; h++) {
-      a[h] = cfg.scores[h] - (rec2.a ? rec2.a[h] : 0);
-      b[h] = cfg.oppScores[h] - (rec2.b ? rec2.b[h] : 0);
+      a[h] = matchEff(cfg.scores[h], rec2.a ? rec2.a[h] : 0);
+      b[h] = matchEff(cfg.oppScores[h], rec2.b ? rec2.b[h] : 0);
     }
   }
   return { a: a, b: b };

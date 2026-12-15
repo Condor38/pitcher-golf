@@ -122,23 +122,28 @@ function chouettePoints(sA, sB, sC) {
   return { pts: pts, tot: tot };
 }
 
-/* Dauphinoise : 4 joueurs, equipes qui changent a chaque trou.
-   2 contre 2 : la meilleure balle nette de chaque cote, le cote gagnant marque 1 pt par joueur.
-   1 contre 3 : le joueur seul gagne 3 pts s'il gagne le trou, sinon 1 pt pour chacun des 3.
-   teams[h] = { solo: "me"|"p1"|"p2"|"p3"|null, part: "p1"|"p2"|"p3" } ; solo = joueur seul. */
-function dauphPoints(sc, teams) {
+/* Le Loup : 4 joueurs, le loup tourne a chaque trou (h % 4 sur [moi, j1, j2, j3]).
+   Meilleure balle de chaque camp :
+   - loup + partenaire (2 c. 2) : 1 pt pour chaque joueur du camp gagnant ;
+   - loup solitaire : 3 pts s'il gagne, sinon 1 pt pour chacun des 3 ;
+   - loup solitaire annonce avant les departs : points doubles (4 / 2) ;
+   - egalite : personne ne marque.
+   teams[h] = { mode: "pair"|"solo"|"double", partner: slot|"me"|"p1"|"p2"|"p3"|null } */
+function wolfPoints(sc, teams, rec) {
   var slots = ["me", "p1", "p2", "p3"];
+  var rv = function (s, h) { var r = rec ? rec[s] : null; return r && r[h] ? r[h] : 0; };
   var pts = [], tot = [0, 0, 0, 0];
   for (var h = 0; h < sc.me.length; h++) {
-    var t = (teams && teams[h]) ? teams[h] : { solo: null, part: "p1" };
-    var v = { me: matchEff(sc.me[h], 0), p1: matchEff(sc.p1[h], 0), p2: matchEff(sc.p2[h], 0), p3: matchEff(sc.p3[h], 0) };
-    var sideA = t.solo ? [slots.indexOf(t.solo)] : [0, slots.indexOf(t.part || "p1")];
-    var others = [0, 1, 2, 3].filter(function (i) { return sideA.indexOf(i) === -1; });
-    var bestA = Math.min.apply(null, sideA.map(function (i) { return v[slots[i]]; }));
-    var bestB = Math.min.apply(null, others.map(function (i) { return v[slots[i]]; }));
+    var t = (teams && teams[h]) ? teams[h] : { mode: "solo", partner: null };
+    var v = { me: matchEff(sc.me[h], rv("me", h)), p1: matchEff(sc.p1[h], rv("p1", h)), p2: matchEff(sc.p2[h], rv("p2", h)), p3: matchEff(sc.p3[h], rv("p3", h)) };
+    var wolf = h % 4;
+    var campA = t.mode === "pair" ? [wolf, slots.indexOf(t.partner || "p1")] : [wolf];
+    var campB = [0, 1, 2, 3].filter(function (i) { return campA.indexOf(i) === -1; });
+    var bestA = Math.min.apply(null, campA.map(function (i) { return v[slots[i]]; }));
+    var bestB = Math.min.apply(null, campB.map(function (i) { return v[slots[i]]; }));
     var p = [0, 0, 0, 0];
-    if (bestA < bestB) sideA.forEach(function (i) { p[i] = sideA.length === 1 ? 3 : 1; });
-    else if (bestB < bestA) others.forEach(function (i) { p[i] = 1; });
+    if (bestA < bestB) campA.forEach(function (i) { p[i] = t.mode === "double" ? 4 : t.mode === "solo" ? 3 : 1; });
+    else if (bestB < bestA) campB.forEach(function (i) { p[i] = t.mode === "double" ? 2 : 1; });
     pts.push(p);
     for (var k = 0; k < 4; k++) tot[k] += p[k];
   }

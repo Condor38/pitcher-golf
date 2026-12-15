@@ -154,6 +154,10 @@ En activant « **Détails avancés par trou** » sur la carte, la grille de scor
 
 Ces lignes remplacent l'ancienne section de détail en bas de l'écran : tout se saisit désormais dans la grille, ligne par ligne. Les données alimentent directement les statistiques FIR, pénalités et bunkers.
 
+### 🏆 Compétition uniquement
+
+Conformément à l'esprit du golf, **les badges et la progression se gagnent en compétition** : collections, régularité mensuelle, badges saisonniers, progression personnelle, Machines du Golf, tableau de bord et comparaison de courbes ne comptabilisent que tes **cartes en compétition** (l'indication « cartes en compétition uniquement » s'affiche dans la section). Les parties amicales gardent toutes leurs statistiques de jeu (FIR, GIR, putts, pénalités…) dans le centre de performance, mais ne rapportent pas de badges. Seuls les badges de **fidélité et d'ancienneté** (parties jouées, années d'inscription) évoluent avec toutes tes parties, quel qu'en soit le format.
+
 ## 📅 Badges par saison & comparaison de courbes
 
 La section « Progression » du Vestiaire est organisée en **onglets par saison (année)** : Total, 2024, 2025, 2026… Toutes les cartes (collections, badges saisonniers, progression personnelle, Machines du Golf) se recalculent sur les parties de l'année sélectionnée :

@@ -286,7 +286,7 @@ function computeInsights(ag, size) {
     return invert ? -d : d;
   }
   var areas = [
-    { key: "putts", label: "putting", emoji: "🏌️", w: w.putts, invert: true, unit: " putt/parcours" },
+    { key: "putts", perf: true, label: "putting", emoji: "🏌️", w: w.putts, invert: true, unit: " putt/parcours" },
     { key: "gir", label: "greens en régulation", emoji: "🎯", w: w.gir, unit: " pts de GIR" },
     { key: "fir", label: "fairways en régulation", emoji: "🛣️", w: w.fir, unit: " pts de FIR" },
     { key: "birdies", label: "birdies", emoji: "🐦", w: w.birdies, unit: " birdie/partie" },
@@ -346,7 +346,7 @@ function detectRecords(newDetail, prevRounds) {
   if (newDetail.dist.eagle > 0 && !prev.some(function (d) { return d.dist.eagle > 0; }))
     recs.push({ key: "eagle", emoji: "🦅", title: "Premier eagle", text: "Premier eagle enregistré sur Pitcher Golf !" });
   if (newDetail.dist.albatros > 0)
-    recs.push({ key: "albatros", emoji: "💎", title: "Albatros", text: "Un albatros ! Performance d'exception." });
+    recs.push({ key: "albatros", perf: true, emoji: "💎", title: "Albatros", text: "Un albatros ! Performance d'exception." });
   /* Hole-in-one */
   if (newDetail.course.pars.some(function (p, i) { return newDetail.round.scores[i] === 1; }))
     recs.push({ key: "ace", emoji: "🕳️", title: "Trou en un", text: "TROU EN UN ! 🎉" });
@@ -379,16 +379,16 @@ var BADGES = [
   { key: "first-round", name: "Baptême", emoji: "⛳", desc: "Première partie enregistrée", test: function (ag) { return ag.count >= 1; } },
   { key: "regular", name: "Régulier", emoji: "📅", desc: "5 parties jouées", test: function (ag) { return ag.count >= 5; } },
   { key: "veteran", name: "Vétéran", emoji: "🛡️", desc: "20 parties jouées", test: function (ag) { return ag.count >= 20; } },
-  { key: "first-birdie", name: "Premier birdie", emoji: "🐦", desc: "Un birdie en partie", test: function (ag) { return ag.dist.birdie >= 1; } },
-  { key: "first-eagle", name: "Chasseur d'aigles", emoji: "🦅", desc: "Un eagle en partie", test: function (ag) { return ag.dist.eagle >= 1; } },
-  { key: "albatros", name: "Albatros", emoji: "💎", desc: "Un albatros (rareté !)", test: function (ag) { return ag.dist.albatros >= 1; } },
-  { key: "birdie-party", name: "Rafale", emoji: "🔥", desc: "4 birdies ou + dans une partie", test: function (ag) { return ag.series.some(function (s) { return s.birdies >= 4; }); } },
-  { key: "par-round", name: "Carte au par", emoji: "🎯", desc: "Une partie au par ou mieux", test: function (ag) { return ag.best && ag.best.vsPar <= 0; } },
-  { key: "gir50", name: "Sniper du green", emoji: "🏹", desc: "GIR moyen ≥ 50 %", test: function (ag) { return ag.girPct !== null && ag.girPct >= 50; } },
-  { key: "fir60", name: "Départ net", emoji: "🛣️", desc: "FIR moyen ≥ 60 %", test: function (ag) { return ag.firPct !== null && ag.firPct >= 60; } },
-  { key: "putts", name: "Main de velours", emoji: "🏌️", desc: "Moyenne ≤ 1,9 putt par trou", test: function (ag) { return ag.puttsPerHole !== null && ag.puttsPerHole <= 1.9; } },
-  { key: "no3putt", name: "Anti three-putt", emoji: "🚫", desc: "≥ 27 trous sans three-putt", test: function (ag) { return ag.puttsHoles >= 27 && ag.threePutts === 0; } },
-  { key: "scrambler", name: "Magicien du bunk", emoji: "🪄", desc: "Scramble ≥ 30 %", test: function (ag) { return ag.scramblePct !== null && ag.scramblePct >= 30; } },
+  { key: "first-birdie", perf: true, name: "Premier birdie", emoji: "🐦", desc: "Un birdie en partie", test: function (ag) { return ag.dist.birdie >= 1; } },
+  { key: "first-eagle", perf: true, name: "Chasseur d'aigles", emoji: "🦅", desc: "Un eagle en partie", test: function (ag) { return ag.dist.eagle >= 1; } },
+  { key: "albatros", perf: true, name: "Albatros", emoji: "💎", desc: "Un albatros (rareté !)", test: function (ag) { return ag.dist.albatros >= 1; } },
+  { key: "birdie-party", perf: true, name: "Rafale", emoji: "🔥", desc: "4 birdies ou + dans une partie", test: function (ag) { return ag.series.some(function (s) { return s.birdies >= 4; }); } },
+  { key: "par-round", perf: true, name: "Carte au par", emoji: "🎯", desc: "Une partie au par ou mieux", test: function (ag) { return ag.best && ag.best.vsPar <= 0; } },
+  { key: "gir50", perf: true, name: "Sniper du green", emoji: "🏹", desc: "GIR moyen ≥ 50 %", test: function (ag) { return ag.girPct !== null && ag.girPct >= 50; } },
+  { key: "fir60", perf: true, name: "Départ net", emoji: "🛣️", desc: "FIR moyen ≥ 60 %", test: function (ag) { return ag.firPct !== null && ag.firPct >= 60; } },
+  { key: "putts", perf: true, name: "Main de velours", emoji: "🏌️", desc: "Moyenne ≤ 1,9 putt par trou", test: function (ag) { return ag.puttsPerHole !== null && ag.puttsPerHole <= 1.9; } },
+  { key: "no3putt", perf: true, name: "Anti three-putt", emoji: "🚫", desc: "≥ 27 trous sans three-putt", test: function (ag) { return ag.puttsHoles >= 27 && ag.threePutts === 0; } },
+  { key: "scrambler", perf: true, name: "Magicien du bunk", emoji: "🪄", desc: "Scramble ≥ 30 %", test: function (ag) { return ag.scramblePct !== null && ag.scramblePct >= 30; } },
   { key: "loyal10", name: "Fidèle", emoji: "🎽", desc: "10 parties jouées", test: function (ag) { return ag.count >= 10; } },
   { key: "loyal25", name: "Pilier du club", emoji: "🏛️", desc: "25 parties jouées", test: function (ag) { return ag.count >= 25; } },
   { key: "loyal50", name: "Pilier confirmé", emoji: "🎖️", desc: "50 parties jouées", test: function (ag) { return ag.count >= 50; } },
@@ -396,10 +396,13 @@ var BADGES = [
   { key: "anniv1", name: "1 an de golf ensemble", emoji: "🎂", desc: "Un an d'inscription sur Pitcher Golf", test: function () { return seniorityDays() >= 365; } },
   { key: "old2", name: "Old timer", emoji: "🕰️", desc: "Deux ans d'ancienneté dans l'app", test: function () { return seniorityDays() >= 730; } },
 ];
-function evaluateBadges(ag) {
+function evaluateBadges(ag, agAll) {
+  /* ag = statistiques sur les cartes en compétition (badges de performance)
+     agAll = statistiques sur toutes les parties (fidélité, ancienneté) */
+  var all = agAll || ag;
   return BADGES.map(function (b) {
     var earned = false;
-    try { earned = !!b.test(ag); } catch (e) { earned = false; }
+    try { earned = !!b.test(b.perf ? ag : all); } catch (e) { earned = false; }
     return { key: b.key, name: b.name, emoji: b.emoji, desc: b.desc, earned: earned };
   });
 }
@@ -495,7 +498,8 @@ var DASH_SCOPES = [
 ];
 
 function scoredRounds(allRounds) {
-  return allRounds.filter(function (r) { return r.scores && !r.planned; }).sort(function (a, b) { return b.date - a.date; });
+  /* Badges et progression : cartes en compétition uniquement */
+  return allRounds.filter(function (r) { return r.scores && !r.planned && r.type === "competition"; }).sort(function (a, b) { return b.date - a.date; });
 }
 function scopeRounds(allRounds, scope) {
   var sr = scoredRounds(allRounds);

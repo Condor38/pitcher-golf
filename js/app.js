@@ -983,18 +983,33 @@ function viewProfil() {
 }
 
 /* Libellé d'un résultat match-play, net si des coups rendus sont appliqués */
+/* Table des coups reçus totaux d'une carte enregistrée (4 emplacements) */
+function roundCrsArr(r, course) {
+  if (r.crs) return [r.crs.me || 0, r.crs.part || 0, r.crs.opp || 0, r.crs.opp2 || 0];
+  var opp = r.oppId ? playerById(r.oppId) : null;
+  var tot = function (idx) { var t = 0; for (var h = 0; h < course.pars.length; h++) t += strokesReceived(idx, course, h); return t; };
+  var idxMe = r.index !== undefined ? r.index : 0;
+  return [tot(idxMe), 0, tot(opp ? opp.index : idxMe), 0];
+}
+
+/* Coups reçus par joueur et par trou (0 partout hors mode net) */
+function roundRecvArrays(r, course) {
+  var n = course.pars.length, zero = [], i;
+  for (i = 0; i < n; i++) zero.push(0);
+  var crs = roundCrsArr(r, course);
+  if (!r.net) return { me: zero, part: zero, opp: zero, opp2: zero };
+  if (r.team === "fourball" && r.partnerScores && r.opp2Scores) {
+    var rs = groupReceivers(crs, course, r.netPct);
+    return { me: rs[0], part: rs[1], opp: rs[2], opp2: rs[3] };
+  }
+  var nr = netReceiversTotals(crs[0], crs[2], course, r.netPct);
+  return { me: nr.a, part: zero, opp: nr.b, opp2: zero };
+}
+
 function matchLabelFor(r) {
   var course = courseById(r.courseId);
   if (r.net && r.oppScores) {
-    var crs;
-    if (r.crs) crs = [r.crs.me || 0, r.crs.part || 0, r.crs.opp || 0, r.crs.opp2 || 0];
-    else {
-      var opp = r.oppId ? playerById(r.oppId) : null;
-      var tot = function (idx) { var t = 0; for (var h = 0; h < course.pars.length; h++) t += strokesReceived(idx, course, h); return t; };
-      var idxMe = r.index !== undefined ? r.index : 0;
-      crs = [tot(idxMe), 0, tot(opp ? opp.index : idxMe), 0];
-    }
-    var mp = matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: crs, pct: r.netPct, net: true, course: course });
+    var mp = matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: true, course: course });
     return matchResult(mp.a, mp.b, course).label + " (net)";
   }
   return matchResult(r.scores, r.oppScores, course).label;
@@ -1071,6 +1086,10 @@ function viewRound() {
 
   /* Grille trou par trou */
   var n = course.pars.length;
+  var mpR = r.type === "matchplay" && r.oppScores
+    ? matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: !!r.net, course: course })
+    : null;
+  var recvMe = r.net && r.oppScores ? roundRecvArrays(r, course).me : null;
   var blocks = n > 9 ? [[0, 9, "Aller · trous 1-9"], [9, n, "Retour · trous 10-" + n]] : [[0, n, n + " trous"]];
   blocks.forEach(function (b) {
     html += '<div class="sg-block"><div class="sg-block-title">' + b[2] + '</div><div class="sg-rows">';
@@ -1080,6 +1099,21 @@ function viewRound() {
     for (var hs = b[0]; hs < b[1]; hs++) {
       var f = holeFacts(r, course, hs);
       html += '<span class="sg-cell' + (hs % 2 ? " alt" : "") + (f.diff <= -1 ? " under" : f.diff >= 1 ? " over" : "") + '"><span class="sg-score">' + f.strokes + "</span>" + scoreBadge(f.diff) + "</span>";
+    }
+    if (mpR) {
+      html += '</div><div class="sg-r"><span class="sg-lbl">Match</span>';
+      var runR = 0;
+      for (var hmr = b[0]; hmr < b[1]; hmr++) {
+        if (mpR.a[hmr] < mpR.b[hmr]) runR++;
+        else if (mpR.a[hmr] > mpR.b[hmr]) runR--;
+        html += '<span class="sg-match ' + (runR > 0 ? "w" : runR < 0 ? "l" : "e") + '">' + (runR > 0 ? "+" + runR : runR < 0 ? String(runR) : "E") + "</span>";
+      }
+    }
+    if (recvMe) {
+      html += '</div><div class="sg-r"><span class="sg-lbl">Reçus</span>';
+      for (var hrr = b[0]; hrr < b[1]; hrr++) {
+        html += '<span class="sg-recv' + (hrr % 2 ? " alt" : "") + '">' + (recvMe[hrr] > 0 ? "+" + recvMe[hrr] : "·") + "</span>";
+      }
     }
     html += '</div><div class="sg-r"><span class="sg-lbl">Pts</span>';
     for (var hp2 = b[0]; hp2 < b[1]; hp2++) {
@@ -1277,6 +1311,7 @@ function viewScorecard() {
   var isEdit = !!wizard.editId;
   var isMatch = wizard.type === "matchplay";
   var isFour = isMatch && wizard.team === "fourball";
+  var oppView = isMatch && wizard.includeOpp && wizard.cardView === "opp";
   var opp = isMatch && wizard.oppId ? playerById(wizard.oppId) : null;
   html = '<div class="backbar"><button class="btn-back" data-action="' + (isEdit ? "round-edit-cancel" : "wiz-back") + '">' + ico("back") + "</button>" +
     '<div><h2>' + (isEdit ? "Modifier la carte" : esc(course.name)) + '</h2><div class="sub">' +
@@ -1302,6 +1337,12 @@ function viewScorecard() {
     }
   }
 
+  if (isMatch && wizard.includeOpp) {
+    html += '<div class="card-tabs">' +
+      '<button class="ctab ' + (!oppView ? "active" : "") + '" data-action="wiz-card" data-v="me">Ma carte</button>' +
+      '<button class="ctab ' + (oppView ? "active" : "") + '" data-action="wiz-card" data-v="opp">Carte adversaire</button></div>';
+  }
+
   html += '<div class="opp-toggle"><div><div class="player-name">Détails avancés par trou</div><div class="player-sub">Départ fairway, pénalités et bunkers — optionnel</div></div>' +
     '<div class="switch ' + (wizard.detail ? "on" : "") + '" data-action="wiz-detail-toggle"></div></div>';
 
@@ -1310,7 +1351,7 @@ function viewScorecard() {
 
   /* Pavé de saisie ergonomique du trou sélectionné (cible score ou putts) */
   var sh = wizard.selHole, shPar = course.pars[sh], shRec = strokesReceived(me.index, course, sh);
-  var inPutts = wizard.entryTarget === "putts";
+  var inPutts = wizard.entryTarget === "putts" && !oppView;
   var shPutts = wizard.details[sh].p;
   html += '<div class="sg-pad">' +
     '<div class="sg-pad-head"><span class="sg-hole-lbl">Trou ' + (sh + 1) + '</span><span class="sg-par-lbl">Par ' + shPar +
@@ -1318,21 +1359,21 @@ function viewScorecard() {
     (shRec ? " · +" + shRec + " coup" + (shRec > 1 ? "s" : "") + " reçus" : "") + "</span>" +
     '<div class="entry-tabs">' +
     '<button class="etab ' + (wizard.entryTarget === "score" ? "active" : "") + '" data-action="entry-target" data-t="score">Score</button>' +
-    (isFour ? '<button class="etab ' + (wizard.entryTarget === "partner" ? "active" : "") + '" data-action="entry-target" data-t="partner">Part.</button>' : "") +
-    '<button class="etab ' + (inPutts ? "active" : "") + '" data-action="entry-target" data-t="putts">Putts</button></div></div>' +
+    (isFour && !oppView ? '<button class="etab ' + (wizard.entryTarget === "partner" ? "active" : "") + '" data-action="entry-target" data-t="partner">Part.</button>' : "") +
+    (!oppView ? '<button class="etab ' + (inPutts ? "active" : "") + '" data-action="entry-target" data-t="putts">Putts</button>' : "") + '</div></div>' +
     '<div class="sg-pad-main">' +
     '<button class="pad-btn" data-action="pad" data-dir="-1">−</button>' +
-    '<div class="pad-num">' + (inPutts ? (shPutts === null ? "–" : shPutts) : wizard.entryTarget === "partner" ? wizard.partnerScores[sh] : wizard.scores[sh]) + "</div>" +
+    '<div class="pad-num">' + (oppView ? wizard.oppScores[sh] : inPutts ? (shPutts === null ? "–" : shPutts) : wizard.entryTarget === "partner" ? wizard.partnerScores[sh] : wizard.scores[sh]) + "</div>" +
     '<button class="pad-btn" data-action="pad" data-dir="1">+</button></div>' +
     keypadHtml(inPutts) +
-    '<div class="kbd-hint">⌨ Clavier : chiffres = ' + (inPutts ? "putts" : "score") + " · P = par · G = GIR · T = putts · ← → = trou</div>" +
-    (isFour
+    '<div class="kbd-hint">⌨ Clavier : chiffres = ' + (inPutts ? "putts" : oppView ? "score adverse" : wizard.entryTarget === "partner" ? "partenaire" : "score") + " · P = par · G = GIR · T = putts · ← → = trou</div>" +
+    (isFour && !oppView
       ? '<div class="sg-pad-opp"><span>Part.</span>' +
         '<button class="pad-btn sm" data-action="pad" data-dir="-1" data-opp="p">−</button>' +
         '<div class="pad-num sm">' + wizard.partnerScores[sh] + "</div>" +
         '<button class="pad-btn sm" data-action="pad" data-dir="1" data-opp="p">+</button></div>'
       : "") +
-    (isMatch && wizard.includeOpp
+    (isMatch && wizard.includeOpp && !oppView
       ? '<div class="sg-pad-opp"><span>' + esc(opp.name.split(" ")[0]) + "</span>" +
         '<button class="pad-btn sm" data-action="pad" data-dir="-1" data-opp="1">−</button>' +
         '<div class="pad-num sm">' + wizard.oppScores[sh] + "</div>" +
@@ -1346,8 +1387,8 @@ function viewScorecard() {
       : "") +
     "</div>";
 
-  /* Détails optionnels par trou */
-  if (wizard.detail) {
+  /* Détails optionnels par trou (ma carte uniquement) */
+  if (wizard.detail && !oppView) {
     html += '<div class="holes">';
     for (var h2 = 0; h2 < course.pars.length; h2++) html += detRowHtml(h2, course);
     html += "</div>";
@@ -1398,6 +1439,9 @@ function keypadHtml(inPutts) {
 /* Grille de saisie : lignes Score / GIR / Putts, pastel alterné thématique golf */
 function scoreGridHtml(course) {
   var n = course.pars.length;
+  var oppView = wizard.type === "matchplay" && wizard.includeOpp && wizard.cardView === "opp";
+  var scoreArr = oppView ? wizard.oppScores : wizard.scores;
+  var recv = wizard.type === "matchplay" && wizard.net ? wizardRecvArrays(course) : null;
   var mpG = null;
   if (wizard.type === "matchplay" && wizard.includeOpp && wizard.oppScores) {
     mpG = matchPlayHoles({ team: wizard.team || "solo", scores: wizard.scores, partnerScores: wizard.partnerScores, oppScores: wizard.oppScores, opp2Scores: wizard.opp2Scores, crs: wizard.crs ? [wizard.crs.me, wizard.crs.part || 0, wizard.crs.opp, wizard.crs.opp2 || 0] : null, pct: wizard.netPct, net: wizard.net, course: course });
@@ -1416,12 +1460,28 @@ function scoreGridHtml(course) {
     }
     out += '</div><div class="sg-r"><span class="sg-lbl">Score</span>';
     for (var hs = b[0]; hs < b[1]; hs++) {
-      var diff = wizard.scores[hs] - course.pars[hs];
+      var diff = scoreArr[hs] - course.pars[hs];
       out += '<button class="sg-cell' + (hs % 2 ? " alt" : "") + (hs === wizard.selHole ? " sel" : "") +
         (diff <= -1 ? " under" : diff >= 1 ? " over" : "") +
-        '" data-action="sg-select" data-hole="' + hs + '"><span class="sg-score">' + wizard.scores[hs] + "</span>" + scoreBadge(diff) + "</button>";
+        '" data-action="sg-select" data-hole="' + hs + '"><span class="sg-score">' + scoreArr[hs] + "</span>" + scoreBadge(diff) + "</button>";
     }
-    if (wizard.team === "fourball") {
+    if (mpG) {
+      out += '</div><div class="sg-r"><span class="sg-lbl">Match</span>';
+      var runM = 0;
+      for (var hm = b[0]; hm < b[1]; hm++) {
+        if (mpG.a[hm] < mpG.b[hm]) runM++;
+        else if (mpG.a[hm] > mpG.b[hm]) runM--;
+        out += '<span class="sg-match ' + (runM > 0 ? "w" : runM < 0 ? "l" : "e") + '">' + (runM > 0 ? "+" + runM : runM < 0 ? String(runM) : "E") + "</span>";
+      }
+    }
+    if (recv) {
+      var rvArr = oppView ? recv.opp : recv.me;
+      out += '</div><div class="sg-r"><span class="sg-lbl">Reçus</span>';
+      for (var hr = b[0]; hr < b[1]; hr++) {
+        out += '<span class="sg-recv' + (hr % 2 ? " alt" : "") + '">' + (rvArr[hr] > 0 ? "+" + rvArr[hr] : "·") + "</span>";
+      }
+    }
+    if (wizard.team === "fourball" && !oppView) {
       out += '</div><div class="sg-r"><span class="sg-lbl">Part.</span>';
       for (var hpa = b[0]; hpa < b[1]; hpa++) {
         var pdiff = wizard.partnerScores[hpa] - course.pars[hpa];
@@ -1439,6 +1499,7 @@ function scoreGridHtml(course) {
           '" title="Balle du partenaire adverse" data-action="sg-select" data-hole="' + ho2 + '" data-t="opp2"><span class="sg-score">' + wizard.opp2Scores[ho2] + "</span>" + scoreBadge(o2diff) + "</button>";
       }
     }
+    if (!oppView) {
     out += '</div><div class="sg-r"><span class="sg-lbl">GIR</span>';
     for (var hg = b[0]; hg < b[1]; hg++) {
       var d = wizard.details[hg];
@@ -1457,6 +1518,7 @@ function scoreGridHtml(course) {
       var pv = wizard.details[hp].p;
       out += '<button class="sg-putt' + (hp % 2 ? " alt" : "") + (pv !== null ? " set" : "") + (hp === wizard.selHole ? " sel" : "") +
         '" title="Nombre de putts" data-action="putt-select" data-hole="' + hp + '">' + (pv === null ? "–" : pv) + "</button>";
+    }
     }
     out += "</div></div></div>";
   });
@@ -1488,6 +1550,11 @@ function detRowHtml(h, course) {
     "</div>";
 }
 
+/* Vue carte adverse active ? (saisie des scores de l'adversaire) */
+function oppViewNow() {
+  return !!wizard && wizard.type === "matchplay" && wizard.includeOpp && wizard.cardView === "opp";
+}
+
 /* ============================================================
    ACTIONS
    ============================================================ */
@@ -1508,6 +1575,7 @@ function startWizard() {
     entryTarget: "score",
     net: false,
     netPct: 100,
+    cardView: "me",
     team: "solo",
     partnerId: null,
     opp2Id: null,
@@ -1563,6 +1631,20 @@ function netInfoHtml(wiz, course, pct) {
   var nr = netReceiversTotals(crsArr[0], crsArr[2], course, pct);
   return "Coups rendus : " + nr.totA + " vs " + nr.totB +
     (nr.eff ? " → <b>" + nr.eff + "</b> coup" + (nr.eff > 1 ? "s" : "") + " rendus effectifs" : " → aucune différence");
+}
+
+/* Coups reçus par trou pour l'assistant (0 partout hors mode net) */
+function wizardRecvArrays(course) {
+  var n = course.pars.length, zero = [], i;
+  for (i = 0; i < n; i++) zero.push(0);
+  var crs = [wizard.crs.me || 0, wizard.crs.part || 0, wizard.crs.opp || 0, wizard.crs.opp2 || 0];
+  if (!wizard.net) return { me: zero, part: zero, opp: zero, opp2: zero };
+  if (wizard.team === "fourball") {
+    var rs = groupReceivers(crs, course, wizard.netPct);
+    return { me: rs[0], part: rs[1], opp: rs[2], opp2: rs[3] };
+  }
+  var nr = netReceiversTotals(crs[0], crs[2], course, wizard.netPct);
+  return { me: nr.a, part: zero, opp: nr.b, opp2: zero };
 }
 
 function updateSavedRound() {
@@ -1893,7 +1975,8 @@ document.addEventListener("click", function (e) {
   else if (action === "wiz-format") { wizard.type = id; if (id !== "matchplay") wizard.oppId = null; render(); }
   else if (action === "wiz-opp") { wizard.oppId = id; if (wizard.partnerId === id) wizard.partnerId = null; if (wizard.opp2Id === id) wizard.opp2Id = null; wizardPrefillCrs(); render(); }
   else if (action === "wiz-team") { wizard.team = el.dataset.v; wizardPrefillCrs(); render(); }
-  else if (action === "wiz-opp-toggle") { wizard.includeOpp = !wizard.includeOpp; render(); }
+  else if (action === "wiz-opp-toggle") { wizard.includeOpp = !wizard.includeOpp; if (!wizard.includeOpp) wizard.cardView = "me"; render(); }
+  else if (action === "wiz-card") { wizard.cardView = el.dataset.v; if (wizard.cardView === "opp") wizard.entryTarget = "score"; render(); }
   else if (action === "wiz-net") { wizard.net = el.dataset.v === "net"; render(); }
   else if (action === "wiz-next") {
     if (wizard.step === 1) { wizardInitScores(); wizard.step = 2; }
@@ -1924,6 +2007,8 @@ document.addEventListener("click", function (e) {
       var cur = wizard.details[ph].p;
       wizard.details[ph].p = pdir > 0 ? (cur === null ? 0 : cur + 1) : (cur === null ? null : Math.max(0, cur - 1));
     }
+    else if (wizard.entryTarget === "partner") { wizard.partnerScores[ph] = Math.max(1, wizard.partnerScores[ph] + pdir); }
+    else if (oppViewNow()) { wizard.oppScores[ph] = Math.max(1, wizard.oppScores[ph] + pdir); }
     else wizard.scores[ph] = Math.max(1, wizard.scores[ph] + pdir);
     render();
   }
@@ -1933,6 +2018,7 @@ document.addEventListener("click", function (e) {
     var nv = Number(el.dataset.v);
     if (wizard.entryTarget === "putts") wizard.details[qh].p = nv;
     else if (wizard.entryTarget === "partner") wizard.partnerScores[qh] = nv;
+    else if (oppViewNow()) wizard.oppScores[qh] = nv;
     else wizard.scores[qh] = nv;
     if (qh < nHoles - 1) wizard.selHole = qh + 1;
     render();
@@ -1956,7 +2042,7 @@ document.addEventListener("click", function (e) {
   }
   else if (action === "entry-target") { wizard.entryTarget = el.dataset.t; render(); }
   else if (action === "pad-par") {
-    var pArr = wizard.entryTarget === "partner" ? wizard.partnerScores : wizard.scores;
+    var pArr = wizard.entryTarget === "partner" ? wizard.partnerScores : oppViewNow() ? wizard.oppScores : wizard.scores;
     pArr[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
     render();
   }
@@ -2010,6 +2096,7 @@ document.addEventListener("click", function (e) {
       includeOpp: !!rE.oppScores,
       net: !!rE.net,
       netPct: rE.netPct || 100,
+      cardView: "me",
       team: rE.team || "solo",
       partnerId: rE.partnerId || null,
       opp2Id: rE.opp2Id || null,
@@ -2108,6 +2195,7 @@ document.addEventListener("keydown", function (e) {
     var v = k === "0" ? 10 : Number(k);
     if (wizard.entryTarget === "putts") { wizard.details[wizard.selHole].p = v > 9 ? null : v; }
     else if (wizard.entryTarget === "partner") { wizard.partnerScores[wizard.selHole] = v; }
+    else if (oppViewNow()) { wizard.oppScores[wizard.selHole] = v; }
     else { wizard.scores[wizard.selHole] = v; }
     advance();
   }
@@ -2116,6 +2204,7 @@ document.addEventListener("keydown", function (e) {
   else if (k === "p" || k === "P") {
     if (wizard.entryTarget === "putts") wizard.details[wizard.selHole].p = null;
     else if (wizard.entryTarget === "partner") wizard.partnerScores[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
+    else if (oppViewNow()) wizard.oppScores[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
     else wizard.scores[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
   }
   else if (k === "g" || k === "G") {

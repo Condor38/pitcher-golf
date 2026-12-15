@@ -1106,7 +1106,10 @@ html, body {
    Assistant : confirmation collante étape 1 + match-play live + net
    ============================================================ */
 .wiz-confirm {
-  position: sticky;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 456px);
   bottom: calc(var(--nav-h) + 10px);
   display: flex;
   align-items: center;
@@ -1134,7 +1137,7 @@ html, body {
   color: var(--green-800);
   box-shadow: 0 4px 12px rgba(6, 40, 29, 0.35);
 }
-.wiz-spacer { height: 10px; }
+.wiz-spacer { height: 96px; }
 
 /* Pastille de statut du match (provisoire pendant la saisie) */
 .match-live {
@@ -1171,3 +1174,43 @@ html, body {
 .cr-item { display: flex; flex-direction: column; gap: 4px; }
 .cr-item label { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
 .net-field > label { display: block; }
+
+/* ============================================================
+   Affinages : couleur unique par trou, match par trou, carte adverse
+   ============================================================ */
+
+/* Couleur unique pour chaque trou (fin du pastel alterné) */
+.sg-cell.alt, .sg-gir.alt, .sg-putt.alt { background: var(--card); border-color: var(--line); }
+.sg-cell.sel.alt, .sg-gir.sel.alt, .sg-putt.sel.alt { background: var(--green-50); }
+.sg-h.alt { background: linear-gradient(180deg, #2c6e50, var(--green-800)); }
+
+/* Résultat du match trou par trou : gros et lisible */
+.sg-h.won::after, .sg-h.lost::after, .sg-h.half::after { font-size: 9px; }
+.sg-match {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 9px; font-size: 12px; font-weight: 800; letter-spacing: 0.02em;
+}
+.sg-match.w { background: var(--green-100); color: var(--green-800); box-shadow: inset 0 0 0 1px #bfe4cf; }
+.sg-match.l { background: #fbeceb; color: #8f2f2c; box-shadow: inset 0 0 0 1px #f3d2d0; }
+.sg-match.e { background: #efe9d8; color: #8a8577; }
+
+/* Coups reçus par trou (mode net) */
+.sg-recv {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 9px; font-size: 10.5px; font-weight: 800;
+  color: var(--gold); background: #fbf5e6;
+}
+
+/* Onglets Ma carte / Carte adversaire */
+.card-tabs { display: flex; gap: 8px; margin: 0 2px 12px; }
+.ctab {
+  flex: 1; padding: 11px 8px; border-radius: 12px; font: inherit;
+  font-weight: 800; font-size: 13px;
+  background: #efe9d8; color: var(--ink-soft); border: 1px solid var(--line);
+  cursor: pointer;
+}
+.ctab.active {
+  background: linear-gradient(160deg, var(--green-600), var(--green-800));
+  color: #fff; border-color: transparent;
+  box-shadow: 0 4px 12px rgba(11, 58, 42, 0.25), inset 0 1px 0 rgba(240, 205, 120, 0.45);
+}

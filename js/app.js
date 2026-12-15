@@ -64,6 +64,25 @@ var wizard = null;
 function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
+/* Badge mis en avant par un joueur (affiché à côté de son pseudo) */
+function playerBadges(p) {
+  var rounds = state.rounds.filter(function (r) { return r.userId === p.id; });
+  return evaluateBadges(aggregateStats(rounds));
+}
+function featuredBadgeHtml(p) {
+  if (!p || !p.featuredBadge) return "";
+  var b = playerBadges(p).filter(function (x) { return x.key === p.featuredBadge && x.earned; })[0];
+  return b ? ' <span class="feat-chip" title="' + esc(b.desc) + '">' + b.emoji + " " + esc(b.name) + "</span>" : "";
+}
+
+/* Bannière victoire / défaite en match-play */
+function victoryBannerHtml(msc, title, lost) {
+  return '<div class="mp-victory' + (lost ? " lost" : "") + '">' +
+    (lost ? "" : '<span class="v-conf c1">🎉</span><span class="v-conf c2">🎊</span><span class="v-conf c3">✨</span>') +
+    '<div class="v-trophy">' + (lost ? "⚔️" : "🏆") + '</div><div class="v-title">' + title + '</div><div class="v-score">' + msc.txt + "</div>" +
+    '<div class="v-sub">' + (lost ? "Match décidé" : "Victoire acquise") + " au trou n°" + msc.decidedHole + "</div></div>";
+}
+
 function avatarHtml(player, size) {
   var initials = player.name.split(" ").map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase();
   return '<div class="avatar ' + (size || "") + '" style="background:' + player.color + '">' + initials + "</div>";
@@ -122,6 +141,7 @@ function render() {
   var loggedIn = state.auth && state.auth.loggedIn;
   if (!loggedIn && currentView !== "auth") currentView = "auth";
   if (loggedIn && currentView === "auth") currentView = "accueil";
+  if (loggedIn) checkBirthdays();
 
   var view = document.getElementById("view");
   if (currentView === "auth") view.innerHTML = viewAuth();
@@ -385,15 +405,15 @@ function postHtml(p) {
         var res = matchResult(round.scores, round.oppScores, s.course);
         var opp = playerById(round.oppId || "");
         body = '<div class="score-strip">' +
-          '<div class="score-box"><div class="v">' + s.points + '</div><div class="l">Points</div></div>' +
-          '<div class="score-box"><div class="v ' + (res.lead > 0 ? "neg" : res.lead < 0 ? "pos" : "") + '">' + res.text + '</div><div class="l">vs ' + esc(opp.name.split(" ")[0]) + "</div></div>" +
           '<div class="score-box"><div class="v">' + (s.pickups ? s.adj : s.gross) + '</div><div class="l">' + (s.pickups ? "Brut ajusté" : "Brut") + "</div></div>" +
+          '<div class="score-box"><div class="v ' + (res.lead > 0 ? "neg" : res.lead < 0 ? "pos" : "") + '">' + res.text + '</div><div class="l">vs ' + esc(opp.name.split(" ")[0]) + "</div></div>" +
+          '<div class="score-box"><div class="v">' + s.points + '</div><div class="l">Points Stdf.</div></div>' +
           "</div>";
       } else {
         body = '<div class="score-strip">' +
-          '<div class="score-box"><div class="v">' + s.points + '</div><div class="l">Points Stdf.</div></div>' +
-          '<div class="score-box"><div class="v ' + (s.vsPar < 0 ? "neg" : s.vsPar > 6 ? "pos" : "") + '">' + vsParLabel(s.vsPar) + '</div><div class="l">vs Par</div></div>' +
           '<div class="score-box"><div class="v">' + (s.pickups ? s.adj : s.gross) + '</div><div class="l">' + (s.pickups ? "Brut ajusté" : "Brut") + "</div></div>" +
+          '<div class="score-box"><div class="v ' + (s.vsPar < 0 ? "neg" : s.vsPar > 6 ? "pos" : "") + '">' + vsParLabel(s.vsPar) + '</div><div class="l">vs Par</div></div>' +
+          '<div class="score-box"><div class="v">' + s.points + '</div><div class="l">Points Stdf.</div></div>' +
           "</div>";
       }
     }
@@ -411,7 +431,7 @@ function postHtml(p) {
 
   return '<div class="card">' +
     '<div class="post-header">' + avatarHtml(player) +
-    '<div class="post-who"><div class="post-name">' + esc(player.name) + (player.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
+    '<div class="post-who"><div class="post-name">' + esc(player.pseudo || player.name) + featuredBadgeHtml(player) + (player.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
     '<div class="post-meta">' + meta + "</div></div>" +
     '<div class="post-when">' + fmtWhen(p.date) + "</div></div>" +
     body +
@@ -667,6 +687,10 @@ function viewStats() {
   return html;
 }
 
+function sgVal(v, label) {
+  return '<div class="sg-val ' + (v >= 0 ? "pos" : "neg") + '"><div class="v">' + (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + '</div><div class="l">' + label + "</div></div>";
+}
+
 /* ----- Match play : statistiques du duel ----- */
 function matchplayStats(rounds) {
   var st = { played: 0, won: 0, lost: 0, halved: 0, biggestWin: null, biggestWinRound: null, lastHole: 0, afterBehind: 0, afterLevel: 0, dormie: 0, comeback: 0, mostHoles: 0, mostHolesRound: null };
@@ -745,6 +769,16 @@ function statsBoard(ag, rounds) {
     gaugeHtml(ag.firPct, "FIR", "#3d51b5") +
     gaugeHtml(ag.parOrBetter, "Par ou mieux", "#d9a441") +
     "</div>";
+
+  if (ag.sgAvg) {
+    html += '<div class="stat-card wide"><div class="card-title">Strokes gagnés <small>(vs joueur scratch)</small></div>' +
+      '<div class="sg-gain-row">' +
+      sgVal(ag.sgAvg.total, "Total / partie") +
+      sgVal(ag.sgAvg.putting, "Putting") +
+      sgVal(ag.sgAvg.ttg, "Tee-to-green") +
+      "</div>" +
+      '<div class="net-hint">Le strokes gained compare chaque trou aux coups attendus d\u2019un joueur de référence (scratch) : positif = coups gagnés sur le champ, négatif = coups perdus. Putting et tee-to-green sont séparés.</div></div>';
+  }
 
   html += cardWide("Répartition des scores", distBarsHtml(ag.dist, ag.holesPlayed));
 
@@ -987,8 +1021,9 @@ function viewProfil() {
   var html = '<div class="hello"><h1>Vestiaire</h1><p>Ton profil et tes réglages</p></div>';
 
   html += '<div class="profile-head">' + avatarHtml(me, "lg") +
-    '<div><div class="ph-name">' + esc(me.name) + (me.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
-    '<div class="ph-sub">Index ' + me.index.toFixed(1) + " · " + stats.count + " partie" + (stats.count > 1 ? "s" : "") + " enregistrée" + (stats.count > 1 ? "s" : "") + "</div></div></div>";
+    '<div><div class="ph-name">' + esc(me.pseudo || me.name) + featuredBadgeHtml(me) + (me.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
+    '<div class="ph-sub">' + esc(me.name) + " · Index " + me.index.toFixed(1) + " · " + stats.count + " partie" + (stats.count > 1 ? "s" : "") + " enregistrée" + (stats.count > 1 ? "s" : "") + "</div>" +
+    '<div class="ph-sub">' + (me.itinerant || !me.club ? "🚐 Golfeur itinérant" : "⛳ " + esc(me.club)) + (me.birth ? " · 🎂 " + new Date(me.birth).toLocaleDateString("fr-FR") : "") + "</div></div></div>";
 
   html += '<div class="actions-row" style="margin:0 0 14px">' +
     '<button class="btn btn-ghost btn-block" data-action="edit-profile">' + ico("user") + " Modifier le profil</button></div>";
@@ -999,12 +1034,23 @@ function viewProfil() {
 
   var myRoundsAll = state.rounds.filter(function (r) { return r.userId === state.me; });
   if (myRoundsAll.length) {
+    var sortedR = myRoundsAll.slice().sort(function (a, b) { return a.date - b.date; });
+    var first5 = sortedR.slice(0, 5), last5 = sortedR.slice(-5);
+    var avgVp = function (arr) { var t = 0; arr.forEach(function (r) { t += roundSummary(r).vsPar; }); return t / arr.length; };
+    var e0 = avgVp(first5), e1 = avgVp(last5);
+    var trend = e1 < e0 - 0.3 ? "📉 en amélioration" : e1 > e0 + 0.3 ? "📈 à travailler" : "➡️ stable";
+    var fdm = fmtDayMonth(sortedR[0].date);
+    html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Ton évolution</div>' +
+      '<div class="player-sub" style="line-height:1.6">Première partie le <b>' + fdm.day + " " + fdm.month + "</b> · " + sortedR.length + " parties depuis" +
+      (me.createdAt ? " · membre depuis le " + new Date(me.createdAt).toLocaleDateString("fr-FR") : "") + "</div>" +
+      '<div class="player-sub" style="line-height:1.6">vs par : ' + signed(e0) + " (début) → " + signed(e1) + " (récent) " + trend + "</div></div>";
     var badges = evaluateBadges(aggregateStats(myRoundsAll));
     var earnedN = badges.filter(function (b) { return b.earned; }).length;
     html += sectionTitle("Mérites", '<span style="font-size:11.5px;color:var(--ink-faint)">' + earnedN + "/" + badges.length + "</span>");
     html += '<div class="badge-grid">';
     badges.forEach(function (b) {
-      html += '<div class="badge ' + (b.earned ? "earned" : "locked") + '"><div class="b-emoji">' + b.emoji + '</div><div class="b-name">' + esc(b.name) + '</div><div class="b-desc">' + esc(b.desc) + "</div></div>";
+      html += '<div class="badge ' + (b.earned ? "earned" : "locked") + '"><div class="b-emoji">' + b.emoji + '</div><div class="b-name">' + esc(b.name) + '</div><div class="b-desc">' + esc(b.desc) + "</div>" +
+        (b.earned ? '<button class="badge-feat ' + (me.featuredBadge === b.key ? "on" : "") + '" data-action="badge-feature" data-key="' + b.key + '">' + (me.featuredBadge === b.key ? "★ Affichée" : "Afficher à côté de mon pseudo") + "</button>" : "") + "</div>";
     });
     html += "</div>";
   }
@@ -1162,12 +1208,21 @@ function viewRound() {
   var mpR = r.type === "matchplay" && r.oppScores
     ? matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: !!r.net, course: course })
     : null;
+  if (mpR) {
+    var mscR = matchScoreLabel(mpR.a, mpR.b);
+    if (mscR.lead !== 0) {
+      var me0 = playerById(r.userId), opp0 = r.oppId ? playerById(r.oppId) : null;
+      html += mscR.lead > 0
+        ? victoryBannerHtml(mscR, (me0 ? me0.name.split(" ")[0] : "Tu") + (r.team && r.team !== "solo" && r.partnerId ? " et " + (playerById(r.partnerId).name.split(" ")[0]) : "") + " gagne" + (r.team && r.team !== "solo" ? "nt" : ""), false)
+        : victoryBannerHtml(mscR, (opp0 ? opp0.name.split(" ")[0] : "L'adversaire") + " gagne le match", true);
+    }
+  }
   var recvMe = r.net && r.oppScores ? roundRecvArrays(r, course).me : null;
   var blocks = n > 9 ? [[0, 9, "Aller · trous 1-9"], [9, n, "Retour · trous 10-" + n]] : [[0, n, n + " trous"]];
   blocks.forEach(function (b) {
     html += '<div class="sg-block"><div class="sg-block-title">' + b[2] + '</div><div class="sg-rows">';
     html += '<div class="sg-r"><span class="sg-lbl">Trou</span>';
-    for (var h = b[0]; h < b[1]; h++) html += '<span class="sg-h' + (h % 2 ? " alt" : "") + '"><b>' + (h + 1) + "</b><i>Par " + course.pars[h] + (course.hcp && course.hcp[h] ? " · H" + course.hcp[h] : "") + "</i></span>";
+    for (var h = b[0]; h < b[1]; h++) html += '<span class="sg-h' + (h % 2 ? " alt" : "") + (mpR && mscR && mscR.lead !== 0 && mscR.decidedHole === h + 1 ? " victory" : "") + '"><b>' + (h + 1) + "</b><i>Par " + course.pars[h] + (course.hcp && course.hcp[h] ? " · H" + course.hcp[h] : "") + "</i></span>";
     html += '</div><div class="sg-r"><span class="sg-lbl">Score</span>';
     for (var hs = b[0]; hs < b[1]; hs++) {
       var f = holeFacts(r, course, hs);
@@ -1227,8 +1282,9 @@ function viewPlayer() {
     '<div><h2>' + esc(p.name) + '</h2><div class="sub">Profil partenaire' + (p.isPro ? " · joueur PRO" : "") + "</div></div></div>";
 
   html += '<div class="profile-head">' + avatarHtml(p, "lg") +
-    '<div><div class="ph-name">' + esc(p.name) + (p.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
-    '<div class="ph-sub">Index ' + p.index.toFixed(1) + " · " + st.count + " partie" + (st.count > 1 ? "s" : "") + " enregistrée" + (st.count > 1 ? "s" : "") + "</div></div></div>";
+    '<div><div class="ph-name">' + esc(p.pseudo || p.name) + featuredBadgeHtml(p) + (p.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
+    '<div class="ph-sub">' + esc(p.name) + " · Index " + p.index.toFixed(1) + " · " + st.count + " partie" + (st.count > 1 ? "s" : "") + " enregistrée" + (st.count > 1 ? "s" : "") + "</div>" +
+    '<div class="ph-sub">' + (p.itinerant || !p.club ? "🚐 Golfeur itinérant" : "⛳ " + esc(p.club)) + "</div></div></div>";
 
   html += '<div class="actions-row" style="margin:0 0 14px">';
   if (isFriend) {
@@ -1238,6 +1294,12 @@ function viewPlayer() {
     html += '<button class="btn btn-primary btn-block" data-action="friend-add" data-id="' + p.id + '">Ajouter comme partenaire</button>';
   }
   html += "</div>";
+
+  var pbEarned = playerBadges(p).filter(function (x) { return x.earned; });
+  if (pbEarned.length) {
+    html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Mérites (' + pbEarned.length + ")</div>" +
+      '<div class="mini-badges">' + pbEarned.map(function (x) { return '<span class="mini-badge" title="' + esc(x.desc) + '">' + x.emoji + " " + esc(x.name) + "</span>"; }).join("") + "</div></div>";
+  }
 
   html += '<div class="card" style="margin-bottom:14px"><div class="rd-stats">' +
     '<div class="rd-stat"><div class="v">' + st.count + '</div><div class="l">Parties</div></div>' +
@@ -1406,7 +1468,12 @@ function viewScorecard() {
       var liveCls = msc.lead > 0 ? "up" : msc.lead < 0 ? "down" : "even";
       var liveTxt = msc.lead > 0 ? (wizard.team && wizard.team !== "solo" ? "Ton équipe gagne " : "Tu gagnes ") + msc.txt : msc.lead < 0 ? oppFirst + " gagne " + msc.txt : "À égalité";
       html += '<div class="match-live ' + liveCls + '"><span class="ml-val">' + liveTxt + "</span>" +
-        '<span class="ml-sub">provisoire · trous non saisis comptés égaux' + formTag + (wizard.net ? " · net " + (wizard.netPct || 100) + "%" : "") + "</span></div>";
+        '<span class="ml-sub">' + (msc.lead !== 0 ? "match terminé · tu peux valider la carte" : "provisoire · trous non saisis comptés égaux") + formTag + (wizard.net ? " · net " + (wizard.netPct || 100) + "%" : "") + "</span></div>";
+      if (msc.lead !== 0) {
+        html += msc.lead > 0
+          ? victoryBannerHtml(msc, wizard.team && wizard.team !== "solo" ? "Victoire de ton équipe" : "Victoire !", false)
+          : victoryBannerHtml(msc, oppFirst + " gagne le match", true);
+      }
     }
   }
 
@@ -1520,6 +1587,7 @@ function scoreGridHtml(course) {
   if (wizard.type === "matchplay" && wizard.includeOpp && wizard.oppScores) {
     mpG = matchPlayHoles({ team: wizard.team || "solo", scores: wizard.scores, partnerScores: wizard.partnerScores, oppScores: wizard.oppScores, opp2Scores: wizard.opp2Scores, crs: wizard.crs ? [wizard.crs.me, wizard.crs.part || 0, wizard.crs.opp, wizard.crs.opp2 || 0] : null, pct: wizard.netPct, net: wizard.net, course: course });
   }
+  var mscG = mpG ? matchScoreLabel(mpG.a, mpG.b) : null;
   var blocks = n > 9 ? [[0, 9, "Aller · trous 1-9"], [9, n, "Retour · trous 10-" + n]] : [[0, n, n + " trous"]];
   var out = "";
   blocks.forEach(function (b) {
@@ -1529,6 +1597,7 @@ function scoreGridHtml(course) {
       var mCls = "";
       if (mpG) {
         mCls = mpG.a[h] < mpG.b[h] ? " won" : mpG.a[h] > mpG.b[h] ? " lost" : " half";
+        if (mscG.lead !== 0 && mscG.decidedHole === h + 1) mCls += " victory";
       }
       out += '<span class="sg-h' + (h % 2 ? " alt" : "") + mCls + '"><b>' + (h + 1) + "</b><i>Par " + course.pars[h] + "</i></span>";
     }
@@ -1893,11 +1962,35 @@ function openDefiModal(friendId) {
   openModal(html);
 }
 
+/* Anniversaires : une notification le jour J (une seule vérification par jour) */
+function checkBirthdays() {
+  if (!state.settings || !state.settings.notifsEnabled) return;
+  var today = new Date();
+  var key = today.getFullYear() + "-" + (today.getMonth() + 1) + "-" + today.getDate();
+  if (state.settings.lastBirthdayCheck === key) return;
+  state.settings.lastBirthdayCheck = key;
+  var ids = [state.me].concat(state.friendIds || []);
+  ids.forEach(function (pid) {
+    var p = playerById(pid);
+    if (!p || !p.birth) return;
+    var b = new Date(p.birth);
+    if (b.getMonth() === today.getMonth() && b.getDate() === today.getDate()) {
+      if (pid === state.me) notify("🎂", "Joyeux anniversaire ! Toute la communauté Pitcher Golf te souhaite une belle journée sur les fairways.", "birthday");
+      else notify("🎂", "C\u2019est l\u2019anniversaire de " + p.name + " ! Passe-lui le bonjour sur le parcours.", "birthday");
+    }
+  });
+  saveState();
+}
+
 function openEditProfile() {
   var me = playerById(state.me);
   var html = '<div class="sheet-title">Modifier le profil</div><div class="form-grid">' +
     '<div class="field"><label>Nom</label><input id="editName" type="text" value="' + esc(me.name) + '"></div>' +
+    '<div class="field"><label>Pseudonyme</label><input id="editPseudo" type="text" value="' + esc(me.pseudo || me.name) + '" placeholder="Ton pseudo de jeu"></div>' +
     '<div class="field"><label>Index de jeu</label><input id="editIndex" type="number" step="0.1" min="-5" max="54" value="' + me.index + '"></div>' +
+    '<div class="field"><label>Club résident (vide = itinérant)</label><input id="editClub" type="text" value="' + esc(me.club || "") + '" placeholder="Ex. Golf Club de Genève"></div>' +
+    '<label class="check-line"><input type="checkbox" id="editItin"' + (me.itinerant ? " checked" : "") + '> Golfeur itinérant (pas de club attitré)</label>' +
+    '<div class="field"><label>Date de naissance</label><input id="editBirth" type="date" value="' + (me.birth || "") + '"></div>' +
     '<button class="btn btn-primary btn-lg btn-block" data-action="profile-save">Enregistrer</button></div>';
   openModal(html);
 }
@@ -2211,13 +2304,32 @@ document.addEventListener("click", function (e) {
   else if (action === "profile-save") {
     var nameIn = document.getElementById("editName");
     var idxIn = document.getElementById("editIndex");
+    var pseudoIn = document.getElementById("editPseudo");
+    var clubIn = document.getElementById("editClub");
+    var itinIn = document.getElementById("editItin");
+    var birthIn = document.getElementById("editBirth");
     state.players.forEach(function (p) {
       if (p.id === state.me) {
         if (nameIn && nameIn.value.trim()) p.name = nameIn.value.trim();
+        if (pseudoIn && pseudoIn.value.trim()) p.pseudo = pseudoIn.value.trim();
         if (idxIn && idxIn.value !== "") p.index = Math.max(-5, Math.min(54, Number(idxIn.value)));
+        if (itinIn) {
+          p.itinerant = itinIn.checked;
+          p.club = itinIn.checked ? "" : (clubIn ? clubIn.value.trim() : "");
+        } else if (clubIn) {
+          p.club = clubIn.value.trim();
+          p.itinerant = !p.club;
+        }
+        if (birthIn && birthIn.value) p.birth = birthIn.value;
       }
     });
     saveState(); closeModal(); render(); toast("Profil mis à jour ✓");
+  }
+  else if (action === "badge-feature") {
+    var meF = playerById(state.me);
+    var bk = el.dataset.key;
+    meF.featuredBadge = meF.featuredBadge === bk ? null : bk;
+    saveState(); render(); toast(meF.featuredBadge ? "Badge affiché à côté de ton pseudo ★" : "Badge retiré de ton pseudo");
   }
 });
 

@@ -106,6 +106,48 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
 .sg-cell.pick .sg-score { color: #a89f8d; font-style: italic; }
 .sg-cell.pick, .sg-cell.pick.alt { background: #f3efe3; }
 
+/* ---------- Victoire match-play ---------- */
+.mp-victory {
+  position: relative; overflow: hidden; text-align: center;
+  padding: 18px 14px; margin: 0 2px 12px; border-radius: 18px;
+  background: linear-gradient(135deg, #0b6e4f, #12a877); color: #fff;
+  box-shadow: 0 8px 24px rgba(11, 58, 42, 0.25);
+  animation: vPulse 1.6s ease-in-out infinite;
+}
+.mp-victory .v-trophy { font-size: 40px; line-height: 1; margin-bottom: 4px; }
+.mp-victory .v-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.92; }
+.mp-victory .v-score { font-size: 42px; font-weight: 800; letter-spacing: 0.02em; }
+.mp-victory .v-sub { font-size: 12px; opacity: 0.88; }
+.mp-victory .v-conf { position: absolute; top: -20px; font-size: 18px; animation: confFall 2.4s linear infinite; }
+.mp-victory .v-conf.c1 { left: 10%; }
+.mp-victory .v-conf.c2 { left: 50%; animation-delay: 0.8s; }
+.mp-victory .v-conf.c3 { left: 85%; animation-delay: 1.5s; }
+.mp-victory.lost { background: linear-gradient(135deg, #8a4b3d, #b05a2f); animation: none; }
+.mp-victory.lost .v-conf { display: none; }
+@keyframes vPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
+@keyframes confFall { 0% { top: -20px; opacity: 0; } 15% { opacity: 1; } 100% { top: 100%; opacity: 0; transform: rotate(220deg); } }
+
+/* Trou de la victoire dans la grille */
+.sg-h.victory { background: linear-gradient(135deg, #fff3d6, #ffe9b3); border-radius: 9px; box-shadow: 0 0 0 2px var(--gold) inset; }
+.sg-h.victory b { color: #8a6410; font-size: 15px; }
+.sg-h.victory i { color: #b8860b; }
+
+/* Badge mis en avant + mini-badges */
+.feat-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; background: var(--gold-soft); color: #8a6410; padding: 2px 8px; border-radius: 999px; vertical-align: middle; margin-left: 4px; }
+.badge-feat { display: block; margin: 6px auto 0; font-size: 10.5px; font-weight: 700; color: var(--green-700); background: var(--green-50); border: 1px solid var(--green-100); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.badge-feat.on { background: var(--gold-soft); border-color: #ecd9ae; color: #8a6410; }
+.mini-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mini-badge { font-size: 11px; font-weight: 700; background: var(--green-50); border: 1px solid var(--green-100); border-radius: 999px; padding: 3px 10px; }
+.check-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); padding: 4px 2px; }
+
+/* Strokes gained */
+.sg-gain-row { display: flex; gap: 8px; margin: 4px 0 8px; }
+.sg-val { flex: 1; text-align: center; padding: 8px 4px; border-radius: 12px; background: var(--green-50); }
+.sg-val .v { font-size: 19px; font-weight: 800; }
+.sg-val.pos .v { color: var(--green-600); }
+.sg-val.neg .v { color: var(--red); }
+.sg-val .l { font-size: 10px; color: var(--ink-faint); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
 /* ---------- Icônes SVG ---------- */
 .ico { display: inline-grid; place-items: center; }
 .ico svg { width: 22px; height: 22px; display: block; }

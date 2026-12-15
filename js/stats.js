@@ -131,6 +131,32 @@ function filterRounds(rounds, f) {
 }
 
 /* ---------- Agrégat sur un ensemble de parties ---------- */
+/* ---------- Strokes gained (simplifié) ----------
+   Le strokes gained compare chaque trou aux coups « attendus » d'un joueur de
+   référence (scratch) : par 3 = 3,05 coups, par 4 = 3,95, par 5 = 4,75.
+   SG trou = coups attendus − coups réels (positif = coups gagnés).
+   SG putting : putts attendus 1,85 sur un GIR, 2,45 sinon. */
+var SG_BASELINE = { 3: 3.05, 4: 3.95, 5: 4.75 };
+function strokesGained(round) {
+  var course = courseById(round.courseId);
+  var tot = 0, put = 0, n = 0;
+  for (var h = 0; h < course.pars.length; h++) {
+    var sc = round.scores[h];
+    if (!sc || sc < 1) continue;   /* croix : trou exclu */
+    var par = course.pars[h];
+    var exp = SG_BASELINE[par] || par;
+    tot += exp - sc;
+    n++;
+    var d = round.details && round.details[h] ? round.details[h] : null;
+    var p = d && d.p !== null && d.p !== undefined && d.p !== "" ? Number(d.p) : null;
+    if (p !== null && !isNaN(p)) {
+      var gir = d.g === true ? true : d.g === false ? false : (sc - p) <= (par - 2);
+      put += (gir ? 1.85 : 2.45) - p;
+    }
+  }
+  return { total: tot, putting: put, ttg: tot - put, holes: n };
+}
+
 function aggregateStats(rounds) {
   var ag = {
     count: rounds.length,
@@ -147,12 +173,16 @@ function aggregateStats(rounds) {
     scrambles: 0, missedGir: 0,
     penalties: 0, bunkers: 0,
     best: null, worst: null,
+    sg: { total: 0, putting: 0, ttg: 0 },
+    sgRounds: 0,
   };
   var holeSum = [], holeN = [];
   ag.series = [];
   rounds.slice().sort(function (a, b) { return a.date - b.date; }).forEach(function (r) {
     var d = roundDetail(r);
     ag.holesPlayed += d.holes; ag.gross += d.gross; ag.parTotal += d.parTotal;
+    var sg = strokesGained(r);
+    if (sg.holes) { ag.sg.total += sg.total; ag.sg.putting += sg.putting; ag.sg.ttg += sg.ttg; ag.sgRounds++; }
     SCORE_ORDER.forEach(function (k) { ag.dist[k] += d.dist[k]; });
     [ag.par3, ag.par4, ag.par5].forEach(function (tgt, i) {
       var src = [d.par3, d.par4, d.par5][i];
@@ -206,6 +236,7 @@ function aggregateStats(rounds) {
   ag.puttsPerHole = ag.puttsHoles ? ag.putts / ag.puttsHoles : null;
   ag.puttsPerRound = ag.puttsRoundN ? ag.puttsRoundSum / ag.puttsRoundN : null;
   ag.scramblePct = ag.missedGir ? Math.round(100 * ag.scrambles / ag.missedGir) : null;
+  ag.sgAvg = ag.sgRounds ? { total: ag.sg.total / ag.sgRounds, putting: ag.sg.putting / ag.sgRounds, ttg: ag.sg.ttg / ag.sgRounds } : null;
   return ag;
 }
 
@@ -320,6 +351,13 @@ function detectRecords(newDetail, prevRounds) {
 }
 
 /* ---------- Badges (mérites du profil) ---------- */
+/* Ancienneté dans l'application (pour les badges fidélité / anniversaire) */
+function seniorityDays() {
+  var p = playerById(state.me);
+  if (!p || !p.createdAt) return 0;
+  return Math.floor((Date.now() - p.createdAt) / 86400000);
+}
+
 var BADGES = [
   { key: "first-round", name: "Baptême", emoji: "⛳", desc: "Première partie enregistrée", test: function (ag) { return ag.count >= 1; } },
   { key: "regular", name: "Régulier", emoji: "📅", desc: "5 parties jouées", test: function (ag) { return ag.count >= 5; } },
@@ -334,6 +372,12 @@ var BADGES = [
   { key: "putts", name: "Main de velours", emoji: "🏌️", desc: "Moyenne ≤ 1,9 putt par trou", test: function (ag) { return ag.puttsPerHole !== null && ag.puttsPerHole <= 1.9; } },
   { key: "no3putt", name: "Anti three-putt", emoji: "🚫", desc: "≥ 27 trous sans three-putt", test: function (ag) { return ag.puttsHoles >= 27 && ag.threePutts === 0; } },
   { key: "scrambler", name: "Magicien du bunk", emoji: "🪄", desc: "Scramble ≥ 30 %", test: function (ag) { return ag.scramblePct !== null && ag.scramblePct >= 30; } },
+  { key: "loyal10", name: "Fidèle", emoji: "🎽", desc: "10 parties jouées", test: function (ag) { return ag.count >= 10; } },
+  { key: "loyal25", name: "Pilier du club", emoji: "🏛️", desc: "25 parties jouées", test: function (ag) { return ag.count >= 25; } },
+  { key: "loyal50", name: "Pilier confirmé", emoji: "🎖️", desc: "50 parties jouées", test: function (ag) { return ag.count >= 50; } },
+  { key: "loyal100", name: "Centurion", emoji: "💯", desc: "100 parties jouées", test: function (ag) { return ag.count >= 100; } },
+  { key: "anniv1", name: "1 an de golf ensemble", emoji: "🎂", desc: "Un an d'inscription sur Pitcher Golf", test: function () { return seniorityDays() >= 365; } },
+  { key: "old2", name: "Old timer", emoji: "🕰️", desc: "Deux ans d'ancienneté dans l'app", test: function () { return seniorityDays() >= 730; } },
 ];
 function evaluateBadges(ag) {
   return BADGES.map(function (b) {

@@ -1196,7 +1196,7 @@ function roundItemHtml(r) {
   var s = roundSummary(r);
   var d = fmtDayMonth(r.date);
   var typeLabel = roundTypeLabel(r);
-  var sub = '<span class="pill ' + (r.type === "competition" ? "comp" : (r.type === "matchplay" || r.team === "chouette" || r.team === "leloup") ? "match" : "") + '">' + typeLabel + "</span>" + (r.noCard ? " partie sans carte" : " " + s.points + " pts");
+  var sub = '<span class="pill ' + (r.type === "competition" ? "comp" : (r.type === "matchplay" || r.team === "chouette" || r.team === "leloup") ? "match" : "") + '">' + typeLabel + "</span>" + (r.planned ? ' <span class="pill">à venir</span>' : r.noCard ? " partie sans carte" : " " + s.points + " pts");
   if (r.name) sub = esc(s.course.name) + " · " + sub;
   if ((r.type === "matchplay" && (r.quick || r.oppScores)) || ((r.team === "chouette" || r.team === "leloup") && r.opp2Scores)) {
     sub += " \u00b7 " + matchLabelFor(r);
@@ -1205,7 +1205,7 @@ function roundItemHtml(r) {
     '<div class="round-date"><span class="d">' + d.day + '</span><span class="m">' + d.month + "</span></div>" +
     '<div class="round-info" data-action="round-open" data-id="' + r.id + '" style="cursor:pointer"><div class="round-course">' + esc(r.name || s.course.name) + '</div>' +
     '<div class="round-sub">' + sub + '</div><div class="round-more">Voir le détail ›</div></div>' +
-    '<div class="round-score"><div class="rs">' + (s.pickups ? s.adj + " <small>ajusté (" + vsParLabel(s.vsParAdj) + ")</small>" : s.gross + " <small>(" + vsParLabel(s.vsPar) + ")</small>") + "</div></div>" +
+    '<div class="round-score"><div class="rs">' + (r.planned ? "\ud83d\udce8" : s.pickups ? s.adj + " <small>ajusté (" + vsParLabel(s.vsParAdj) + ")</small>" : s.gross + " <small>(" + vsParLabel(s.vsPar) + ")</small>") + "</div></div>" +
     '<button class="iconbtn" style="width:32px;height:32px" title="Supprimer" data-action="round-delete" data-id="' + r.id + '">' + ico("trash") + "</button>" +
     "</div>";
 }
@@ -1230,8 +1230,18 @@ function viewRound() {
       html += '<div style="font-size:13px;color:var(--ink-soft);margin:4px 2px 10px">🤝 Partie avec ' +
         r.players.map(function (pid) { var pp = playerById(pid); return pp ? esc(pp.name) : ""; }).filter(Boolean).join(", ") + "</div>";
     }
+    if (r.planned) {
+      html += '<div class="card" style="margin-bottom:12px"><div class="card-title">𝓨 Invitation envoyée</div>' +
+        '<div style="font-size:13px;color:var(--ink-soft);margin-bottom:8px">Partie à venir · ' + fmtFuture(r.date) + " · " + esc(roundTypeLabel(r)) + "</div>" +
+        '<div style="font-size:12.5px;color:var(--ink-faint);margin-bottom:12px">Les partenaires ont reçu une invitation (rappel automatique la veille à 19h). Saisis la carte quand tu veux, le jour de la partie ou après.</div>' +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="round-card" data-id="' + r.id + '">✍️ Rentrer la carte</button>' +
+        '<div style="margin-top:10px"><button class="btn btn-ghost btn-sm" style="margin-right:8px" data-action="round-rename" data-id="' + r.id + '">✏️ Renommer</button>' +
+        '<button class="btn btn-danger btn-sm" data-action="round-delete" data-id="' + r.id + '">' + ico("trash") + " Supprimer</button></div></div>";
+      return html;
+    }
     html += '<div class="card" style="margin-bottom:12px">' +
       '<div style="font-size:12.5px;color:var(--ink-faint);margin-bottom:12px">' + (r.quick ? "Résultat final saisi sans carte trou par trou." : "Partie enregistrée sans carte de score.") + "</div>" +
+      '<button class="btn btn-primary btn-sm" style="margin-right:8px" data-action="round-card" data-id="' + r.id + '">✍️ Rentrer la carte</button>' +
       '<button class="btn btn-ghost btn-sm" style="margin-right:8px" data-action="round-rename" data-id="' + r.id + '">✏️ Renommer</button>' +
       '<button class="btn btn-danger btn-sm" data-action="round-delete" data-id="' + r.id + '">' + ico("trash") + " Supprimer</button></div>";
     return html;
@@ -1520,11 +1530,7 @@ function viewScorecard() {
           '<div class="player-who"><div class="player-name">' + esc(mp.name) + '</div><div class="player-sub">Index ' + mp.index.toFixed(1) + "</div></div>" +
           '<div class="check">' + ico("check") + "</div></div>";
       });
-      html += "</div>" +
-        '<div class="field"><label>Carte de score</label><div class="chips">' +
-        '<button class="chip ' + (!wizard.noCard ? "active" : "") + '" data-action="wiz-entry" data-v="card">Noter ma carte</button>' +
-        '<button class="chip ' + (wizard.noCard ? "active" : "") + '" data-action="wiz-entry" data-v="nocard">Sans carte</button></div>' +
-        '<div class="net-hint">' + (wizard.noCard ? "Partie enregistrée sans carte : idéal pour une sortie détente." : "Ta carte sera notée trou par trou à l\u2019étape suivante.") + "</div></div>";
+      html += "</div>";
     }
 
     if (isMulti && wizard.type === "matchplay") {
@@ -1579,10 +1585,12 @@ function viewScorecard() {
           '<div class="net-hint">Les totaux de coups reçus sont répartis sur les trous par ordre de difficulté (SI 1 → ' + course.pars.length + '). Le joueur (ou l\u2019équipe) le plus indexé reçoit ensuite ce pourcentage de la différence.</div>' +
           '<div class="net-info">' + netInfoHtml(wizard, course, pct) + "</div></div>";
       }
-      html += '<div class="field"><label>Saisie</label><div class="chips">' +
-        '<button class="chip ' + (!wizard.quick ? "active" : "") + '" data-action="wiz-entry" data-v="card">Carte trou par trou</button>' +
-        '<button class="chip ' + (wizard.quick ? "active" : "") + '" data-action="wiz-entry" data-v="quick">Résultat final seulement</button></div>' +
-        '<div class="net-hint">' + (wizard.quick ? "Note juste le résultat final (ex : 3&2), sans détailler chaque trou." : "Saisie complète trou par trou avec suivi du match en direct.") + "</div></div>";
+      if (wizard.cardLater) {
+        html += '<div class="field"><label>Saisie</label><div class="chips">' +
+          '<button class="chip ' + (!wizard.quick ? "active" : "") + '" data-action="wiz-entry" data-v="card">Carte trou par trou</button>' +
+          '<button class="chip ' + (wizard.quick ? "active" : "") + '" data-action="wiz-entry" data-v="quick">Résultat final seulement</button></div>' +
+          '<div class="net-hint">' + (wizard.quick ? "Note juste le résultat final (ex : 3&2), sans détailler chaque trou." : "Saisie complète trou par trou avec suivi du match en direct.") + "</div></div>";
+      }
     }
 
     if (isMulti && wizard.type === "chouette") {
@@ -1605,12 +1613,12 @@ function viewScorecard() {
     }
 
     if (isMulti) {
-      html += '<div class="field"><label>Invitation & rappel</label><div class="chips">' +
-        '<button class="chip ' + (wizard.invite ? "active" : "") + '" data-action="wiz-inv-toggle">📨 Inviter + rappeler la veille à 19h</button></div>' +
-        '<div class="net-hint">' + (wizard.invite ? "Pour une partie à venir : invitation envoyée aux partenaires et rappel automatique la veille à 19h." : "Aucune invitation ni rappel pour cette partie.") + "</div></div>";
+      html += '<div class="net-hint">' + (wizard.cardLater
+        ? "✍️ Tu saisis la carte de cette partie invitée. Les partenaires reçoivent un rappel la veille à 19h."
+        : "📨 À la validation : <b>invitation envoyée aux partenaires</b> + rappel automatique la veille à 19h. La carte de score pourra être saisie plus tard, au moment de ton choix.") + "</div>";
     }
 
-    var nextLbl = isMulti && wizard.type === "multi" && wizard.noCard ? "Enregistrer la partie" : "Continuer";
+    var nextLbl = isMulti && !wizard.cardLater ? "📨 Envoyer l\u2019invitation" : "Continuer";
     html += "</div></div>" +
       '<div style="margin-top:16px"><button class="btn btn-primary btn-lg btn-block" data-action="wiz-next">' + nextLbl + "</button></div>";
     return html;
@@ -1625,7 +1633,7 @@ function viewScorecard() {
   var ovKey = oppViewNow();
   var oppView = ovKey !== false;
   var opp = isMatch && wizard.oppId ? playerById(wizard.oppId) : null;
-  html = '<div class="backbar"><button class="btn-back" data-action="' + (isEdit ? "round-edit-cancel" : "wiz-back") + '">' + ico("back") + "</button>" +
+  html = '<div class="backbar"><button class="btn-back" data-action="' + (isEdit && !wizard.cardLater ? "round-edit-cancel" : "wiz-back") + '">' + ico("back") + "</button>" +
     '<div><h2>' + (isEdit ? "Modifier la carte" : esc(course.name)) + '</h2><div class="sub">' +
     (isEdit ? esc(course.name) + " · corrige score, putts, GIR…" : "Étape 3 sur 3 · Ta carte de score · Par " + coursePar(course)) + "</div></div></div>";
   if (!isEdit) {
@@ -2024,6 +2032,7 @@ function startWizard() {
     name: "",
     mates: [],
     noCard: false,
+    cardLater: false,
     invite: true,
     quick: false,
     quickWinner: "me",
@@ -2110,6 +2119,24 @@ function updateSavedRound() {
   var course = courseById(wizard.courseId);
   var r = state.rounds.filter(function (x) { return x.id === wizard.editId; })[0];
   if (!r) { wizard = null; currentView = "stats"; uiState.statsTab = "cartes"; render(); return; }
+  var wasPlanned = !!r.planned;
+  if (wizard.quick) {
+    var qInU = document.getElementById("quickScore");
+    r.scores = null; r.details = null; r.oppScores = null;
+    r.noCard = true; r.planned = false;
+    r.quick = { winner: wizard.quickWinner || "me", score: ((qInU ? qInU.value.trim() : wizard.quickScore) || "") };
+    if (r.type === "matchplay" && r.oppId) {
+      var chQ = findChallenge(state.me, r.oppId);
+      if (chQ && chQ.status !== "completed") {
+        chQ.status = "completed";
+        var wTxtQ = r.quick.winner === "me" ? "Tu gagnes" : r.quick.winner === "opp" ? playerById(r.oppId).name.split(" ")[0] + " gagne" : "Égalité";
+        notify("⚔️", "Défi vs <b>" + esc(playerById(r.oppId).name) + "</b> terminé : " + wTxtQ + (r.quick.score ? " " + esc(r.quick.score) : "") + ".", "defi");
+      }
+    }
+    saveState(); wizard = null; uiState.roundId = r.id; currentView = "round"; render();
+    toast("☘️ Résultat du match enregistré !");
+    return;
+  }
   var dateParts = (wizard.date || todayISO()).split("-");
   r.date = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]), 12).getTime();
   r.type = wizard.type;
@@ -2130,12 +2157,14 @@ function updateSavedRound() {
   r.wolfNet = wizard.type === "leloup" ? (wizard.wolfNet ? true : false) : null;
   r.crs = wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null;
   r.name = wizard.name || r.name || null;
+  r.planned = false;
+  r.noCard = false;
   saveState();
   wizard = null;
   uiState.roundId = r.id;
   currentView = "round";
   render();
-  toast("Carte mise à jour ✔");
+  toast(wasPlanned ? "⛳ Carte ajoutée ✔" : "Carte mise à jour ✔");
 }
 
 function saveRound() {
@@ -2256,6 +2285,46 @@ function saveNoCardRound() {
   if (wizard.invite) createGameInvites(ts, round.courseId, wizard.mates);
   saveState(); wizard = null; uiState.roundId = round.id; currentView = "round"; render();
   toast("⛳ Partie enregistrée" + (round.players.length ? " avec " + round.players.map(function (p) { return playerById(p).name.split(" ")[0]; }).join(", ") : "") + " !");
+}
+
+/* ---------- Partie multijoueur : invitation seule, carte à saisir plus tard ---------- */
+function savePlannedGame() {
+  var course = courseById(wizard.courseId);
+  var dateParts = (wizard.date || todayISO()).split("-");
+  var ts = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]), 12).getTime();
+  var mates;
+  if (wizard.type === "multi") mates = wizard.mates.slice();
+  else if (wizard.type === "matchplay") {
+    mates = wizard.team !== "solo" ? [wizard.partnerId, wizard.oppId, wizard.opp2Id] : [wizard.oppId];
+    mates = mates.filter(function (x) { return x; });
+  }
+  else if (wizard.type === "chouette") mates = [wizard.chou1, wizard.chou2].filter(function (x) { return x; });
+  else mates = [wizard.chou1, wizard.chou2, wizard.chou3].filter(function (x) { return x; });
+  var round = {
+    id: uid("r"), userId: state.me, courseId: wizard.courseId, type: wizard.type, date: ts,
+    index: playerById(state.me).index, scores: null, details: null, oppScores: null,
+    oppId: wizard.type === "matchplay" ? wizard.oppId : null,
+    planned: true, noCard: true, name: wizard.name || null,
+    players: wizard.type === "multi" ? wizard.mates.slice() : mates,
+    team: wizard.type === "chouette" ? "chouette" : wizard.type === "leloup" ? "leloup" : (wizard.type === "matchplay" ? (wizard.team || "solo") : null),
+    partnerId: wizard.type === "chouette" || wizard.type === "leloup" ? wizard.chou1 : (wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.partnerId : null),
+    opp2Id: wizard.type === "chouette" || wizard.type === "leloup" ? wizard.chou2 : (wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.opp2Id : null),
+    p3Id: wizard.type === "leloup" ? wizard.chou3 : null,
+    net: wizard.type === "matchplay" && wizard.net ? true : false,
+    netPct: wizard.type === "matchplay" && wizard.net ? (wizard.netPct || 100) : null,
+    crs: wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null,
+    wolfNet: wizard.type === "leloup" ? (wizard.wolfNet ? true : false) : null,
+  };
+  state.rounds.unshift(round);
+  createGameInvites(ts, round.courseId, mates);
+  var myName = playerById(state.me).pseudo || playerById(state.me).name.split(" ")[0];
+  var dFr = wizard.date ? wizard.date.split("-").reverse().join("/") : "";
+  mates.forEach(function (cid) {
+    var fp = playerById(cid);
+    if (fp) notify("\u2709\ufe0f", "<b>" + esc(fp.name.split(" ")[0]) + "</b>, tu es invité(e) : <b>" + esc(myName) + "</b> te propose " + esc(roundTypeLabel(round)) + " à <b>" + esc(course.name) + "</b>" + (dFr ? " le " + dFr : "") + ".", "invite");
+  });
+  saveState(); wizard = null; uiState.roundId = round.id; currentView = "round"; render();
+  toast("\ud83d\udce8 Invitation envoyée" + (mates.length ? " à " + mates.map(function (p) { return playerById(p).name.split(" ")[0]; }).join(", ") : "") + " ! La carte pourra être saisie plus tard.");
 }
 
 /* ---------- Match-play : résultat final seulement (ex : 3&2) ---------- */
@@ -2556,7 +2625,8 @@ document.addEventListener("click", function (e) {
   else if (action === "wiz-start") startWizard();
   else if (action === "wiz-cancel") { wizard = null; currentView = "jouer"; render(); }
   else if (action === "wiz-back") {
-    if (wizard.step === 1) { wizard = null; currentView = "jouer"; }
+    if (wizard.step === 2 && wizard.cardLater) { wizard = null; currentView = "round"; }
+    else if (wizard.step === 1) { wizard = null; currentView = "jouer"; }
     else wizard.step--;
     render();
   }
@@ -2617,7 +2687,7 @@ document.addEventListener("click", function (e) {
         if (dSel.some(function (x) { return !x; }) || dSel[0] === dSel[1] || dSel[0] === dSel[2] || dSel[1] === dSel[2]) { toast("Choisis trois joueurs différents pour le Loup"); return; }
       }
       if (wizard.type === "matchplay" && !wizard.oppId) { toast("Choisis un adversaire pour le match-play"); return; }
-      if (wizard.category === "multi" && wizard.type === "multi" && wizard.noCard) { saveNoCardRound(); return; }
+      if (wizard.category === "multi" && !wizard.cardLater) { savePlannedGame(); return; }
       if (wizard.type === "leloup" && !wizard.wolfTeams) {
         wizard.wolfTeams = [];
         for (var dh = 0; dh < courseById(wizard.courseId).pars.length; dh++) wizard.wolfTeams.push({ mode: "solo", partner: null });
@@ -2755,6 +2825,52 @@ document.addEventListener("click", function (e) {
       invite: false,
       mates: rE.players ? rE.players.slice() : [],
       category: rE.type === "matchplay" || rE.team === "chouette" || rE.team === "leloup" ? "multi" : "solo",
+    };
+    currentView = "scorecard";
+    render();
+  }
+  else if (action === "round-card") {
+    var rC = state.rounds.filter(function (x) { return x.id === id; })[0];
+    if (!rC) return;
+    var cC = courseById(rC.courseId);
+    var dC = new Date(rC.date);
+    wizard = {
+      step: 2,
+      cardLater: true,
+      editId: rC.id,
+      courseId: rC.courseId,
+      type: rC.team === "chouette" || rC.team === "leloup" ? rC.team : rC.type,
+      category: "multi",
+      date: dC.getFullYear() + "-" + String(dC.getMonth() + 1).padStart(2, "0") + "-" + String(dC.getDate()).padStart(2, "0"),
+      name: rC.name || "",
+      oppId: rC.oppId || null,
+      includeOpp: rC.type === "matchplay",
+      net: !!rC.net,
+      netPct: rC.netPct || 100,
+      crs: rC.crs ? { me: rC.crs.me || 0, part: rC.crs.part || 0, opp: rC.crs.opp || 0, opp2: rC.crs.opp2 || 0 } : { me: 0, part: 0, opp: 0, opp2: 0 },
+      team: rC.team || "solo",
+      partnerId: rC.partnerId || null,
+      opp2Id: rC.opp2Id || null,
+      chou1: rC.partnerId || null,
+      chou2: rC.opp2Id || null,
+      chou3: rC.p3Id || null,
+      mates: rC.players ? rC.players.slice() : [],
+      wolfNet: rC.wolfNet !== false,
+      wolfTeams: null,
+      quick: false,
+      quickWinner: "me",
+      quickScore: "",
+      renardKey: "me",
+      detail: false,
+      selHole: 0,
+      entryTarget: "score",
+      cardView: "me",
+      scores: cC.pars.slice(),
+      oppScores: cC.pars.slice(),
+      partnerScores: cC.pars.slice(),
+      opp2Scores: cC.pars.slice(),
+      p3Scores: cC.pars.slice(),
+      details: cC.pars.map(function () { return { p: null, f: null, pen: 0, b: 0, g: null }; }),
     };
     currentView = "scorecard";
     render();

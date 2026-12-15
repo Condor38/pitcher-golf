@@ -100,6 +100,51 @@ function chouetteArrays(scoresMe, s1, s2, renardKey) {
   return { a: A, b: B };
 }
 
+/* Chouette : 3 joueurs, 6 points par trou.
+   Scores differents : 4-2-0 · deux ex aequo : 3-3-0 (aux meilleurs) ou 4-1-1 (aux pires)
+   · triple egalite : 2-2-2. Croix (X) = pire score. Renvoie {pts:[[a,b,c]...], tot:[..]} */
+function chouettePoints(sA, sB, sC) {
+  var pts = [], tot = [0, 0, 0];
+  for (var h = 0; h < sA.length; h++) {
+    var v = [matchEff(sA[h], 0), matchEff(sB[h], 0), matchEff(sC[h], 0)];
+    var p;
+    if (v[0] === v[1] && v[1] === v[2]) p = [2, 2, 2];
+    else if (v[0] === v[1]) p = v[0] < v[2] ? [3, 3, 0] : [1, 1, 4];
+    else if (v[0] === v[2]) p = v[0] < v[1] ? [3, 0, 3] : [1, 4, 1];
+    else if (v[1] === v[2]) p = v[1] < v[0] ? [0, 3, 3] : [4, 1, 1];
+    else {
+      var o = [0, 1, 2].sort(function (x, y) { return v[x] - v[y]; });
+      p = [0, 0, 0]; p[o[0]] = 4; p[o[1]] = 2; p[o[2]] = 0;
+    }
+    pts.push(p);
+    for (var k = 0; k < 3; k++) tot[k] += p[k];
+  }
+  return { pts: pts, tot: tot };
+}
+
+/* Dauphinoise : 4 joueurs, equipes qui changent a chaque trou.
+   2 contre 2 : la meilleure balle nette de chaque cote, le cote gagnant marque 1 pt par joueur.
+   1 contre 3 : le joueur seul gagne 3 pts s'il gagne le trou, sinon 1 pt pour chacun des 3.
+   teams[h] = { solo: "me"|"p1"|"p2"|"p3"|null, part: "p1"|"p2"|"p3" } ; solo = joueur seul. */
+function dauphPoints(sc, teams) {
+  var slots = ["me", "p1", "p2", "p3"];
+  var pts = [], tot = [0, 0, 0, 0];
+  for (var h = 0; h < sc.me.length; h++) {
+    var t = (teams && teams[h]) ? teams[h] : { solo: null, part: "p1" };
+    var v = { me: matchEff(sc.me[h], 0), p1: matchEff(sc.p1[h], 0), p2: matchEff(sc.p2[h], 0), p3: matchEff(sc.p3[h], 0) };
+    var sideA = t.solo ? [slots.indexOf(t.solo)] : [0, slots.indexOf(t.part || "p1")];
+    var others = [0, 1, 2, 3].filter(function (i) { return sideA.indexOf(i) === -1; });
+    var bestA = Math.min.apply(null, sideA.map(function (i) { return v[slots[i]]; }));
+    var bestB = Math.min.apply(null, others.map(function (i) { return v[slots[i]]; }));
+    var p = [0, 0, 0, 0];
+    if (bestA < bestB) sideA.forEach(function (i) { p[i] = sideA.length === 1 ? 3 : 1; });
+    else if (bestB < bestA) others.forEach(function (i) { p[i] = 1; });
+    pts.push(p);
+    for (var k = 0; k < 4; k++) tot[k] += p[k];
+  }
+  return { pts: pts, tot: tot };
+}
+
 function matchResult(scoresA, scoresB, course, recA, recB) {
   var holes = course.pars.length, adjA = [], adjB = [];
   for (var h = 0; h < holes; h++) {

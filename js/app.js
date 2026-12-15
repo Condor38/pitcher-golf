@@ -57,7 +57,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "" };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points" };
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -72,7 +72,12 @@ function playerBadges(p) {
 function featuredBadgeHtml(p) {
   if (!p || !p.featuredBadge) return "";
   var b = playerBadges(p).filter(function (x) { return x.key === p.featuredBadge && x.earned; })[0];
-  return b ? ' <span class="feat-chip" title="' + esc(b.desc) + '">' + b.emoji + " " + esc(b.name) + "</span>" : "";
+  if (b) return ' <span class="feat-chip" title="' + esc(b.desc) + '">' + b.emoji + " " + esc(b.name) + "</span>";
+  if (state.progressKeys && state.progressKeys[p.featuredBadge] && typeof progressBadgeInfo === "function") {
+    var info = progressBadgeInfo(p.featuredBadge);
+    return ' <span class="feat-chip" title="' + esc(info.sub) + '">' + info.emoji + " " + esc(info.name) + "</span>";
+  }
+  return "";
 }
 
 /* Bannière victoire / défaite en match-play */
@@ -652,6 +657,8 @@ function viewStats() {
   }
 
   if (uiState.statsTab === "classement") {
+    html += rankCatsHtml();
+    if (uiState.rankCat === "points") {
     var rows = leaderboard();
     html += '<div class="card list-card">';
     if (!rows.length) html += '<div class="empty">Aucun joueur</div>';
@@ -665,6 +672,21 @@ function viewStats() {
         '<div class="rank-pts">' + row.points + " <small>pts</small></div></div>";
     });
     html += '</div><p style="font-size:11.5px;color:var(--ink-faint);margin:10px 4px;line-height:1.5">Compétition = points Stableford · Amical = 1 pt · Match-play gagné = 3 pts</p>';
+    } else {
+      var rrows = rankRowsFor(uiState.rankCat);
+      html += '<div class="card list-card">';
+      if (!rrows.length) html += '<div class="empty">Pas encore de données pour cette catégorie</div>';
+      var order2 = ["first", "second", "third"];
+      rrows.forEach(function (row, i) {
+        html += '<div class="rank-row ' + (i < 3 ? order2[i] : "") + ' clickable" data-action="player-open" data-id="' + row.player.id + '">' +
+          '<div class="rank-num">' + (i + 1) + "</div>" +
+          avatarHtml(row.player, "sm") +
+          '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + '</div>' +
+          '<div class="player-sub">' + esc(row.sub) + "</div></div>" +
+          '<div class="rank-pts">' + rankValTxt(uiState.rankCat, row.val) + "</div></div>";
+      });
+      html += "</div>" + rankCatNote(uiState.rankCat);
+    }
     return html;
   }
 
@@ -1055,6 +1077,7 @@ function viewProfil() {
       '<div class="player-sub" style="line-height:1.6">Première partie le <b>' + fdm.day + " " + fdm.month + "</b> · " + sortedR.length + " parties depuis" +
       (me.createdAt ? " · membre depuis le " + new Date(me.createdAt).toLocaleDateString("fr-FR") : "") + "</div>" +
       '<div class="player-sub" style="line-height:1.6">vs par : ' + signed(e0) + " (début) → " + signed(e1) + " (récent) " + trend + "</div></div>";
+    html += profilProgressionHtml(myRoundsAll);
     var badges = evaluateBadges(aggregateStats(myRoundsAll));
     var earnedN = badges.filter(function (b) { return b.earned; }).length;
     html += sectionTitle("Mérites", '<span style="font-size:11.5px;color:var(--ink-faint)">' + earnedN + "/" + badges.length + "</span>");
@@ -2231,6 +2254,9 @@ function saveRound() {
     if (b.earned && !prevBadgeKeys[b.key]) notify("🏅", "Nouveau mérite : <b>" + esc(b.name) + "</b> " + b.emoji, "badge");
   });
 
+  /* Nouveaux badges de progression (gamification) */
+  evaluateProgress(false);
+
   /* Publication dans le fil */
   state.posts.unshift({
     id: uid("p"),
@@ -2617,6 +2643,8 @@ document.addEventListener("click", function (e) {
 
   /* Stats & segments */
   else if (action === "stats-tab") { uiState.statsTab = el.dataset.tab; render(); }
+  else if (action === "dash-scope") { uiState.dashScope = el.dataset.v; render(); }
+  else if (action === "rank-cat") { uiState.rankCat = el.dataset.v; render(); }
   else if (action === "perf-tab") { uiState.perfTab = el.dataset.tab; render(); }
   else if (action === "perf-period") { uiState.perfPeriod = el.dataset.p; render(); }
   else if (action === "perf-format") { uiState.perfFormat = el.dataset.f; render(); }
@@ -2922,6 +2950,8 @@ document.addEventListener("click", function (e) {
   else if (action === "badge-feature") {
     var meF = playerById(state.me);
     var bk = el.dataset.key;
+    var isProgKey = /^(fairway|gir|month|season|prog|machine)-/.test(bk);
+    if (isProgKey && !(state.progressKeys && state.progressKeys[bk])) { toast("Ce badge n'est pas encore obtenu"); return; }
     meF.featuredBadge = meF.featuredBadge === bk ? null : bk;
     saveState(); render(); toast(meF.featuredBadge ? "Badge affiché à côté de ton pseudo ★" : "Badge retiré de ton pseudo");
   }
@@ -3009,6 +3039,276 @@ document.addEventListener("keydown", function (e) {
   e.preventDefault();
   render();
 });
+
+/* ==================== GAMIFICATION : progression, collections, classements ==================== */
+
+/* Rattrapage + notification des nouveaux badges de progression (acquis définitifs) */
+function evaluateProgress(silent) {
+  if (!state.progressKeys) state.progressKeys = {};
+  var myRounds = state.rounds.filter(function (r) { return r.userId === state.me; });
+  var added = [];
+  progressEarnedKeys(myRounds).forEach(function (e) {
+    if (!state.progressKeys[e.key]) { state.progressKeys[e.key] = true; added.push(e); }
+  });
+  if (added.length) {
+    saveState();
+    if (!silent) {
+      added.slice(0, 4).forEach(function (e) {
+        var info = progressBadgeInfo(e.key);
+        notify("🏅", "Nouveau badge : <b>" + esc(info.name) + "</b> " + info.emoji, "badge");
+      });
+    }
+  }
+  return added;
+}
+
+function pbarHtml(pct) {
+  var v = Math.max(0, Math.min(100, pct || 0));
+  return '<div class="pbar"><div class="pbar-fill" style="width:' + v + '%"></div></div>';
+}
+
+function bestPctAcrossScopes(rounds, domain) {
+  var best = null;
+  PROG_SCOPES.forEach(function (sc) {
+    var f = scopeFacts(rounds, sc.key);
+    if (!f.ok) return;
+    var pct = domain === "gir" ? f.girPct : f.firPct;
+    if (pct !== null && (best === null || pct > best)) best = pct;
+  });
+  return best;
+}
+
+/* Prochain palier d'une collection, avec barre de progression */
+function nextLadderHtml(label, ladder, best) {
+  var tier = ladderTier(ladder, best);
+  if (tier >= ladder.length - 1) {
+    return '<div class="nb-row"><span class="nb-label">' + label + '</span><span class="nb-target">Collection complète ' + TIERS[ladder.length - 1].emoji + "</span></div>";
+  }
+  var next = ladder[tier + 1];
+  var pct = best === null ? 0 : Math.round(100 * best / next.pct);
+  return '<div class="nb-row"><span class="nb-label">' + label + '</span><div class="nb-bar">' + pbarHtml(pct) + "</div>" +
+    '<span class="nb-target">' + TIERS[tier + 1].emoji + " " + esc(TIERS[tier + 1].name) + " · " + next.pct + " %</span></div>";
+}
+
+function inlineCount(n) { return n + " partie" + (n > 1 ? "s" : ""); }
+
+function collectionCardHtml(title, emoji, ladder, domain, myRoundsAll) {
+  var ce = collectionEarned(myRoundsAll, ladder, domain);
+  var best = bestPctAcrossScopes(myRoundsAll, domain);
+  var prefix = domain === "gir" ? "gir-" : "fairway-";
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">' + emoji + " " + esc(title) +
+    '<span class="card-hint">obtenu une fois, acquis pour toujours</span></div>';
+  ladder.forEach(function (l, i) {
+    var earned = i <= ce.tier || !!state.progressKeys[prefix + i];
+    var t = TIERS[i];
+    var sub = earned
+      ? (i === ce.tier && ce.viaTxt ? "Obtenu · " + esc(ce.viaTxt) : "Obtenu")
+      : "Verrouillé · meilleur " + (best === null ? "—" : best + " %") + " · vise " + l.pct + " %";
+    var pctBar = best === null ? 0 : Math.min(100, Math.round(100 * best / l.pct));
+    html += '<div class="ladder-row">' +
+      '<div class="tier-emoji ' + (earned ? "earned" : "") + '"><span class="tier-' + t.key + '">' + t.emoji + "</span></div>" +
+      '<div class="ladder-main"><div class="ladder-name"><span class="tier-' + t.key + '">' + esc(l.name) + "</span>" +
+      ' <span class="ladder-tier">' + t.name + " · " + l.pct + " %</span></div>" +
+      '<div class="ladder-sub">' + sub + "</div>" + pbarHtml(pctBar) + "</div>" +
+      (earned ? '<div class="ladder-ok">✔</div>' : '<div class="ladder-lock">🔒</div>') +
+      "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+
+function monthCardHtml(myRoundsAll) {
+  var mr = monthReport(myRoundsAll);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">📅 Ton mois de golf · ' + esc(mr.label) + "</div>";
+  if (!mr.f.ok) {
+    html += '<div class="player-sub" style="line-height:1.6">Aucune partie notée ce mois-ci. Rentre une carte avec fairways et putts pour viser tes badges mensuels !</div>';
+  } else {
+    var fT = mr.fTier >= 0 ? TIERS[mr.fTier].emoji + " " + esc(FAIRWAY_LADDER[mr.fTier].name) : "—";
+    var gT = mr.gTier >= 0 ? TIERS[mr.gTier].emoji + " " + esc(GIR_LADDER[mr.gTier].name) : "—";
+    var nb = Object.keys(state.progressKeys).filter(function (k) { return k.indexOf("month-" + mr.monthKey + "-") === 0; }).length;
+    html += '<div class="ladder-row"><div class="ladder-main"><div class="ladder-name">' + (mr.f.firPct === null ? "—" : mr.f.firPct + " %") + " fairways</div>" +
+      '<div class="ladder-sub">' + (mr.f.firTxt ? esc(mr.f.firTxt) : "pas de données fairways") + "</div></div>" +
+      '<div class="ladder-ok">' + fT + "</div></div>";
+    html += '<div class="ladder-row"><div class="ladder-main"><div class="ladder-name">' + (mr.f.girPct === null ? "—" : mr.f.girPct + " %") + " greens en régulation</div>" +
+      '<div class="ladder-sub">' + (mr.f.girTxt ? esc(mr.f.girTxt) : "pas de données GIR") + "</div></div>" +
+      '<div class="ladder-ok">' + gT + "</div></div>";
+    var deltas = [];
+    if (mr.firDelta !== null) deltas.push("fairways " + (mr.firDelta >= 0 ? "+" : "") + mr.firDelta + " pts");
+    if (mr.girDelta !== null) deltas.push("GIR " + (mr.girDelta >= 0 ? "+" : "") + mr.girDelta + " pts");
+    html += '<div class="player-sub" style="margin-top:8px;line-height:1.6">Ton bilan : <b>' + nb + "</b> nouveau" + (nb > 1 ? "x" : "") + " badge" + (nb > 1 ? "s" : "") + " ce mois-ci" +
+      (deltas.length ? " · " + esc(deltas.join(" · ")) + " vs mois précédent" : "") + "</div>";
+  }
+  html += "</div>";
+  return html;
+}
+
+function seasonsCardHtml(myRoundsAll) {
+  var srs = seasonReports(myRoundsAll);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">🍂 Badges saisonniers<span class="card-hint">2 badges par saison</span></div>';
+  if (!srs.length) {
+    html += '<div class="player-sub">Joue ta première carte pour décrocher les badges Printemps, Été, Automne et Hiver.</div>';
+  } else {
+    srs.slice(0, 8).forEach(function (s) {
+      var fB = s.fairwayTier >= 0 ? esc(s.season.fairway) + " (" + TIERS[s.fairwayTier].name + ")" : "—";
+      var gB = s.girTier >= 0 ? esc(s.season.gir) + " (" + TIERS[s.girTier].name + ")" : "—";
+      html += '<div class="ladder-row">' +
+        '<div class="tier-emoji' + (s.isCurrent ? " earned" : "") + '"><span>' + s.season.emoji + "</span></div>" +
+        '<div class="ladder-main"><div class="ladder-name">' + esc(s.season.name) + " " + esc(s.year) + (s.isCurrent ? ' <span class="pill">en cours</span>' : "") + "</div>" +
+        '<div class="ladder-sub">' + inlineCount(s.count) + " · fairways " + (s.firPct === null ? "—" : s.firPct + " %") + " · GIR " + (s.girPct === null ? "—" : s.girPct + " %") + "</div>" +
+        '<div class="ladder-sub">⛳ ' + fB + " · 🥬 " + gB + "</div></div></div>";
+    });
+  }
+  html += "</div>";
+  return html;
+}
+
+function personalCardHtml() {
+  var me = playerById(state.me);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">📈 Progression personnelle<span class="card-hint">comparé à toi-même · acquis définitivement</span></div>';
+  PROG_PERSONAL.forEach(function (b) {
+    var key = "prog-" + b.key;
+    var earned = !!(state.progressKeys && state.progressKeys[key]);
+    html += '<div class="ladder-row">' +
+      '<div class="tier-emoji' + (earned ? " earned" : "") + '"><span>' + b.emoji + "</span></div>" +
+      '<div class="ladder-main"><div class="ladder-name">' + esc(b.name) + '</div><div class="ladder-sub">' + esc(b.desc) + "</div></div>" +
+      (earned ? '<button class="badge-feat' + (me && me.featuredBadge === key ? " on" : "") + '" data-action="badge-feature" data-key="' + key + '">' + (me && me.featuredBadge === key ? "★ Affichée" : "★ Afficher") + "</button>" : '<div class="ladder-lock">🔒</div>') +
+      "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+
+function machinesCardHtml(myRoundsAll) {
+  var mach = machineReport(myRoundsAll);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">🤖 Les Machines du Golf<span class="card-hint">saison complète · 10 parties minimum</span></div>';
+  if (mach.cur && mach.cur.count > 0 && mach.cur.count < 10) {
+    html += '<div class="player-sub">Saison en cours : ' + inlineCount(mach.cur.count) + " notée" + (mach.cur.count > 1 ? "s" : "") + " — encore " + (10 - mach.cur.count) + " pour être éligible.</div>";
+  }
+  MACHINE_LADDER.forEach(function (m, i) {
+    var earned = i <= mach.tier || !!(state.progressKeys && state.progressKeys["machine-" + i]);
+    html += '<div class="ladder-row">' +
+      '<div class="tier-emoji' + (earned ? " earned" : "") + '"><span>🤖</span></div>' +
+      '<div class="ladder-main"><div class="ladder-name">' + esc(m.name) + '</div><div class="ladder-sub">' + m.fir + " % fairways et " + m.gir + " % GIR sur une même saison</div></div>" +
+      (earned ? '<div class="ladder-ok">✔</div>' : '<div class="ladder-lock">🔒</div>') +
+      "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+
+/* Section « Progression » du Vestiaire : tableau de bord + collections + badges */
+function profilProgressionHtml(myRoundsAll) {
+  evaluateProgress(true);   /* rattrapage silencieux (nouveau mois, etc.) */
+  var nKeys = Object.keys(state.progressKeys).length;
+  var html = sectionTitle("Progression", '<span style="font-size:11.5px;color:var(--ink-faint)">' + nKeys + " badge" + (nKeys > 1 ? "s" : "") + " gagné" + (nKeys > 1 ? "s" : "") + "</span>");
+  /* Tableau de bord « Mes statistiques golfiques » */
+  var dash = scopeFacts(myRoundsAll, uiState.dashScope);
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Mes statistiques golfiques</div>';
+  html += '<div class="chips dash-tabs">';
+  DASH_SCOPES.forEach(function (s) {
+    html += '<button class="chip' + (uiState.dashScope === s.key ? " active" : "") + '" data-action="dash-scope" data-v="' + s.key + '">' + s.label + "</button>";
+  });
+  html += "</div>";
+  html += '<p class="player-sub">' + dash.count + " partie" + (dash.count > 1 ? "s" : "") + " prise" + (dash.count > 1 ? "s" : "") + " en compte</p>";
+  html += '<div class="dash-nums">' +
+    '<div class="dash-num"><div class="dn-v">' + (dash.firPct === null ? "—" : dash.firPct + "%") + '</div><div class="dn-l">Fairways en régulation</div></div>' +
+    '<div class="dash-num"><div class="dn-v">' + (dash.girPct === null ? "—" : dash.girPct + "%") + '</div><div class="dn-l">Greens en régulation</div></div></div>';
+  html += '<div class="next-badges">';
+  html += nextLadderHtml("Fairways", FAIRWAY_LADDER, bestPctAcrossScopes(myRoundsAll, "fir"));
+  html += nextLadderHtml("GIR", GIR_LADDER, bestPctAcrossScopes(myRoundsAll, "gir"));
+  html += "</div></div>";
+  html += collectionCardHtml("Les Maîtres du Fairway", "⛳", FAIRWAY_LADDER, "fir", myRoundsAll);
+  html += collectionCardHtml("Les Chirurgiens du Green", "🥬", GIR_LADDER, "gir", myRoundsAll);
+  html += monthCardHtml(myRoundsAll);
+  html += seasonsCardHtml(myRoundsAll);
+  html += personalCardHtml();
+  html += machinesCardHtml(myRoundsAll);
+  return html;
+}
+
+/* ---------- Classements entre amis par catégorie ---------- */
+var RANK_CATS = [
+  { key: "points", label: "Points" },
+  { key: "fir-month", label: "Fairways du mois" },
+  { key: "gir-season", label: "GIR de la saison" },
+  { key: "progress", label: "Progression" },
+  { key: "regular", label: "Régularité" },
+  { key: "putts1", label: "1-putt" },
+  { key: "penalties", label: "Pénalités" },
+];
+function rankCatsHtml() {
+  var html = '<div class="chips rank-cats">';
+  RANK_CATS.forEach(function (c) {
+    html += '<button class="chip' + (uiState.rankCat === c.key ? " active" : "") + '" data-action="rank-cat" data-v="' + c.key + '">' + c.label + "</button>";
+  });
+  return html + "</div>";
+}
+function rankValTxt(cat, val) {
+  if (cat === "regular") return "±" + String(val).replace(".", ",") + " <small>pts</small>";
+  if (cat === "penalties") return String(val).replace(".", ",") + " <small>/partie</small>";
+  if (cat === "progress") return (val >= 0 ? "+" : "") + val + " <small>pts</small>";
+  return val + " <small>%</small>";
+}
+function rankCatNote(cat) {
+  var notes = {
+    "fir-month": "Le joueur le plus précis du mois : plus haut % de fairways touchés.",
+    "gir-season": "Meilleur % de greens en régulation sur la saison en cours.",
+    "progress": "Progression : 5 dernières parties comparées aux 5 d'avant (fairways + GIR).",
+    "regular": "Régularité : écart-type du % de fairways — plus c'est bas, plus c'est régulier (3 parties minimum).",
+    "putts1": "Meilleure part de trous joués en un seul putt.",
+    "penalties": "Le joueur le plus propre du groupe : le moins de pénalités par partie.",
+  };
+  return notes[cat] ? '<p style="font-size:11.5px;color:var(--ink-faint);margin:10px 4px;line-height:1.5">' + notes[cat] + "</p>" : "";
+}
+function rankRowsFor(cat) {
+  var now = new Date();
+  var ids = [state.me].concat(state.friendIds);
+  var rows = [];
+  ids.forEach(function (id) {
+    var p = playerById(id);
+    if (!p) return;
+    var rs = state.rounds.filter(function (r) { return r.userId === id && r.scores && !r.planned; });
+    var val = null, sub = "";
+    if (cat === "fir-month") {
+      var mrs = rs.filter(function (r) { var d = new Date(r.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+      var a = aggregateStats(mrs);
+      if (a.firPct !== null) { val = a.firPct; sub = inlineCount(mrs.length) + " ce mois"; }
+    } else if (cat === "gir-season") {
+      var sk = seasonKeyOf(now.getTime());
+      var srs = rs.filter(function (r) { return seasonKeyOf(r.date) === sk; });
+      var a2 = aggregateStats(srs);
+      if (a2.girPct !== null) { val = a2.girPct; sub = inlineCount(srs.length) + " cette saison"; }
+    } else if (cat === "progress") {
+      if (rs.length >= 2) {
+        var pb = progressionBadges(rs);
+        if (pb.firPts !== null || pb.girPts !== null) {
+          val = (pb.firPts || 0) + (pb.girPts || 0);
+          sub = "fairways " + (pb.firPts === null ? "—" : signed(pb.firPts)) + " · GIR " + (pb.girPts === null ? "—" : signed(pb.girPts));
+        }
+      }
+    } else if (cat === "regular") {
+      var pcts = [];
+      rs.forEach(function (r) { var a3 = aggregateStats([r]); if (a3.firPct !== null) pcts.push(a3.firPct); });
+      if (pcts.length >= 3) {
+        var mean = pcts.reduce(function (x, y) { return x + y; }, 0) / pcts.length;
+        var v = 0;
+        pcts.forEach(function (x) { v += (x - mean) * (x - mean); });
+        val = Math.round(Math.sqrt(v / pcts.length) * 10) / 10;
+        sub = pcts.length + " parties notées";
+      }
+    } else if (cat === "putts1") {
+      var a4 = aggregateStats(rs);
+      if (a4.puttsHoles) { val = Math.round(100 * a4.putts1 / a4.puttsHoles); sub = a4.putts1 + " 1-putt sur " + a4.puttsHoles + " trous"; }
+    } else if (cat === "penalties") {
+      var a5 = aggregateStats(rs);
+      if (a5.count) { val = Math.round(10 * a5.penalties / a5.count) / 10; sub = a5.penalties + " pénalités en " + a5.count + " parties"; }
+    }
+    if (val !== null) rows.push({ player: p, val: val, sub: sub });
+  });
+  var desc = !(cat === "regular" || cat === "penalties");
+  rows.sort(function (a, b) { return desc ? b.val - a.val : a.val - b.val; });
+  return rows;
+}
 
 /* Hydratation des icônes statiques puis rendu initial */
 hydrateIcons();

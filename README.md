@@ -123,6 +123,28 @@ Le cœur analytique de l'app, organisé en **6 onglets + filtres**, calculé uni
 - **Strokes gained (simplifié)** — statistique pro qui compare chaque trou aux coups attendus d'un joueur de référence (scratch) : par 3 = 3,05 coups attendus, par 4 = 3,95, par 5 = 4,75. SG trou = attendu − coups réels (positif = coups gagnés sur le champ). Décliné en **Putting** (putts attendus : 1,85 sur un GIR, 2,45 sinon) et **Tee-to-green** — visible dans la vue d'ensemble du centre de performance.
 - **Vestiaire** — nom, pseudo, index, club, mérites, mes parcours, réglages (notifications, **format de partie par défaut** amical / compétition / match-play, réinitialisation).
 
+## 🏅 Gamification des profils (Progression)
+
+Nouvelle section « Progression » dans le **Vestiaire**, avec barres de progression sur plusieurs domaines et 6 niveaux par collection : **Bois 🪵 → Fer ⚙️ → Bronze 🥉 → Argent 🥈 → Or 🥇 → Platine 💎**. Les badges sont **acquis définitivement** une fois obtenus.
+
+**Tableau de bord « Mes statistiques golfiques »** — 4 temporalités (Partie / Mois / Saison / Année) : nombre de parties prises en compte, % de fairways et % de GIR en grand, et « Tes prochains badges » avec barre de progression vers le prochain palier de chaque collection.
+
+**Collections (5 étendues de déblocage)** — une partie de 18 trous, les 5 dernières parties, le mois calendaire, la saison, ou tout l'historique ; il suffit qu'une des étendues atteigne le seuil :
+- ⛳ **Les Maîtres du Fairway** : Le Poussin 20 %, Le Moineau 30 %, Le Faucon 40 %, Le Sniper 50 %, Le Laser 60 %, Le GPS Humain 70 %.
+- 🥬 **Les Chirurgiens du Green** : Le Jardinier 15 %, Le Paysagiste 25 %, Le Chirurgien 35 %, Le Professeur 45 %, Le Maître Jedi 55 %, Le Green Master 65 %.
+
+**Régularité mensuelle** — carte « 📅 Ton mois de golf » : % fairways / % GIR du mois avec le détail (ex. « 45 fairways touchés sur 70 départs éligibles »), le badge de niveau obtenu pour chaque domaine, et le bilan (nouveaux badges + évolution en points vs mois précédent). Badge attribué automatiquement chaque mois.
+
+**Badges saisonniers** — 4 rendez-vous par an, 2 badges par saison (fairways + GIR) : Printemps « Le Réveil du Golfeur », Été « Le Roi des Fairways », Automne « Le Chasseur de Greens », Hiver « Le Survivant du Golf ». Seuils saisonniers : fairways 25/35/45/55/65/75 %, GIR 15/25/35/45/55/65 %.
+
+**Progression personnelle (comparé à soi-même)** — Le Déclic (+5 pts fairways), Le Réveil (+5 pts GIR), Le Phénix (+10 pts les deux), Le Diesel (hausse sur 5 parties consécutives), Le Caméléon (progression sur 3 statistiques), La Métamorphose (score moyen et GIR améliorés d'une saison sur l'autre). Idéal pour les débutants ; acquis définitivement.
+
+**Les Machines du Golf (les plus prestigieux)** — Le Golfeur Complet 50/40, Le Professionnel 60/50, Le Robot 70/60, Le Monstre 75/65, Le Dieu du Golf 80/70 (% fairways / % GIR) — réservés aux **saisons complètes avec 10 parties minimum**.
+
+Les badges de progression (et les mérites classiques) peuvent être **mis en avant à côté de ton pseudo** (★ Afficher) pour que les autres joueurs les voient.
+
+**Classements entre amis** (Statistiques → Classement) — 7 catégories en chips : Points, Fairways du mois, GIR de la saison, Progression (5 dernières parties vs les 5 d'avant), Régularité (écart-type des fairways, 3 parties min.), % de 1-putt, et Pénalités par partie. Un joueur qui ne fait pas beaucoup de birdies peut devenir champion de sa catégorie !
+
 ## 🧱 Technique
 
 - **HTML / CSS / JavaScript vanilla** — zéro dépendance, zéro build.

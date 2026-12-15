@@ -421,3 +421,276 @@ function compareWithPros(ag, level) {
       gap: ag.count ? (ag.dist.birdie + ag.dist.eagle + ag.dist.albatros) / ag.count - b.birdiesPerRound : null },
   };
 }
+
+/* ==================== GAMIFICATION : collections, saisons, progression ==================== */
+
+var TIERS = [
+  { key: "bois", name: "Bois", emoji: "\U0001fab5" },
+  { key: "fer", name: "Fer", emoji: "\u2699\ufe0f" },
+  { key: "bronze", name: "Bronze", emoji: "\U0001f949" },
+  { key: "argent", name: "Argent", emoji: "\U0001f948" },
+  { key: "or", name: "Or", emoji: "\U0001f947" },
+  { key: "platine", name: "Platine", emoji: "\U0001f48e" },
+];
+
+var FAIRWAY_LADDER = [
+  { pct: 20, name: "Le Poussin" },
+  { pct: 30, name: "Le Moineau" },
+  { pct: 40, name: "Le Faucon" },
+  { pct: 50, name: "Le Sniper" },
+  { pct: 60, name: "Le Laser" },
+  { pct: 70, name: "Le GPS Humain" },
+];
+var GIR_LADDER = [
+  { pct: 15, name: "Le Jardinier" },
+  { pct: 25, name: "Le Paysagiste" },
+  { pct: 35, name: "Le Chirurgien" },
+  { pct: 45, name: "Le Professeur" },
+  { pct: 55, name: "Le Ma\u00eetre Jedi" },
+  { pct: 65, name: "Le Green Master" },
+];
+var SEASON_FAIRWAY_LADDER = [25, 35, 45, 55, 65, 75];
+var SEASON_GIR_LADDER = [15, 25, 35, 45, 55, 65];
+var MACHINE_LADDER = [
+  { fir: 50, gir: 40, name: "Le Golfeur Complet" },
+  { fir: 60, gir: 50, name: "Le Professionnel" },
+  { fir: 70, gir: 60, name: "Le Robot" },
+  { fir: 75, gir: 65, name: "Le Monstre" },
+  { fir: 80, gir: 70, name: "Le Dieu du Golf" },
+];
+
+var SEASONS = {
+  printemps: { name: "Printemps", emoji: "\U0001f338", fairway: "Le R\u00e9veil du Golfeur", gir: "Le Jardinier des Greens" },
+  \u00e9t\u00e9: { name: "\u00c9t\u00e9", emoji: "\u2600\ufe0f", fairway: "Le Roi des Fairways", gir: "Le Soleil des Greens" },
+  automne: { name: "Automne", emoji: "\U0001f342", fairway: "Le Chasseur de Greens", gir: "La Moisson des Greens" },
+  hiver: { name: "Hiver", emoji: "\u2744\ufe0f", fairway: "Le Survivant du Golf", gir: "Le Gladiateur du Froid" },
+};
+function seasonOfDate(ts) {
+  var m = new Date(ts).getMonth();
+  if (m >= 2 && m <= 4) return "printemps";
+  if (m >= 5 && m <= 7) return "\u00e9t\u00e9";
+  if (m >= 8 && m <= 10) return "automne";
+  return "hiver";
+}
+function seasonKeyOf(ts) {
+  var d = new Date(ts), y = d.getFullYear(), m = d.getMonth();
+  if (m === 11) y += 1;          /* d\u00e9cembre ouvre l'hiver de l'ann\u00e9e suivante */
+  if (m <= 1) y -= 1;            /* janvier/f\u00e9vrier rattach\u00e9s \u00e0 l'hiver commenc\u00e9 en d\u00e9cembre */
+  return y + "-" + seasonOfDate(ts);
+}
+
+/* Étendues de mesure : partie (18 trous), 5 derni\u00e8res, mois, saison, ann\u00e9e, historique */
+var PROG_SCOPES = [
+  { key: "round", label: "Partie", desc: "une partie de 18 trous" },
+  { key: "last5", label: "5 parties", desc: "les 5 derni\u00e8res parties" },
+  { key: "month", label: "Mois", desc: "le mois calendaire en cours" },
+  { key: "season", label: "Saison", desc: "la saison en cours" },
+  { key: "all", label: "Historique", desc: "tout l'historique" },
+];
+var DASH_SCOPES = [
+  { key: "round", label: "Partie" },
+  { key: "month", label: "Mois" },
+  { key: "season", label: "Saison" },
+  { key: "year", label: "Ann\u00e9e" },
+];
+
+function scoredRounds(allRounds) {
+  return allRounds.filter(function (r) { return r.scores && !r.planned; }).sort(function (a, b) { return b.date - a.date; });
+}
+function scopeRounds(allRounds, scope) {
+  var sr = scoredRounds(allRounds);
+  var now = new Date();
+  if (scope === "round") return sr.filter(function (r) { return r.scores.length === 18; }).slice(0, 1);
+  if (scope === "last5") return sr.slice(0, 5);
+  if (scope === "month") return sr.filter(function (r) { var d = new Date(r.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+  if (scope === "season") { var sk = seasonKeyOf(now.getTime()); return sr.filter(function (r) { return seasonKeyOf(r.date) === sk; }); }
+  if (scope === "year") return sr.filter(function (r) { return new Date(r.date).getFullYear() === now.getFullYear(); });
+  return sr;
+}
+function ladderTier(ladder, pct) {
+  if (pct === null || pct === undefined || isNaN(pct)) return -1;
+  var idx = -1;
+  for (var i = 0; i < ladder.length; i++) { if (pct >= (ladder[i].pct !== undefined ? ladder[i].pct : 0)) idx = i; }
+  return idx;
+}
+function scopeFacts(allRounds, scope) {
+  var rs = scopeRounds(allRounds, scope);
+  var ag = aggregateStats(rs);
+  return {
+    scope: scope, rounds: rs, ag: ag, count: rs.length,
+    firPct: ag.firPct, girPct: ag.girPct,
+    firTxt: ag.firRecorded ? ag.firHit + " fairways touch\u00e9s sur " + ag.firRecorded + " d\u00e9parts \u00e9ligibles" : null,
+    girTxt: ag.girHoles ? ag.gir + " greens touch\u00e9s sur " + ag.girHoles + " trous" : null,
+    ok: rs.length > 0 && (ag.firRecorded > 0 || ag.girHoles > 0),
+  };
+}
+/* Tier atteint sur une collection \u00e0 une \u00e9tendue donn\u00e9e, avec la meilleure \u00e9tendue qui l'a d\u00e9bloqu\u00e9 */
+function collectionEarned(allRounds, ladder, domain) {
+  var best = -1, via = null, viaTxt = "";
+  PROG_SCOPES.forEach(function (sc) {
+    var f = scopeFacts(allRounds, sc.key);
+    if (!f.ok) return;
+    var pct = domain === "gir" ? f.girPct : f.firPct;
+    var t = ladderTier(ladder, pct);
+    if (t > best) { best = t; via = sc.key; viaTxt = sc.desc; }
+  });
+  return { tier: best, via: via, viaTxt: viaTxt };
+}
+
+/* ---------- Rapport mensuel (régularité) ---------- */
+function monthReport(allRounds) {
+  var f = scopeFacts(allRounds, "month");
+  var now = new Date();
+  var label = now.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  var cap = label.charAt(0).toUpperCase() + label.slice(1);
+  var fTier = ladderTier(FAIRWAY_LADDER, f.firPct);
+  var gTier = ladderTier(GIR_LADDER, f.girPct);
+  /* évolution vs mois précédent */
+  var prev = [], nowD = new Date();
+  scoredRounds(allRounds).forEach(function (r) {
+    var d = new Date(r.date);
+    var pm = new Date(nowD.getFullYear(), nowD.getMonth() - 1, 1);
+    if (d.getMonth() === pm.getMonth() && d.getFullYear() === pm.getFullYear()) prev.push(r);
+  });
+  var pAg = aggregateStats(prev);
+  return {
+    label: cap, f: f, prevCount: prev.length,
+    fTier: fTier, gTier: gTier,
+    firDelta: (f.firPct !== null && pAg.firPct !== null) ? f.firPct - pAg.firPct : null,
+    girDelta: (f.girPct !== null && pAg.girPct !== null) ? f.girPct - pAg.girPct : null,
+    monthKey: now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"),
+  };
+}
+
+/* ---------- Badges saisonniers (fairways + GIR à chaque saison) ---------- */
+function seasonReports(allRounds) {
+  var bySeason = {};
+  scoredRounds(allRounds).forEach(function (r) {
+    var k = seasonKeyOf(r.date);
+    (bySeason[k] = bySeason[k] || []).push(r);
+  });
+  var out = [];
+  Object.keys(bySeason).sort().reverse().forEach(function (k) {
+    var rs = bySeason[k];
+    var ag = aggregateStats(rs);
+    var sk = k.split("-");
+    var season = SEASONS[sk[1]] || SEASONS.printemps;
+    var fT = ladderTier(SEASON_FAIRWAY_LADDER.map(function (p) { return { pct: p }; }), ag.firPct);
+    var gT = ladderTier(SEASON_GIR_LADDER.map(function (p) { return { pct: p }; }), ag.girPct);
+    out.push({
+      key: k, season: season, year: sk[0], rounds: rs, count: rs.length,
+      firPct: ag.firPct, girPct: ag.girPct,
+      fairwayTier: fT, girTier: gT,
+      isCurrent: k === seasonKeyOf(Date.now()),
+    });
+  });
+  return out;
+}
+
+/* ---------- Badges de progression personnelle (comparé à soi-même) ---------- */
+var PROG_PERSONAL = [
+  { key: "declic", name: "Le Déclic", emoji: "💡", desc: "Fairways : +5 points sur tes 5 dernières parties (vs les 5 d'avant)" },
+  { key: "reveil", name: "Le Réveil", emoji: "⏰", desc: "Greens en régulation : +5 points sur tes 5 dernières parties" },
+  { key: "phenix", name: "Le Phénix", emoji: "🔥", desc: "Fairways et GIR améliorés de 10 points chacun" },
+  { key: "diesel", name: "Le Diesel", emoji: "🚂", desc: "Fairways en hausse sur 5 parties consécutives" },
+  { key: "cameleon", name: "Le Caméléon", emoji: "🦎", desc: "Progression sur 3 statistiques différentes (fairways, GIR, putts, score)" },
+  { key: "metamorphose", name: "La Métamorphose", emoji: "🦋", desc: "Score moyen et GIR améliorés d'une saison sur l'autre" },
+];
+function progressionBadges(allRounds) {
+  var sr = scoredRounds(allRounds);
+  var rec = sr.slice(0, 5), prev = sr.slice(5, 10);
+  var agR = aggregateStats(rec), agP = aggregateStats(prev);
+  var d = function (a, b) { return (a === null || b === null) ? null : a - b; };
+  var firPts = d(agR.firPct, agP.firPct);
+  var girPts = d(agR.girPct, agP.girPct);
+  var puttsPts = (agR.puttsPerHole !== null && agP.puttsPerHole !== null) ? agP.puttsPerHole - agR.puttsPerHole : null;
+  var scorePts = (rec.length && prev.length) ? (agP.gross / Math.max(1, prev.length)) - (agR.gross / Math.max(1, rec.length)) : null;
+  /* score moyen : mieux = vs par plus bas */
+  var scoreVpPts = d(agP.avgVsPar, agR.avgVsPar);
+  var earned = [];
+  if (firPts !== null && firPts >= 5) earned.push("declic");
+  if (girPts !== null && girPts >= 5) earned.push("reveil");
+  if (firPts !== null && girPts !== null && firPts >= 10 && girPts >= 10) earned.push("phenix");
+  /* 5 parties consécutives en hausse de fairways (séries de 5 cartes avec données FIR) */
+  var firSeries = [];
+  sr.forEach(function (r) {
+    if (!r.scores) return;
+    var a = aggregateStats([r]);
+    if (a.firPct !== null) firSeries.push({ date: r.date, pct: a.firPct });
+  });
+  firSeries.sort(function (a, b) { return a.date - b.date; });
+  var tail = firSeries.slice(-5);
+  if (tail.length === 5) {
+    var mono = true;
+    for (var i = 1; i < 5; i++) if (tail[i].pct <= tail[i - 1].pct) mono = false;
+    if (mono) earned.push("diesel");
+  }
+  var improvements = 0;
+  if (firPts !== null && firPts >= 3) improvements++;
+  if (girPts !== null && girPts >= 3) improvements++;
+  if (puttsPts !== null && puttsPts >= 0.3) improvements++;
+  if (scoreVpPts !== null && scoreVpPts >= 1) improvements++;
+  if (improvements >= 3) earned.push("cameleon");
+  /* métamorphose : saison courante vs saison précédente */
+  var seasons = seasonReports(allRounds);
+  var cur = null, prevSe = null;
+  for (var j = 0; j < seasons.length; j++) {
+    if (seasons[j].isCurrent && seasons[j].count >= 3) cur = seasons[j];
+    else if (!seasons[j].isCurrent && seasons[j].count >= 3) { if (!prevSe) prevSe = seasons[j]; }
+  }
+  if (cur && prevSe) {
+    var curAg = aggregateStats(cur.rounds), prevAg = aggregateStats(prevSe.rounds);
+    var vpGain = prevAg.avgVsPar - curAg.avgVsPar;
+    var girGain = (curAg.girPct !== null && prevAg.girPct !== null) ? curAg.girPct - prevAg.girPct : null;
+    if (vpGain >= 2 && girGain !== null && girGain >= 3) earned.push("metamorphose");
+  }
+  return { earned: earned, firPts: firPts, girPts: girPts, puttsPts: puttsPts, scorePts: scoreVpPts };
+}
+
+/* ---------- Les Machines du Golf (combinés, saison avec 10 parties minimum) ---------- */
+function machineReport(allRounds) {
+  var seasons = seasonReports(allRounds);
+  var best = -1, viaSeason = null;
+  seasons.forEach(function (s) {
+    if (s.count < 10) return;
+    for (var i = MACHINE_LADDER.length - 1; i >= 0; i--) {
+      if (s.firPct !== null && s.girPct !== null && s.firPct >= MACHINE_LADDER[i].fir && s.girPct >= MACHINE_LADDER[i].gir) {
+        if (i > best) { best = i; viaSeason = s; }
+        break;
+      }
+    }
+  });
+  var cur = scopeFacts(allRounds, "season");
+  return { tier: best, viaSeason: viaSeason, cur: cur };
+}
+
+/* ---------- Clés de badges acquis définitivement ---------- */
+function progressEarnedKeys(allRounds) {
+  var keys = [];
+  var fw = collectionEarned(allRounds, FAIRWAY_LADDER, "fir");
+  var gr = collectionEarned(allRounds, GIR_LADDER, "gir");
+  for (var i = 0; i <= fw.tier; i++) keys.push({ key: "fairway-" + i, tier: i, collection: "fairway" });
+  for (var j = 0; j <= gr.tier; j++) keys.push({ key: "gir-" + j, tier: j, collection: "gir" });
+  var mr = monthReport(allRounds);
+  if (mr.f.ok && mr.f.firPct !== null && mr.fTier >= 0) keys.push({ key: "month-" + mr.monthKey + "-" + mr.fTier + "-f", tier: mr.fTier, collection: "month-f" });
+  if (mr.f.ok && mr.f.girPct !== null && mr.gTier >= 0) keys.push({ key: "month-" + mr.monthKey + "-" + mr.gTier + "-g", tier: mr.gTier, collection: "month-g" });
+  seasonReports(allRounds).forEach(function (s) {
+    if (s.fairwayTier >= 0) keys.push({ key: "season-" + s.key + "-" + s.fairwayTier + "-f", tier: s.fairwayTier, collection: "season-f" });
+    if (s.girTier >= 0) keys.push({ key: "season-" + s.key + "-" + s.girTier + "-g", tier: s.girTier, collection: "season-g" });
+  });
+  progressionBadges(allRounds).earned.forEach(function (k) { keys.push({ key: "prog-" + k, collection: "prog" }); });
+  var mach = machineReport(allRounds);
+  for (var m = 0; m <= mach.tier; m++) keys.push({ key: "machine-" + m, tier: m, collection: "machine" });
+  return keys;
+}
+/* Nom lisible d'un badge de progression (clé) */
+function progressBadgeInfo(k) {
+  var p = k.split("-");
+  if (p[0] === "fairway") return { emoji: TIERS[p[1]].emoji, name: FAIRWAY_LADDER[Number(p[1])].name, sub: "Fairways \u00b7 " + TIERS[p[1]].name + " (" + FAIRWAY_LADDER[p[1]].pct + " %)" };
+  if (p[0] === "gir") return { emoji: TIERS[p[1]].emoji, name: GIR_LADDER[Number(p[1])].name, sub: "Greens \u00b7 " + TIERS[p[1]].name + " (" + GIR_LADDER[p[1]].pct + " %)" };
+  if (p[0] === "month") { var isF = p[p.length - 1] === "f"; var lv = Number(p[3]); return { emoji: TIERS[lv].emoji, name: isF ? FAIRWAY_LADDER[lv].name : GIR_LADDER[lv].name, sub: "Régularité du mois \u00b7 " + TIERS[lv].name }; }
+  if (p[0] === "season") { var lvS = Number(p[3]); var isFS = p[4] === "f"; var se = SEASONS[p[2]] || SEASONS.printemps; return { emoji: se.emoji + " " + TIERS[lvS].emoji, name: isFS ? se.fairway : se.gir, sub: se.name + " " + p[1] + " \u00b7 " + TIERS[lvS].name }; }
+  if (p[0] === "prog") { var pb = PROG_PERSONAL.filter(function (x) { return x.key === p[1]; })[0]; return pb ? { emoji: pb.emoji, name: pb.name, sub: pb.desc } : { emoji: "🏅", name: k, sub: "" }; }
+  if (p[0] === "machine") { var lvM = Number(p[1]); return { emoji: "🤖", name: MACHINE_LADDER[lvM].name, sub: "Les Machines du Golf \u00b7 " + MACHINE_LADDER[lvM].fir + " % fairways et " + MACHINE_LADDER[lvM].gir + " % GIR" }; }
+  return { emoji: "🏅", name: k, sub: "" };
+}

@@ -411,6 +411,7 @@ function seedState() {
     auth: { loggedIn: false, mode: null, account: null },
     courses: [],
     favCourses: [],
+    progressKeys: {},
     wizard: null,
   };
 }
@@ -431,6 +432,7 @@ function loadState() {
       if (!s.auth) s.auth = { loggedIn: false, mode: null, account: null };
       if (!s.courses) s.courses = [];
       if (!s.favCourses) s.favCourses = [];
+      if (!s.progressKeys) s.progressKeys = {};
       if (!s.settings) s.settings = { notifsEnabled: true, defaultType: "amical" };
       if (!s.settings.defaultType) s.settings.defaultType = "amical";
       if (!s.settings.lastBirthdayCheck) s.settings.lastBirthdayCheck = null;

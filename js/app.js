@@ -80,7 +80,7 @@ function victoryBannerHtml(msc, title, lost) {
   return '<div class="mp-victory' + (lost ? " lost" : "") + '">' +
     (lost ? "" : '<span class="v-conf c1">🎉</span><span class="v-conf c2">🎊</span><span class="v-conf c3">✨</span>') +
     '<div class="v-trophy">' + (lost ? "⚔️" : "🏆") + '</div><div class="v-title">' + title + '</div><div class="v-score">' + msc.txt + "</div>" +
-    '<div class="v-sub">' + (lost ? "Match décidé" : "Victoire acquise") + " au trou n°" + msc.decidedHole + "</div></div>";
+    '<div class="v-sub">' + (lost ? "Match décidé" : "Victoire acquise") + (msc.decidedHole ? " au trou n°" + msc.decidedHole : "") + "</div></div>";
 }
 
 function avatarHtml(player, size) {
@@ -141,7 +141,7 @@ function render() {
   var loggedIn = state.auth && state.auth.loggedIn;
   if (!loggedIn && currentView !== "auth") currentView = "auth";
   if (loggedIn && currentView === "auth") currentView = "accueil";
-  if (loggedIn) checkBirthdays();
+  if (loggedIn) { checkBirthdays(); checkReminders(); }
 
   var view = document.getElementById("view");
   if (currentView === "auth") view.innerHTML = viewAuth();
@@ -398,10 +398,21 @@ function postHtml(p) {
     state.rounds.forEach(function (r) { if (r.id === p.roundId) round = r; });
     if (round) {
       var s = roundSummary(round);
-      var typeLabel = round.type === "competition" ? "Compétition" : round.type === "matchplay" ? "Match-play" : "Partie amicale";
-      var pill = round.type === "competition" ? "comp" : round.type === "matchplay" ? "match" : "";
-      meta = '<span class="pill ' + pill + '">' + typeLabel + "</span> · " + esc(s.course.name);
-      if (round.type === "matchplay" && round.oppScores) {
+      var typeLabel = round.team === "chouette" ? "Chouette" : round.type === "competition" ? "Compétition" : round.type === "matchplay" ? "Match-play" : "Partie amicale";
+      var pill = round.team === "chouette" ? "match" : round.type === "competition" ? "comp" : round.type === "matchplay" ? "match" : "";
+      meta = '<span class="pill ' + pill + '">' + typeLabel + "</span> · " + (round.name ? esc(round.name) + " · " : "") + esc(s.course.name);
+      if (round.quick) {
+        body = '<div class="score-strip"><div class="score-box"><div class="v">' + esc(quickLabelFor(round)) + '</div><div class="l">Résultat du match</div></div></div>';
+      } else if (round.noCard) {
+        var matesP = (round.players || []).map(function (pid) { var pp = playerById(pid); return pp ? esc(pp.name.split(" ")[0]) : ""; }).filter(Boolean);
+        body = '<div class="record-box"><span class="r-emoji">🤝</span><div><div class="r-title">Partie' + (matesP.length ? " avec " + matesP.join(", ") : " multijoueur") + '</div><div class="r-text">Jouée sans carte de score</div></div></div>';
+      } else if (round.team === "chouette" && round.partnerScores && round.opp2Scores) {
+        body = '<div class="score-strip">' +
+          '<div class="score-box"><div class="v">' + (s.pickups ? s.adj : s.gross) + '</div><div class="l">' + (s.pickups ? "Brut ajusté" : "Brut") + "</div></div>" +
+          '<div class="score-box"><div class="v">' + esc(matchLabelFor(round)) + '</div><div class="l">La chouette</div></div>' +
+          '<div class="score-box"><div class="v">' + s.points + '</div><div class="l">Points Stdf.</div></div>' +
+          "</div>";
+      } else if (round.type === "matchplay" && round.oppScores) {
         var res = matchResult(round.scores, round.oppScores, s.course);
         var opp = playerById(round.oppId || "");
         body = '<div class="score-strip">' +
@@ -1120,9 +1131,32 @@ function roundRecvArrays(r, course) {
 /* Affichage d'un score saisi : 0 = croix (trou non terminé) */
 function xLbl(v) { return (!v || v < 1) ? "X" : String(v); }
 
+/* Libellé d'un résultat de match saisi en mode rapide (ex : « Hervy gagne 3&2 ») */
+function quickLabelFor(r) {
+  var q = r.quick || {};
+  var meQ = playerById(r.userId);
+  var oppQ = r.oppId ? playerById(r.oppId) : null;
+  var scQ = q.score ? " " + q.score : "";
+  if (q.winner === "opp") return (oppQ ? oppQ.name.split(" ")[0] : "L'adversaire") + " gagne" + scQ;
+  if (q.winner === "even") return "Égalité" + (q.score ? " (" + q.score + ")" : "");
+  return (meQ ? meQ.name.split(" ")[0] : "Tu") + " gagne" + scQ;
+}
+
 /* Libellé général d'un match enregistré : « Hervy gagne 5&4 », « Pierre gagne 2 up », « Égalité (net) »… */
 function matchLabelFor(r) {
+  if (r.quick) return quickLabelFor(r);
   var course = courseById(r.courseId);
+  if (r.team === "chouette" && r.partnerScores && r.opp2Scores) {
+    var mpC = chouetteArrays(r.scores, r.partnerScores, r.opp2Scores, r.renardKey || "me");
+    var mC = matchScoreLabel(mpC.a, mpC.b);
+    var renIdC = r.renardKey === "p1" ? r.partnerId : r.renardKey === "p2" ? r.opp2Id : r.userId;
+    var renC = playerById(renIdC);
+    var duoC = [r.userId, r.partnerId, r.opp2Id].filter(function (x) { return x && x !== renIdC; })
+      .map(function (x) { var pp = playerById(x); return pp ? pp.name.split(" ")[0] : "?"; }).join(" et ");
+    if (mC.lead > 0) return (renC ? renC.name.split(" ")[0] : "Le renard") + " (renard) gagne " + mC.txt;
+    if (mC.lead < 0) return "Le duo (" + duoC + ") gagne " + mC.txt;
+    return "Égalité";
+  }
   var mp = matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: !!r.net, course: course });
   var m = matchScoreLabel(mp.a, mp.b);
   var me = playerById(r.userId);
@@ -1134,8 +1168,10 @@ function matchLabelFor(r) {
 }
 
 function roundTypeLabel(r) {
+  if (r.team === "chouette" || r.type === "chouette") return "Chouette";
   if (r.type === "competition") return "Compétition";
   if (r.type === "matchplay") {
+    if (r.team === "chouette") return "Chouette";
     if (r.team === "foursome") return "Foursome";
     if (r.team === "fourball") return "4 Balles";
     return "Match-play";
@@ -1147,13 +1183,14 @@ function roundItemHtml(r) {
   var s = roundSummary(r);
   var d = fmtDayMonth(r.date);
   var typeLabel = roundTypeLabel(r);
-  var sub = '<span class="pill ' + (r.type === "competition" ? "comp" : r.type === "matchplay" ? "match" : "") + '">' + typeLabel + "</span> " + s.points + " pts";
-  if (r.type === "matchplay" && r.oppScores) {
+  var sub = '<span class="pill ' + (r.type === "competition" ? "comp" : (r.type === "matchplay" || r.team === "chouette") ? "match" : "") + '">' + typeLabel + "</span>" + (r.noCard ? " partie sans carte" : " " + s.points + " pts");
+  if (r.name) sub = esc(s.course.name) + " · " + sub;
+  if ((r.type === "matchplay" && (r.quick || r.oppScores)) || (r.team === "chouette" && r.opp2Scores)) {
     sub += " \u00b7 " + matchLabelFor(r);
   }
   return '<div class="round-item">' +
     '<div class="round-date"><span class="d">' + d.day + '</span><span class="m">' + d.month + "</span></div>" +
-    '<div class="round-info" data-action="round-open" data-id="' + r.id + '" style="cursor:pointer"><div class="round-course">' + esc(s.course.name) + '</div>' +
+    '<div class="round-info" data-action="round-open" data-id="' + r.id + '" style="cursor:pointer"><div class="round-course">' + esc(r.name || s.course.name) + '</div>' +
     '<div class="round-sub">' + sub + '</div><div class="round-more">Voir le détail ›</div></div>' +
     '<div class="round-score"><div class="rs">' + (s.pickups ? s.adj + " <small>ajusté (" + vsParLabel(s.vsParAdj) + ")</small>" : s.gross + " <small>(" + vsParLabel(s.vsPar) + ")</small>") + "</div></div>" +
     '<button class="iconbtn" style="width:32px;height:32px" title="Supprimer" data-action="round-delete" data-id="' + r.id + '">' + ico("trash") + "</button>" +
@@ -1167,13 +1204,27 @@ function viewRound() {
   var course = courseById(r.courseId);
   var player = playerById(r.userId);
   var s = roundSummary(r);
-  var det = roundDetail(r);
   var typeLabel = roundTypeLabel(r);
   var when = new Date(r.date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   var html = '<div class="backbar"><button class="btn-back" data-action="round-back">' + ico("back") + "</button>" +
-    '<div><h2>' + esc(course.name) + '</h2><div class="sub">' + typeLabel + " · " + when + "</div></div></div>";
+    '<div><h2>' + esc(r.name || course.name) + '</h2><div class="sub">' + typeLabel + " · " + when + (r.name ? " · " + esc(course.name) : "") + "</div></div></div>";
 
+  /* Parties sans carte de score (amicale sans carte, résultat de match rapide) */
+  if (!r.scores) {
+    if (r.quick) html += victoryBannerHtml({ txt: r.quick.score || "", decidedHole: null }, quickLabelFor(r), r.quick.winner === "opp");
+    if (r.players && r.players.length) {
+      html += '<div style="font-size:13px;color:var(--ink-soft);margin:4px 2px 10px">🤝 Partie avec ' +
+        r.players.map(function (pid) { var pp = playerById(pid); return pp ? esc(pp.name) : ""; }).filter(Boolean).join(", ") + "</div>";
+    }
+    html += '<div class="card" style="margin-bottom:12px">' +
+      '<div style="font-size:12.5px;color:var(--ink-faint);margin-bottom:12px">' + (r.quick ? "Résultat final saisi sans carte trou par trou." : "Partie enregistrée sans carte de score.") + "</div>" +
+      '<button class="btn btn-ghost btn-sm" style="margin-right:8px" data-action="round-rename" data-id="' + r.id + '">✏️ Renommer</button>' +
+      '<button class="btn btn-danger btn-sm" data-action="round-delete" data-id="' + r.id + '">' + ico("trash") + " Supprimer</button></div>";
+    return html;
+  }
+
+  var det = roundDetail(r);
   html += '<div class="card" style="margin-bottom:12px">' +
     '<div class="rd-stats">' +
     '<div class="rd-stat"><div class="v">' + (s.pickups ? s.adj : s.gross) + '</div><div class="l">' + (s.pickups ? "Brut ajusté <small>(" + vsParLabel(s.vsParAdj) + ")</small>" : "Brut <small>(" + vsParLabel(s.vsPar) + ")</small>") + "</div></div>" +
@@ -1185,15 +1236,27 @@ function viewRound() {
     '<div class="rd-stat"><div class="v">' + det.bunkers + '</div><div class="l">Bunkers</div></div>' +
     "</div>" +
     (s.pickups ? '<div style="font-size:11.5px;color:var(--ink-faint);margin-top:8px">Croix (X) sur ' + s.pickups + " trou" + (s.pickups > 1 ? "s" : "") + " : compt\u00e9 en double bogey net (score brut ajust\u00e9).</div>" : "") +
-    '<button class="btn btn-ghost btn-sm" style="margin-top:12px" data-action="round-edit" data-id="' + r.id + '">' + ico("scorecard") + " Modifier la carte</button>" +
+    '<button class="btn btn-ghost btn-sm" style="margin-top:12px;margin-right:8px" data-action="round-edit" data-id="' + r.id + '">' + ico("scorecard") + " Modifier la carte</button>" +
+    '<button class="btn btn-ghost btn-sm" style="margin-top:12px" data-action="round-rename" data-id="' + r.id + '">✏️ Renommer</button>' +
     '<div style="font-size:11.5px;color:var(--ink-faint);margin-top:8px">Index au départ : ' + (r.index !== undefined ? r.index.toFixed(1) : "–") + " · Par " + s.parTotal + " · " + s.holes + " trous" + (course.cr ? " · CR " + course.cr + " / Slope " + course.slope : "") + "</div>" +
     "</div>";
 
-  if (r.type === "matchplay" && r.oppScores) {
+  if (r.players && r.players.length) {
+    html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">🤝 Partie avec ' +
+      r.players.map(function (pid) { var pp = playerById(pid); return pp ? esc(pp.name) : ""; }).filter(Boolean).join(", ") + "</div>";
+  }
+
+  if (r.team === "chouette" || (r.type === "matchplay" && r.oppScores)) {
     var opp = r.oppId ? playerById(r.oppId) : null;
     html += '<div class="pill match" style="display:inline-block;margin:0 2px 12px">' +
       matchLabelFor(r) + (r.net ? " · " + r.netPct + "% de coups rendus" : "") + "</div>";
-    if (r.team && r.team !== "solo") {
+    if (r.team === "chouette") {
+      var renIdL = r.renardKey === "p1" ? r.partnerId : r.renardKey === "p2" ? r.opp2Id : r.userId;
+      var renL = playerById(renIdL);
+      html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">🦊 La chouette · ' +
+        (renL ? esc(renL.name.split(" ")[0]) : "Le renard") + " (renard) contre le duo</div>";
+    }
+    else if (r.team && r.team !== "solo") {
       var partR = r.partnerId ? playerById(r.partnerId) : null;
       var opp2R = r.opp2Id ? playerById(r.opp2Id) : null;
       html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">' +
@@ -1205,16 +1268,27 @@ function viewRound() {
 
   /* Grille trou par trou */
   var n = course.pars.length;
-  var mpR = r.type === "matchplay" && r.oppScores
-    ? matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: !!r.net, course: course })
-    : null;
+  var mpR = null;
+  if ((r.type === "chouette" || r.team === "chouette") && r.partnerScores && r.opp2Scores) {
+    mpR = chouetteArrays(r.scores, r.partnerScores, r.opp2Scores, r.renardKey || "me");
+  } else if (r.type === "matchplay" && r.oppScores) {
+    mpR = matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: !!r.net, course: course });
+  }
   if (mpR) {
     var mscR = matchScoreLabel(mpR.a, mpR.b);
     if (mscR.lead !== 0) {
-      var me0 = playerById(r.userId), opp0 = r.oppId ? playerById(r.oppId) : null;
-      html += mscR.lead > 0
-        ? victoryBannerHtml(mscR, (me0 ? me0.name.split(" ")[0] : "Tu") + (r.team && r.team !== "solo" && r.partnerId ? " et " + (playerById(r.partnerId).name.split(" ")[0]) : "") + " gagne" + (r.team && r.team !== "solo" ? "nt" : ""), false)
-        : victoryBannerHtml(mscR, (opp0 ? opp0.name.split(" ")[0] : "L'adversaire") + " gagne le match", true);
+      if (r.team === "chouette") {
+        var renIdB = r.renardKey === "p1" ? r.partnerId : r.renardKey === "p2" ? r.opp2Id : r.userId;
+        var renB = playerById(renIdB);
+        html += mscR.lead > 0
+          ? victoryBannerHtml(mscR, (renB ? renB.name.split(" ")[0] : "Le renard") + " (renard) gagne", false)
+          : victoryBannerHtml(mscR, "Le duo gagne le match", true);
+      } else {
+        var me0 = playerById(r.userId), opp0 = r.oppId ? playerById(r.oppId) : null;
+        html += mscR.lead > 0
+          ? victoryBannerHtml(mscR, (me0 ? me0.name.split(" ")[0] : "Tu") + (r.team && r.team !== "solo" && r.partnerId ? " et " + (playerById(r.partnerId).name.split(" ")[0]) : "") + " gagne" + (r.team && r.team !== "solo" ? "nt" : ""), false)
+          : victoryBannerHtml(mscR, (opp0 ? opp0.name.split(" ")[0] : "L'adversaire") + " gagne le match", true);
+      }
     }
   }
   var recvMe = r.net && r.oppScores ? roundRecvArrays(r, course).me : null;
@@ -1368,22 +1442,54 @@ function viewScorecard() {
   }
 
   if (wizard.step === 2) {
-    var typeNames = { amical: "Amical", competition: "Compétition", matchplay: "Match-play" };
-    var typeIco = { amical: "⛳", competition: "🏆", matchplay: "⚔️" };
+    var isMulti = wizard.category === "multi";
     html = '<div class="backbar"><button class="btn-back" data-action="wiz-back">' + ico("back") + "</button>" +
       '<div><h2>' + esc(course.name) + '</h2><div class="sub">Étape 2 sur 3 · Format de jeu</div></div></div>' +
       '<div class="steps">' +
       '<div class="step-dot done">' + ico("check") + '</div><div class="step-line"></div><div class="step-dot active">2</div><div class="step-line"></div><div class="step-dot">3</div></div>' +
       '<div class="card"><div class="form-grid">' +
+      '<div class="field"><label>Catégorie</label><div class="formats">' +
+      '<button class="format-btn ' + (!isMulti ? "selected" : "") + '" data-action="wiz-cat" data-id="solo"><div class="f-ico">🏌️</div><div class="f-name">Carte individuelle</div></button>' +
+      '<button class="format-btn ' + (isMulti ? "selected" : "") + '" data-action="wiz-cat" data-id="multi"><div class="f-ico">👥</div><div class="f-name">Multijoueur</div></button>' +
+      '</div></div>' +
       '<div class="field"><label>Format de jeu</label><div class="formats">';
-    ["amical", "competition", "matchplay"].forEach(function (t) {
-      html += '<button class="format-btn ' + (wizard.type === t ? "selected" : "") + '" data-action="wiz-format" data-id="' + t + '">' +
-        '<div class="f-ico">' + typeIco[t] + '</div><div class="f-name">' + typeNames[t] + "</div></button>";
+    var wizFormats = isMulti
+      ? [["multi", "Partie amicale", "🤝"], ["matchplay", "Match-play", "⚔️"], ["chouette", "La chouette", "🦊"]]
+      : [["amical", "Amical", "⛳"], ["competition", "Compétition", "🏆"]];
+    wizFormats.forEach(function (t) {
+      html += '<button class="format-btn ' + (wizard.type === t[0] ? "selected" : "") + '" data-action="wiz-format" data-id="' + t[0] + '">' +
+        '<div class="f-ico">' + t[2] + '</div><div class="f-name">' + t[1] + "</div></button>";
     });
+    var friendOptsAll = function (cur) {
+      var out = "";
+      state.friendIds.forEach(function (fid) {
+        var fp = playerById(fid);
+        out += '<option value="' + fid + '"' + (cur === fid ? " selected" : "") + ">" + esc(fp.name) + " (" + fp.index.toFixed(1) + ")</option>";
+      });
+      return out;
+    };
     html += '</div></div>' +
-      '<div class="field"><label>Date de la partie</label><input type="date" id="wizDate" value="' + (wizard.date || todayISO()) + '"></div>';
+      '<div class="field"><label>Date de la partie</label><input type="date" id="wizDate" value="' + (wizard.date || todayISO()) + '"></div>' +
+      '<div class="field"><label>Nom de la partie (optionnel)</label><input type="text" id="wizName" value="' + esc(wizard.name || "") + '" placeholder="Ex : Sortie du club, défi du dimanche…"></div>';
 
-    if (wizard.type === "matchplay") {
+    if (isMulti && wizard.type === "multi") {
+      html += '<div class="field"><label>Partenaires de jeu</label>';
+      state.friendIds.forEach(function (fid) {
+        var mp = playerById(fid);
+        var on = wizard.mates.indexOf(fid) !== -1;
+        html += '<div class="player-row ' + (on ? "selected" : "") + '" data-action="wiz-mate" data-id="' + fid + '">' +
+          avatarHtml(mp, "sm") +
+          '<div class="player-who"><div class="player-name">' + esc(mp.name) + '</div><div class="player-sub">Index ' + mp.index.toFixed(1) + "</div></div>" +
+          '<div class="check">' + ico("check") + "</div></div>";
+      });
+      html += "</div>" +
+        '<div class="field"><label>Carte de score</label><div class="chips">' +
+        '<button class="chip ' + (!wizard.noCard ? "active" : "") + '" data-action="wiz-entry" data-v="card">Noter ma carte</button>' +
+        '<button class="chip ' + (wizard.noCard ? "active" : "") + '" data-action="wiz-entry" data-v="nocard">Sans carte</button></div>' +
+        '<div class="net-hint">' + (wizard.noCard ? "Partie enregistrée sans carte : idéal pour une sortie détente." : "Ta carte sera notée trou par trou à l\u2019étape suivante.") + "</div></div>";
+    }
+
+    if (isMulti && wizard.type === "matchplay") {
       html += '<div class="field"><label>Adversaire</label>';
       var opps = state.friendIds.map(playerById);
       opps.forEach(function (p) {
@@ -1394,13 +1500,12 @@ function viewScorecard() {
       });
       html += "</div>";
     }
-    if (wizard.type === "matchplay" && wizard.oppId) {
-      var oppP = playerById(wizard.oppId);
+    if (isMulti && wizard.type === "matchplay" && wizard.oppId) {
       html += '<div class="field"><label>Formule</label><div class="chips">' +
         '<button class="chip ' + (wizard.team === "solo" ? "active" : "") + '" data-action="wiz-team" data-v="solo">Simple</button>' +
         '<button class="chip ' + (wizard.team === "foursome" ? "active" : "") + '" data-action="wiz-team" data-v="foursome">Foursome</button>' +
         '<button class="chip ' + (wizard.team === "fourball" ? "active" : "") + '" data-action="wiz-team" data-v="fourball">4 Balles</button></div>' +
-        '<div class="net-hint">' + (wizard.team === "foursome" ? "Foursome : 2 contre 2, une seule balle par équipe, coups alternés." : wizard.team === "fourball" ? "Quatre balles meilleure balle : chacun joue sa balle, la meilleure balle nette de chaque équipe compte." : "Match-play simple, trou par trou contre l'adversaire.") + '</div></div>';
+        '<div class="net-hint">' + (wizard.team === "foursome" ? "Foursome : 2 contre 2, une seule balle par équipe, coups alternés." : wizard.team === "fourball" ? "Quatre balles meilleure balle : chacun joue sa balle, la meilleure balle nette de chaque équipe compte." : "Match-play simple, trou par trou contre l\u2019adversaire.") + '</div></div>';
       if (wizard.team !== "solo") {
         var friendOpts = function (excludeIds, cur) {
           var out = "";
@@ -1431,22 +1536,51 @@ function viewScorecard() {
           var lblB = wizard.team === "foursome" ? "Équipe adverse" : "Adversaire";
           html += crField("crMe", lblA, wizard.crs.me) + crField("crOpp", lblB, wizard.crs.opp);
         }
-        html += '</div><label style="display:block;margin-top:10px">% de différence appliqué</label>' +
+        html += '</div><label style="display:block;margin-top:10px">% de différence appliquée</label>' +
           '<input type="number" id="netPct" value="' + pct + '" min="0" max="100" step="5">' +
-          '<div class="net-hint">Les totaux de coups reçus sont répartis sur les trous par ordre de difficulté (SI 1 → ' + course.pars.length + '). Le joueur (ou l’équipe) le plus indexé reçoit ensuite ce pourcentage de la différence.</div>' +
+          '<div class="net-hint">Les totaux de coups reçus sont répartis sur les trous par ordre de difficulté (SI 1 → ' + course.pars.length + '). Le joueur (ou l\u2019équipe) le plus indexé reçoit ensuite ce pourcentage de la différence.</div>' +
           '<div class="net-info">' + netInfoHtml(wizard, course, pct) + "</div></div>";
       }
+      html += '<div class="field"><label>Saisie</label><div class="chips">' +
+        '<button class="chip ' + (!wizard.quick ? "active" : "") + '" data-action="wiz-entry" data-v="card">Carte trou par trou</button>' +
+        '<button class="chip ' + (wizard.quick ? "active" : "") + '" data-action="wiz-entry" data-v="quick">Résultat final seulement</button></div>' +
+        '<div class="net-hint">' + (wizard.quick ? "Note juste le résultat final (ex : 3&2), sans détailler chaque trou." : "Saisie complète trou par trou avec suivi du match en direct.") + "</div></div>";
     }
+
+    if (isMulti && wizard.type === "chouette") {
+      html += '<div class="field"><label>Les deux autres joueurs</label>' +
+        '<select id="chou1" style="margin-bottom:8px"><option value="">— Joueur 1 : choisir —</option>' + friendOptsAll(wizard.chou1) + "</select>" +
+        '<select id="chou2"><option value="">— Joueur 2 : choisir —</option>' + friendOptsAll(wizard.chou2) + "</select>" +
+        '<div class="net-hint">La chouette : un « renard » affronte le duo, qui joue sa meilleure balle contre lui à chaque trou.</div></div>';
+      if (wizard.chou1 && wizard.chou2 && wizard.chou1 !== wizard.chou2) {
+        var p1n = playerById(wizard.chou1).name.split(" ")[0];
+        var p2n = playerById(wizard.chou2).name.split(" ")[0];
+        html += '<div class="field"><label>Qui est le renard ? 🦊</label><div class="chips">' +
+          '<button class="chip ' + (wizard.renardKey === "me" ? "active" : "") + '" data-action="wiz-renard" data-v="me">Moi</button>' +
+          '<button class="chip ' + (wizard.renardKey === "p1" ? "active" : "") + '" data-action="wiz-renard" data-v="p1">' + esc(p1n) + '</button>' +
+          '<button class="chip ' + (wizard.renardKey === "p2" ? "active" : "") + '" data-action="wiz-renard" data-v="p2">' + esc(p2n) + "</button></div></div>";
+      }
+    }
+
+    if (isMulti) {
+      html += '<div class="field"><label>Invitation & rappel</label><div class="chips">' +
+        '<button class="chip ' + (wizard.invite ? "active" : "") + '" data-action="wiz-inv-toggle">📨 Inviter + rappeler la veille à 19h</button></div>' +
+        '<div class="net-hint">' + (wizard.invite ? "Pour une partie à venir : invitation envoyée aux partenaires et rappel automatique la veille à 19h." : "Aucune invitation ni rappel pour cette partie.") + "</div></div>";
+    }
+
+    var nextLbl = isMulti && wizard.type === "multi" && wizard.noCard ? "Enregistrer la partie" : "Continuer";
     html += "</div></div>" +
-      '<div style="margin-top:16px"><button class="btn btn-primary btn-lg btn-block" data-action="wiz-next">Continuer</button></div>';
+      '<div style="margin-top:16px"><button class="btn btn-primary btn-lg btn-block" data-action="wiz-next">' + nextLbl + "</button></div>";
     return html;
   }
 
   /* Étape 3 : carte de score (création ou modification d'une carte enregistrée) */
   var isEdit = !!wizard.editId;
   var isMatch = wizard.type === "matchplay";
+  var isChou = wizard.type === "chouette";
   var isFour = isMatch && wizard.team === "fourball";
-  var oppView = isMatch && wizard.includeOpp && wizard.cardView === "opp";
+  var ovKey = oppViewNow();
+  var oppView = ovKey !== false;
   var opp = isMatch && wizard.oppId ? playerById(wizard.oppId) : null;
   html = '<div class="backbar"><button class="btn-back" data-action="' + (isEdit ? "round-edit-cancel" : "wiz-back") + '">' + ico("back") + "</button>" +
     '<div><h2>' + (isEdit ? "Modifier la carte" : esc(course.name)) + '</h2><div class="sub">' +
@@ -1454,6 +1588,47 @@ function viewScorecard() {
   if (!isEdit) {
     html += '<div class="steps">' +
       '<div class="step-dot done">' + ico("check") + '</div><div class="step-line"></div><div class="step-dot done">' + ico("check") + '</div><div class="step-line"></div><div class="step-dot active">3</div></div>';
+  }
+
+  var chouLbl1 = "", chouLbl2 = "";
+
+  /* Match-play : résultat final seulement, sans carte trou par trou */
+  if (isMatch && wizard.quick) {
+    html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Résultat final du match</div>' +
+      '<div class="field"><label>Vainqueur</label><div class="chips">' +
+      '<button class="chip ' + (wizard.quickWinner === "me" ? "active" : "") + '" data-action="quick-w" data-v="me">Moi</button>' +
+      (opp ? '<button class="chip ' + (wizard.quickWinner === "opp" ? "active" : "") + '" data-action="quick-w" data-v="opp">' + esc(opp.name.split(" ")[0]) + '</button>' : "") +
+      '<button class="chip ' + (wizard.quickWinner === "even" ? "active" : "") + '" data-action="quick-w" data-v="even">Égalité</button></div></div>' +
+      '<div class="field"><label>Score du match (notation golf)</label><input type="text" id="quickScore" value="' + esc(wizard.quickScore || "") + '" placeholder="Ex : 3&2, 5&4, 2 up"></div>' +
+      '<div class="net-hint" style="margin-bottom:10px">Notation golf : le premier chiffre est l\u2019écart final, le second le nombre de trous restants (5&4 = victoire 5 up avec 4 trous restants ; « 2 up » = victoire de 2 au dernier trou).</div>' +
+      '<button class="btn btn-primary btn-lg btn-block" data-action="wiz-save">Enregistrer le résultat</button></div>';
+    return html;
+  }
+
+  /* Chouette : le renard contre la meilleure balle du duo */
+  if (isChou) {
+    var chArr = chouetteArrays(wizard.scores, wizard.partnerScores, wizard.opp2Scores, wizard.renardKey || "me");
+    var csc = matchScoreLabel(chArr.a, chArr.b);
+    var rk = wizard.renardKey || "me";
+    var renP = rk === "p1" ? playerById(wizard.chou1) : rk === "p2" ? playerById(wizard.chou2) : me;
+    var duoA = rk === "p1" ? me : playerById(wizard.chou1);
+    var duoB = rk === "p2" ? me : playerById(wizard.chou2);
+    chouLbl1 = duoA ? duoA.name.split(" ")[0] : "Joueur 1";
+    chouLbl2 = duoB ? duoB.name.split(" ")[0] : "Joueur 2";
+    var renLbl = renP ? renP.name.split(" ")[0] : "Le renard";
+    var liveClsC = csc.lead > 0 ? "up" : csc.lead < 0 ? "down" : "even";
+    var liveTxtC = csc.lead > 0 ? renLbl + " (renard) gagne " + csc.txt : csc.lead < 0 ? "Le duo gagne " + csc.txt : "Renard vs duo · à égalité";
+    html += '<div class="match-live ' + liveClsC + '"><span class="ml-val">' + liveTxtC + "</span>" +
+      '<span class="ml-sub">' + (csc.lead !== 0 ? "match terminé · tu peux valider la carte" : "provisoire · trous non saisis comptés égaux") + " · 🦊 renard : " + esc(renLbl) + "</span></div>";
+    if (csc.lead !== 0) {
+      html += csc.lead > 0
+        ? victoryBannerHtml(csc, renLbl + " (renard) gagne", false)
+        : victoryBannerHtml(csc, "Le duo (" + esc(chouLbl1) + " & " + esc(chouLbl2) + ") gagne", true);
+    }
+    html += '<div class="card-tabs">' +
+      '<button class="ctab ' + (wizard.cardView === "me" ? "active" : "") + '" data-action="wiz-card" data-v="me">Ma carte</button>' +
+      '<button class="ctab ' + (wizard.cardView === "p1" ? "active" : "") + '" data-action="wiz-card" data-v="p1">' + esc(chouLbl1) + '</button>' +
+      '<button class="ctab ' + (wizard.cardView === "p2" ? "active" : "") + '" data-action="wiz-card" data-v="p2">' + esc(chouLbl2) + "</button></div>";
   }
 
   if (isMatch) {
@@ -1525,6 +1700,18 @@ function viewScorecard() {
         '<div class="pad-num sm">' + xLbl(wizard.opp2Scores[sh]) + "</div>" +
         '<button class="pad-btn sm" data-action="pad" data-dir="1" data-opp="2">+</button></div>'
       : "") +
+    (isChou && wizard.cardView !== "p1"
+      ? '<div class="sg-pad-opp"><span>' + esc(chouLbl1) + "</span>" +
+        '<button class="pad-btn sm" data-action="pad" data-dir="-1" data-opp="p">−</button>' +
+        '<div class="pad-num sm">' + xLbl(wizard.partnerScores[sh]) + "</div>" +
+        '<button class="pad-btn sm" data-action="pad" data-dir="1" data-opp="p">+</button></div>'
+      : "") +
+    (isChou && wizard.cardView !== "p2"
+      ? '<div class="sg-pad-opp"><span>' + esc(chouLbl2) + "</span>" +
+        '<button class="pad-btn sm" data-action="pad" data-dir="-1" data-opp="2">−</button>' +
+        '<div class="pad-num sm">' + xLbl(wizard.opp2Scores[sh]) + "</div>" +
+        '<button class="pad-btn sm" data-action="pad" data-dir="1" data-opp="2">+</button></div>'
+      : "") +
     "</div>";
 
   /* Détails optionnels par trou (ma carte uniquement) */
@@ -1580,11 +1767,17 @@ function keypadHtml(inPutts) {
 /* Grille de saisie : lignes Score / GIR / Putts, pastel alterné thématique golf */
 function scoreGridHtml(course) {
   var n = course.pars.length;
-  var oppView = wizard.type === "matchplay" && wizard.includeOpp && wizard.cardView === "opp";
-  var scoreArr = oppView ? wizard.oppScores : wizard.scores;
+  var ovKeyG = oppViewNow();
+  var oppView = ovKeyG !== false;
+  var scoreArr = wizard.scores;
+  if (ovKeyG === "opp") scoreArr = wizard.oppScores;
+  else if (ovKeyG === "p1") scoreArr = wizard.partnerScores;
+  else if (ovKeyG === "p2") scoreArr = wizard.opp2Scores;
   var recv = wizard.type === "matchplay" && wizard.net ? wizardRecvArrays(course) : null;
   var mpG = null;
-  if (wizard.type === "matchplay" && wizard.includeOpp && wizard.oppScores) {
+  if (wizard.type === "chouette") {
+    mpG = chouetteArrays(wizard.scores, wizard.partnerScores, wizard.opp2Scores, wizard.renardKey || "me");
+  } else if (wizard.type === "matchplay" && wizard.includeOpp && wizard.oppScores) {
     mpG = matchPlayHoles({ team: wizard.team || "solo", scores: wizard.scores, partnerScores: wizard.partnerScores, oppScores: wizard.oppScores, opp2Scores: wizard.opp2Scores, crs: wizard.crs ? [wizard.crs.me, wizard.crs.part || 0, wizard.crs.opp, wizard.crs.opp2 || 0] : null, pct: wizard.netPct, net: wizard.net, course: course });
   }
   var mscG = mpG ? matchScoreLabel(mpG.a, mpG.b) : null;
@@ -1696,9 +1889,21 @@ function detRowHtml(h, course) {
     "</div>";
 }
 
-/* Vue carte adverse active ? (saisie des scores de l'adversaire) */
+/* Vue carte d'un autre joueur active ? Renvoie "opp", "p1", "p2" ou false */
 function oppViewNow() {
-  return !!wizard && wizard.type === "matchplay" && wizard.includeOpp && wizard.cardView === "opp";
+  if (!wizard) return false;
+  if (wizard.type === "chouette") return wizard.cardView === "me" ? false : wizard.cardView;
+  if (wizard.type === "matchplay" && wizard.includeOpp && wizard.cardView === "opp") return "opp";
+  return false;
+}
+
+/* Tableau de score actuellement édité (ma carte, adverse, ou co-équipier) */
+function activeScoreArr() {
+  var ov = oppViewNow();
+  if (ov === "opp") return wizard.oppScores;
+  if (ov === "p1") return wizard.partnerScores;
+  if (ov === "p2") return wizard.opp2Scores;
+  return wizard.scores;
 }
 
 /* ============================================================
@@ -1719,6 +1924,17 @@ function startWizard() {
     details: null,
     selHole: 0,
     entryTarget: "score",
+    category: ((state.settings && state.settings.defaultType) === "matchplay") ? "multi" : "solo",
+    name: "",
+    mates: [],
+    noCard: false,
+    invite: true,
+    quick: false,
+    quickWinner: "me",
+    quickScore: "",
+    chou1: null,
+    chou2: null,
+    renardKey: "me",
     net: false,
     netPct: 100,
     cardView: "me",
@@ -1806,12 +2022,14 @@ function updateSavedRound() {
   r.oppScores = wizard.type === "matchplay" && wizard.includeOpp ? wizard.oppScores.slice() : null;
   r.net = wizard.type === "matchplay" && wizard.net ? true : false;
   r.netPct = wizard.type === "matchplay" && wizard.net ? (wizard.netPct || 100) : null;
-  r.team = wizard.type === "matchplay" ? (wizard.team || "solo") : null;
-  r.partnerId = wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.partnerId : null;
-  r.opp2Id = wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.opp2Id : null;
-  r.partnerScores = wizard.type === "matchplay" && wizard.team === "fourball" ? wizard.partnerScores.slice() : null;
-  r.opp2Scores = wizard.type === "matchplay" && wizard.team === "fourball" && wizard.includeOpp ? wizard.opp2Scores.slice() : null;
+  r.team = wizard.type === "chouette" ? "chouette" : (wizard.type === "matchplay" ? (wizard.team || "solo") : null);
+  r.partnerId = wizard.type === "chouette" ? wizard.chou1 : (wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.partnerId : null);
+  r.opp2Id = wizard.type === "chouette" ? wizard.chou2 : (wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.opp2Id : null);
+  r.partnerScores = wizard.type === "chouette" || (wizard.type === "matchplay" && wizard.team === "fourball") ? wizard.partnerScores.slice() : null;
+  r.opp2Scores = wizard.type === "chouette" || (wizard.type === "matchplay" && wizard.team === "fourball" && wizard.includeOpp) ? wizard.opp2Scores.slice() : null;
+  r.renardKey = wizard.type === "chouette" ? (wizard.renardKey || "me") : null;
   r.crs = wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null;
+  r.name = wizard.name || r.name || null;
   saveState();
   wizard = null;
   uiState.roundId = r.id;
@@ -1822,6 +2040,8 @@ function updateSavedRound() {
 
 function saveRound() {
   if (wizard.editId) { updateSavedRound(); return; }
+  if (wizard.category === "multi" && wizard.type === "multi" && wizard.noCard) { saveNoCardRound(); return; }
+  if (wizard.type === "matchplay" && wizard.quick) { saveQuickRound(); return; }
   var course = courseById(wizard.courseId);
   var dateParts = (wizard.date || todayISO()).split("-");
   var ts = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]), 12).getTime();
@@ -1845,17 +2065,20 @@ function saveRound() {
     oppId: wizard.type === "matchplay" ? wizard.oppId : null,
     net: wizard.type === "matchplay" && wizard.net ? true : false,
     netPct: wizard.type === "matchplay" && wizard.net ? (wizard.netPct || 100) : null,
-    team: wizard.type === "matchplay" ? (wizard.team || "solo") : null,
-    partnerId: wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.partnerId : null,
-    opp2Id: wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.opp2Id : null,
-    partnerScores: wizard.type === "matchplay" && wizard.team === "fourball" ? wizard.partnerScores.slice() : null,
-    opp2Scores: wizard.type === "matchplay" && wizard.team === "fourball" && wizard.includeOpp ? wizard.opp2Scores.slice() : null,
+    team: wizard.type === "chouette" ? "chouette" : (wizard.type === "matchplay" ? (wizard.team || "solo") : null),
+    partnerId: wizard.type === "chouette" ? wizard.chou1 : (wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.partnerId : null),
+    opp2Id: wizard.type === "chouette" ? wizard.chou2 : (wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.opp2Id : null),
+    partnerScores: wizard.type === "chouette" || (wizard.type === "matchplay" && wizard.team === "fourball") ? wizard.partnerScores.slice() : null,
+    opp2Scores: wizard.type === "chouette" || (wizard.type === "matchplay" && wizard.team === "fourball" && wizard.includeOpp) ? wizard.opp2Scores.slice() : null,
     crs: wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null,
+    name: wizard.name || null,
+    players: wizard.type === "multi" ? wizard.mates.slice() : null,
+    renardKey: wizard.type === "chouette" ? (wizard.renardKey || "me") : null,
   };
   state.rounds.unshift(round);
 
   /* Records et performances notables : notification + publication dans le fil pour les amis */
-  var recs = detectRecords(roundDetail(round), myRoundsBefore);
+  var recs = round.scores ? detectRecords(roundDetail(round), myRoundsBefore) : [];
   recs.forEach(function (rec) {
     notify(rec.emoji, "<b>Record :</b> " + rec.text, "record");
     state.posts.unshift({
@@ -1886,6 +2109,12 @@ function saveRound() {
     reactions: {},
   });
 
+  /* Invitations + rappel la veille à 19h pour les parties multijoueurs à venir */
+  if (wizard.invite && wizard.category === "multi") {
+    var matesInv = wizard.type === "multi" ? wizard.mates : wizard.type === "chouette" ? [wizard.chou1, wizard.chou2] : wizard.oppId ? [wizard.oppId] : [];
+    createGameInvites(ts, round.courseId, matesInv);
+  }
+
   /* Clôture du défi en match-play */
   if (round.type === "matchplay" && round.oppId && (!round.team || round.team === "solo")) {
     var ch = findChallenge(state.me, round.oppId);
@@ -1904,6 +2133,90 @@ function saveRound() {
   currentView = "accueil";
   render();
   toast("⛳ Partie enregistrée : " + roundSummary(round).points + " points !" + (recs.length ? " · 🏆 " + recs[0].title : ""));
+}
+
+/* ---------- Partie multijoueur sans carte de score ---------- */
+function saveNoCardRound() {
+  var course = courseById(wizard.courseId);
+  var dateParts = (wizard.date || todayISO()).split("-");
+  var ts = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]), 12).getTime();
+  var round = {
+    id: uid("r"), userId: state.me, courseId: wizard.courseId, type: "amical", date: ts,
+    index: playerById(state.me).index, scores: null, details: null, oppScores: null, oppId: null,
+    noCard: true, name: wizard.name || null, players: wizard.mates.slice(),
+  };
+  state.rounds.unshift(round);
+  state.posts.unshift({ id: uid("p"), userId: state.me, type: "round", roundId: round.id, date: Date.now(), reactions: {} });
+  if (wizard.invite) createGameInvites(ts, round.courseId, wizard.mates);
+  saveState(); wizard = null; uiState.roundId = round.id; currentView = "round"; render();
+  toast("⛳ Partie enregistrée" + (round.players.length ? " avec " + round.players.map(function (p) { return playerById(p).name.split(" ")[0]; }).join(", ") : "") + " !");
+}
+
+/* ---------- Match-play : résultat final seulement (ex : 3&2) ---------- */
+function saveQuickRound() {
+  var qIn = document.getElementById("quickScore");
+  if (qIn) wizard.quickScore = qIn.value.trim();
+  var course = courseById(wizard.courseId);
+  var dateParts = (wizard.date || todayISO()).split("-");
+  var ts = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]), 12).getTime();
+  var round = {
+    id: uid("r"), userId: state.me, courseId: wizard.courseId, type: "matchplay", date: ts,
+    index: playerById(state.me).index, scores: null, details: null,
+    oppScores: null, oppId: wizard.oppId || null, noCard: true,
+    quick: { winner: wizard.quickWinner || "me", score: wizard.quickScore || "" },
+    name: wizard.name || null,
+  };
+  state.rounds.unshift(round);
+  state.posts.unshift({ id: uid("p"), userId: state.me, type: "round", roundId: round.id, date: Date.now(), reactions: {} });
+  if (round.oppId) {
+    var ch = findChallenge(state.me, round.oppId);
+    if (ch && ch.status !== "completed") {
+      ch.status = "completed";
+      var wTxt = round.quick.winner === "me" ? "Tu gagnes" : round.quick.winner === "opp" ? esc(playerById(round.oppId).name.split(" ")[0]) + " gagne" : "Égalité";
+      notify("⚔️", "Défi vs <b>" + esc(playerById(round.oppId).name) + "</b> terminé : " + wTxt + (round.quick.score ? " " + esc(round.quick.score) : "") + ".", "defi");
+    }
+  }
+  if (wizard.invite && wizard.oppId) createGameInvites(ts, round.courseId, [wizard.oppId]);
+  saveState(); wizard = null; uiState.roundId = round.id; currentView = "round"; render();
+  toast("⚔️ Résultat du match enregistré !");
+}
+
+/* ---------- Invitations : notification immédiate + rappel la veille à 19h ---------- */
+function createGameInvites(dateTs, courseId, mateIds) {
+  var ids = (mateIds || []).filter(function (x) { return x; });
+  if (!ids.length || dateTs <= Date.now()) return;
+  ids.forEach(function (cid) {
+    state.invites.unshift({ id: uid("i"), fromId: state.me, toIds: [cid], courseId: courseId, date: dateTs, message: "", status: "accepted", remindSent: false, auto: true });
+  });
+  var names = ids.map(function (cid) { return playerById(cid).name.split(" ")[0]; }).join(", ");
+  notify("✉️", "Partie planifiée avec <b>" + esc(names) + "</b> · invitation envoyée, rappel la veille à 19h.", "invite");
+}
+
+/* Rappels de parties : la veille à 19h, une seule fois par partie */
+function checkReminders() {
+  if (!state.settings || !state.settings.notifsEnabled) return;
+  var now = Date.now(), changed = false;
+  state.invites.forEach(function (inv) {
+    if (inv.remindSent || inv.status !== "accepted") return;
+    if (inv.date < now - 3600e3) return;
+    var d = new Date(inv.date);
+    var remindAt = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 19, 0, 0).getTime();
+    if (now >= remindAt) {
+      inv.remindSent = true; changed = true;
+      var isToday = new Date(now).toDateString() === d.toDateString();
+      notify("⏰", "Rappel : ta partie à <b>" + esc(courseById(inv.courseId).name) + "</b> est prévue " + (isToday ? "aujourd\u2019hui" : "demain") + ".", "invite");
+    }
+  });
+  if (changed) saveState();
+}
+
+/* ---------- Renommer une partie ---------- */
+function openRenameModal(roundId) {
+  var r = state.rounds.filter(function (x) { return x.id === roundId; })[0];
+  if (!r) return;
+  openModal('<div class="sheet-title">Nommer la partie</div><div class="form-grid">' +
+    '<div class="field"><label>Nom de la partie (optionnel)</label><input type="text" id="renameInput" value="' + esc(r.name || "") + '" placeholder="Ex : Sortie du club, défi du dimanche…"></div>' +
+    '<button class="btn btn-primary btn-lg btn-block" data-action="rename-save" data-id="' + roundId + '">Enregistrer</button></div>');
 }
 
 /* ---------- Modales diverses ---------- */
@@ -2142,11 +2455,38 @@ document.addEventListener("click", function (e) {
     render();
   }
   else if (action === "wiz-course") { wizard.courseId = id; wizardInitScores(); render(); }
-  else if (action === "wiz-format") { wizard.type = id; if (id !== "matchplay") wizard.oppId = null; render(); }
+  else if (action === "wiz-format") { wizard.type = id; if (id !== "matchplay") wizard.oppId = null; if (id === "chouette") wizard.cardView = "me"; render(); }
+  else if (action === "wiz-cat") {
+    wizard.category = id;
+    if (id === "multi" && wizard.type !== "matchplay" && wizard.type !== "chouette") wizard.type = "multi";
+    if (id === "solo" && wizard.type !== "amical" && wizard.type !== "competition") wizard.type = "amical";
+    render();
+  }
+  else if (action === "wiz-mate") {
+    var mi = wizard.mates.indexOf(id);
+    if (mi >= 0) wizard.mates.splice(mi, 1); else wizard.mates.push(id);
+    render();
+  }
+  else if (action === "wiz-entry") {
+    if (el.dataset.v === "nocard") { wizard.noCard = true; wizard.quick = false; }
+    else if (el.dataset.v === "quick") { wizard.quick = true; wizard.noCard = false; }
+    else { wizard.noCard = false; wizard.quick = false; }
+    render();
+  }
+  else if (action === "wiz-inv-toggle") { wizard.invite = !wizard.invite; render(); }
+  else if (action === "wiz-renard") { wizard.renardKey = el.dataset.v; render(); }
+  else if (action === "quick-w") { wizard.quickWinner = el.dataset.v; render(); }
+  else if (action === "round-rename") openRenameModal(id);
+  else if (action === "rename-save") {
+    var rin = document.getElementById("renameInput");
+    var rnName = rin && rin.value.trim() ? rin.value.trim() : null;
+    state.rounds.forEach(function (rr) { if (rr.id === id) rr.name = rnName; });
+    saveState(); closeModal(); render(); toast("Partie renommée ✔");
+  }
   else if (action === "wiz-opp") { wizard.oppId = id; if (wizard.partnerId === id) wizard.partnerId = null; if (wizard.opp2Id === id) wizard.opp2Id = null; wizardPrefillCrs(); render(); }
   else if (action === "wiz-team") { wizard.team = el.dataset.v; wizardPrefillCrs(); render(); }
   else if (action === "wiz-opp-toggle") { wizard.includeOpp = !wizard.includeOpp; if (!wizard.includeOpp) wizard.cardView = "me"; render(); }
-  else if (action === "wiz-card") { wizard.cardView = el.dataset.v; if (wizard.cardView === "opp") wizard.entryTarget = "score"; render(); }
+  else if (action === "wiz-card") { wizard.cardView = el.dataset.v; if (wizard.cardView !== "me") wizard.entryTarget = "score"; render(); }
   else if (action === "wiz-net") { wizard.net = el.dataset.v === "net"; render(); }
   else if (action === "wiz-next") {
     if (wizard.step === 1) { wizardInitScores(); wizard.step = 2; }
@@ -2160,7 +2500,12 @@ document.addEventListener("click", function (e) {
         var cEl = document.getElementById(cid);
         if (cEl) wizard.crs[crMap[cid]] = Math.max(0, Number(cEl.value) || 0);
       });
+      var nameInput = document.getElementById("wizName");
+      if (nameInput) wizard.name = nameInput.value.trim();
+      if (wizard.category === "multi" && wizard.type === "multi" && !wizard.mates.length) { toast("Ajoute au moins un partenaire de jeu"); return; }
+      if (wizard.category === "multi" && wizard.type === "chouette" && (!wizard.chou1 || !wizard.chou2 || wizard.chou1 === wizard.chou2)) { toast("Choisis deux partenaires différents pour la chouette"); return; }
       if (wizard.type === "matchplay" && !wizard.oppId) { toast("Choisis un adversaire pour le match-play"); return; }
+      if (wizard.category === "multi" && wizard.type === "multi" && wizard.noCard) { saveNoCardRound(); return; }
       wizard.step = 3;
     }
     render();
@@ -2178,7 +2523,7 @@ document.addEventListener("click", function (e) {
       wizard.details[ph].p = pdir > 0 ? (cur === null ? 0 : cur + 1) : (cur === null ? null : Math.max(0, cur - 1));
     }
     else if (wizard.entryTarget === "partner") { wizard.partnerScores[ph] = Math.max(1, wizard.partnerScores[ph] + pdir); }
-    else if (oppViewNow()) { wizard.oppScores[ph] = Math.max(1, wizard.oppScores[ph] + pdir); }
+    else if (oppViewNow()) { var ova = activeScoreArr(); ova[ph] = Math.max(1, ova[ph] + pdir); }
     else wizard.scores[ph] = Math.max(1, wizard.scores[ph] + pdir);
     render();
   }
@@ -2188,7 +2533,7 @@ document.addEventListener("click", function (e) {
     var nv = el.dataset.v === "x" ? 0 : Number(el.dataset.v);
     if (wizard.entryTarget === "putts") wizard.details[qh].p = nv;
     else if (wizard.entryTarget === "partner") wizard.partnerScores[qh] = nv;
-    else if (oppViewNow()) wizard.oppScores[qh] = nv;
+    else if (oppViewNow()) activeScoreArr()[qh] = nv;
     else wizard.scores[qh] = nv;
     if (qh < nHoles - 1) wizard.selHole = qh + 1;
     render();
@@ -2212,7 +2557,7 @@ document.addEventListener("click", function (e) {
   }
   else if (action === "entry-target") { wizard.entryTarget = el.dataset.t; render(); }
   else if (action === "pad-par") {
-    var pArr = wizard.entryTarget === "partner" ? wizard.partnerScores : oppViewNow() ? wizard.oppScores : wizard.scores;
+    var pArr = wizard.entryTarget === "partner" ? wizard.partnerScores : oppViewNow() ? activeScoreArr() : wizard.scores;
     pArr[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
     render();
   }
@@ -2250,6 +2595,7 @@ document.addEventListener("click", function (e) {
   else if (action === "round-edit") {
     var rE = state.rounds.filter(function (x) { return x.id === id; })[0];
     if (!rE) return;
+    if (!rE.scores) { toast("Cette partie n\u2019a pas de carte à modifier"); return; }
     var cE = courseById(rE.courseId);
     var dE = new Date(rE.date);
     var dets = (rE.details || cE.pars.map(function () { return { p: null, f: null, pen: 0, b: 0, g: null }; }))
@@ -2258,7 +2604,7 @@ document.addEventListener("click", function (e) {
       step: 3,
       editId: rE.id,
       courseId: rE.courseId,
-      type: rE.type,
+      type: rE.team === "chouette" ? "chouette" : rE.type,
       date: dE.getFullYear() + "-" + String(dE.getMonth() + 1).padStart(2, "0") + "-" + String(dE.getDate()).padStart(2, "0"),
       oppId: rE.oppId || null,
       scores: rE.scores.slice(),
@@ -2277,6 +2623,17 @@ document.addEventListener("click", function (e) {
       details: dets,
       selHole: 0,
       entryTarget: "score",
+      chou1: rE.partnerId || null,
+      chou2: rE.opp2Id || null,
+      renardKey: rE.renardKey || "me",
+      name: rE.name || "",
+      quick: false,
+      quickWinner: "me",
+      quickScore: "",
+      noCard: false,
+      invite: false,
+      mates: rE.players ? rE.players.slice() : [],
+      category: rE.type === "matchplay" || rE.team === "chouette" ? "multi" : "solo",
     };
     currentView = "scorecard";
     render();
@@ -2353,7 +2710,9 @@ document.addEventListener("input", function (e) {
 
 /* Listes déroulantes des filtres statistiques */
 document.addEventListener("change", function (e) {
-  if (e.target.id === "statCourse") { uiState.perfCourse = e.target.value; render(); }
+  if (e.target.id === "wizDate" && wizard) { wizard.date = e.target.value; return; }
+  else if (e.target.id === "wizName" && wizard) { wizard.name = e.target.value.trim(); return; }
+  else if (e.target.id === "statCourse") { uiState.perfCourse = e.target.value; render(); }
   else if (e.target.id === "statType") { uiState.perfType = e.target.value; render(); }
   else if (e.target.id === "netPct" && wizard) { wizard.netPct = Math.max(0, Math.min(100, Number(e.target.value) || 0)); render(); }
   else if (e.target.id === "wizPartner" && wizard) { wizard.partnerId = e.target.value || null; if (wizard.opp2Id === wizard.partnerId) wizard.opp2Id = null; wizardPrefillCrs(); render(); }
@@ -2362,6 +2721,8 @@ document.addEventListener("change", function (e) {
   else if (e.target.id === "crPart" && wizard) { wizard.crs.part = Math.max(0, Number(e.target.value) || 0); render(); }
   else if (e.target.id === "crOpp" && wizard) { wizard.crs.opp = Math.max(0, Number(e.target.value) || 0); render(); }
   else if (e.target.id === "crOpp2" && wizard) { wizard.crs.opp2 = Math.max(0, Number(e.target.value) || 0); render(); }
+  else if (e.target.id === "chou1" && wizard) { wizard.chou1 = e.target.value || null; if (wizard.chou2 === wizard.chou1) wizard.chou2 = null; if (wizard.renardKey === "p1" && !wizard.chou1) wizard.renardKey = "me"; render(); }
+  else if (e.target.id === "chou2" && wizard) { wizard.chou2 = e.target.value || null; if (wizard.chou1 === wizard.chou2) wizard.chou1 = null; if (wizard.renardKey === "p2" && !wizard.chou2) wizard.renardKey = "me"; render(); }
 });
 
 /* Touche Entrée : valider les formulaires de connexion / inscription */
@@ -2382,14 +2743,14 @@ document.addEventListener("keydown", function (e) {
   function advance() { if (wizard.selHole < nH - 1) wizard.selHole++; }
   if (k === "x" || k === "X") {
     if (wizard.entryTarget === "partner") { wizard.partnerScores[wizard.selHole] = 0; advance(); }
-    else if (oppViewNow()) { wizard.oppScores[wizard.selHole] = 0; advance(); }
+    else if (oppViewNow()) { activeScoreArr()[wizard.selHole] = 0; advance(); }
     else if (wizard.entryTarget !== "putts") { wizard.scores[wizard.selHole] = 0; advance(); }
   }
   else if (/^[0-9]$/.test(k)) {
     var v = k === "0" ? 10 : Number(k);
     if (wizard.entryTarget === "putts") { wizard.details[wizard.selHole].p = v > 9 ? null : v; }
     else if (wizard.entryTarget === "partner") { wizard.partnerScores[wizard.selHole] = v; }
-    else if (oppViewNow()) { wizard.oppScores[wizard.selHole] = v; }
+    else if (oppViewNow()) { activeScoreArr()[wizard.selHole] = v; }
     else { wizard.scores[wizard.selHole] = v; }
     advance();
   }
@@ -2398,7 +2759,7 @@ document.addEventListener("keydown", function (e) {
   else if (k === "p" || k === "P") {
     if (wizard.entryTarget === "putts") wizard.details[wizard.selHole].p = null;
     else if (wizard.entryTarget === "partner") wizard.partnerScores[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
-    else if (oppViewNow()) wizard.oppScores[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
+    else if (oppViewNow()) activeScoreArr()[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
     else wizard.scores[wizard.selHole] = courseById(wizard.courseId).pars[wizard.selHole];
   }
   else if (k === "g" || k === "G") {

@@ -30,6 +30,11 @@ function stablefordHole(strokes, par, received) {
 function roundSummary(round) {
   var course = courseById(round.courseId);
   var player = playerById(round.userId);
+  if (!round.scores) {
+    var parT0 = 0;
+    for (var h0 = 0; h0 < course.pars.length; h0++) parT0 += course.pars[h0];
+    return { course: course, gross: 0, adj: 0, pickups: 0, points: 0, vsPar: 0, vsParAdj: 0, holes: course.pars.length, parTotal: parT0, noCard: true };
+  }
   var gross = 0, adj = 0, pickups = 0, pts = 0, parTotal = 0;
   for (var h = 0; h < course.pars.length; h++) {
     var par = course.pars[h];
@@ -80,6 +85,19 @@ function matchScoreLabel(a, b) {
   if (run > 0) return { lead: run, txt: run + " up", decidedHole: n };
   if (run < 0) return { lead: run, txt: (-run) + " up", decidedHole: n };
   return { lead: 0, txt: "Égalité", decidedHole: n };
+}
+
+/* Chouette : le renard (a) contre la meilleure balle du duo (b), scores effectifs trou par trou */
+function chouetteArrays(scoresMe, s1, s2, renardKey) {
+  var ren = renardKey === "p1" ? s1 : renardKey === "p2" ? s2 : scoresMe;
+  var o1 = renardKey === "p1" ? scoresMe : s1;
+  var o2 = renardKey === "p2" ? scoresMe : s2;
+  var A = [], B = [];
+  for (var h = 0; h < scoresMe.length; h++) {
+    A.push(matchEff(ren[h], 0));
+    B.push(Math.min(matchEff(o1[h], 0), matchEff(o2[h], 0)));
+  }
+  return { a: A, b: B };
 }
 
 function matchResult(scoresA, scoresB, course, recA, recB) {

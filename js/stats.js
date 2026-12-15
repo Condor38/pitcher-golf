@@ -48,6 +48,22 @@ function holeFacts(round, course, h) {
 function roundDetail(round) {
   var course = courseById(round.courseId);
   var n = course.pars.length;
+  if (!round.scores) {
+    return {
+      round: round, course: course, holes: n,
+      gross: 0, parTotal: 0, vsPar: 0, points: 0,
+      dist: { albatros: 0, eagle: 0, birdie: 0, par: 0, bogey: 0, double: 0, triple: 0 },
+      par3: { n: 0, strokes: 0 }, par4: { n: 0, strokes: 0 }, par5: { n: 0, strokes: 0 },
+      front: null, back: null,
+      putts: 0, puttsHoles: 0, putts1: 0, putts2: 0, putts3: 0, threePutts: 0,
+      gir: 0, girHoles: 0, girByPar: { 3: { n: 0, hit: 0 }, 4: { n: 0, hit: 0 }, 5: { n: 0, hit: 0 } },
+      firEligible: 0, firHit: 0, firLeft: 0, firRight: 0, firUnknown: 0,
+      scrambles: 0, missedGir: 0,
+      penalties: 0, penaltiesHoles: 0, bunkers: 0, bunkersHoles: 0,
+      index: round.index !== undefined ? round.index : null,
+      noCard: true,
+    };
+  }
   var det = {
     round: round, course: course, holes: n,
     gross: 0, parTotal: 0, vsPar: 0, points: roundPoints ? roundPoints(round) : 0,
@@ -179,6 +195,7 @@ function aggregateStats(rounds) {
   var holeSum = [], holeN = [];
   ag.series = [];
   rounds.slice().sort(function (a, b) { return a.date - b.date; }).forEach(function (r) {
+    if (!r.scores) return;   /* parties sans carte (amicale sans carte, match rapide) */
     var d = roundDetail(r);
     ag.holesPlayed += d.holes; ag.gross += d.gross; ag.parTotal += d.parTotal;
     var sg = strokesGained(r);

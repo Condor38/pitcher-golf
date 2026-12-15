@@ -154,9 +154,17 @@ En activant « **Détails avancés par trou** » sur la carte, la grille de scor
 
 Ces lignes remplacent l'ancienne section de détail en bas de l'écran : tout se saisit désormais dans la grille, ligne par ligne. Les données alimentent directement les statistiques FIR, pénalités et bunkers.
 
-### 🏆 Compétition uniquement
+### ⛳ Chaque partie fait progresser
 
-Conformément à l'esprit du golf, **les badges et la progression se gagnent en compétition** : collections, régularité mensuelle, badges saisonniers, progression personnelle, Machines du Golf, tableau de bord et comparaison de courbes ne comptabilisent que tes **cartes en compétition** (l'indication « cartes en compétition uniquement » s'affiche dans la section). Les parties amicales gardent toutes leurs statistiques de jeu (FIR, GIR, putts, pénalités…) dans le centre de performance, mais ne rapportent pas de badges. Seuls les badges de **fidélité et d'ancienneté** (parties jouées, années d'inscription) évoluent avec toutes tes parties, quel qu'en soit le format.
+**Toutes les parties comptent à 100 %** — amicales comme compétitions : scores, FIR, GIR, putts, pénalités, mérites, badges et progression. Un fairway touché en compétition reste un fairway touché en amical !
+
+Règles de fiabilité : seule une **carte réelle avec scores saisis** (partie non planifiée, parcours identifié) entre dans les calculs, et pour les FIR/GIR seuls les **trous renseignés** sont pris en compte (les pourcentages restent vides si la statistique n'a pas été notée).
+
+La distinction reste claire entre statistiques **officielles** et **personnelles** : la progression, les badges et l'XP se gagnent partout, l'historique des compétitions et les classements officiels ne s'appuient que sur les compétitions — les parties amicales ne faussent jamais un classement sportif.
+
+Deux collections complètent le tableau :
+- **🏆 Collection Compétiteur** (compétitions uniquement) : Le Promu (1 compétition), Le Prétendant (5), Le Compétiteur (10), Le Grimpeur (25), Le Vétéran des épreuves (50), Le Gladiateur (100) ;
+- **🎉 Collection Ambiance Club** (parties amicales uniquement) : Le Sociable (5 partenaires différents), Le Convivial (10), L'Explorateur (5 parcours découverts), Le Globe-trotter (10), L'Organisateur (10 parties organisées entre amis), L'Ambiance Club (20 parties amicales).
 
 ## 📅 Badges par saison & comparaison de courbes
 

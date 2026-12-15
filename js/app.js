@@ -71,7 +71,7 @@ function compRounds(rounds) {
 }
 function playerBadges(p) {
   var rounds = state.rounds.filter(function (r) { return r.userId === p.id; });
-  return evaluateBadges(aggregateStats(compRounds(rounds)), aggregateStats(rounds));
+  return evaluateBadges(aggregateStats(rounds));
 }
 function featuredBadgeHtml(p) {
   if (!p || !p.featuredBadge) return "";
@@ -1082,7 +1082,7 @@ function viewProfil() {
       (me.createdAt ? " · membre depuis le " + new Date(me.createdAt).toLocaleDateString("fr-FR") : "") + "</div>" +
       '<div class="player-sub" style="line-height:1.6">vs par : ' + signed(e0) + " (début) → " + signed(e1) + " (récent) " + trend + "</div></div>";
     html += profilProgressionHtml(myRoundsAll);
-    var badges = evaluateBadges(aggregateStats(compRounds(myRoundsAll)), aggregateStats(myRoundsAll));
+    var badges = evaluateBadges(aggregateStats(myRoundsAll));
     var earnedN = badges.filter(function (b) { return b.earned; }).length;
     html += sectionTitle("Mérites", '<span style="font-size:11.5px;color:var(--ink-faint)">' + earnedN + "/" + badges.length + "</span>");
     html += '<div class="badge-grid">';
@@ -1459,7 +1459,7 @@ function viewPlayer() {
 
   if (st.count) {
     var ag = aggregateStats(st.rounds);
-    var badges = evaluateBadges(aggregateStats(compRounds(st.rounds)), ag);
+    var badges = evaluateBadges(ag);
     var earnedN = badges.filter(function (b) { return b.earned; }).length;
     html += sectionTitle("Mérites", '<span style="font-size:11.5px;color:var(--ink-faint)">' + earnedN + "/" + badges.length + "</span>");
     html += '<div class="badge-grid">';
@@ -2195,7 +2195,7 @@ function saveRound() {
 
   var myRoundsBefore = state.rounds.filter(function (r) { return r.userId === state.me; });
   var prevBadgeKeys = {};
-  evaluateBadges(aggregateStats(compRounds(myRoundsBefore)), aggregateStats(myRoundsBefore)).forEach(function (b) { if (b.earned) prevBadgeKeys[b.key] = true; });
+  evaluateBadges(aggregateStats(myRoundsBefore)).forEach(function (b) { if (b.earned) prevBadgeKeys[b.key] = true; });
 
   var round = {
     id: uid("r"),
@@ -2244,8 +2244,7 @@ function saveRound() {
   });
 
   /* Nouveaux mérites (badges) */
-  var myRoundsAfter = state.rounds.filter(function (r) { return r.userId === state.me; });
-  evaluateBadges(aggregateStats(compRounds(myRoundsAfter)), aggregateStats(myRoundsAfter)).forEach(function (b) {
+  evaluateBadges(aggregateStats(state.rounds.filter(function (r) { return r.userId === state.me; }))).forEach(function (b) {
     if (b.earned && !prevBadgeKeys[b.key]) notify("🏅", "Nouveau mérite : <b>" + esc(b.name) + "</b> " + b.emoji, "badge");
   });
 
@@ -2962,7 +2961,7 @@ document.addEventListener("click", function (e) {
   else if (action === "badge-feature") {
     var meF = playerById(state.me);
     var bk = el.dataset.key;
-    var isProgKey = /^(fairway|gir|month|season|prog|machine)-/.test(bk);
+    var isProgKey = /^(fairway|gir|month|season|prog|machine|competiteur|club)-/.test(bk);
     if (isProgKey && !(state.progressKeys && state.progressKeys[bk])) { toast("Ce badge n'est pas encore obtenu"); return; }
     meF.featuredBadge = meF.featuredBadge === bk ? null : bk;
     saveState(); render(); toast(meF.featuredBadge ? "Badge affiché à côté de ton pseudo ★" : "Badge retiré de ton pseudo");
@@ -3058,9 +3057,8 @@ document.addEventListener("keydown", function (e) {
 function evaluateProgress(silent) {
   if (!state.progressKeys) state.progressKeys = {};
   var myRounds = state.rounds.filter(function (r) { return r.userId === state.me; });
-  var compMy = compRounds(myRounds);
   var added = [];
-  progressEarnedKeys(compMy).forEach(function (e) {
+  progressEarnedKeys(myRounds).forEach(function (e) {
     if (!state.progressKeys[e.key]) { state.progressKeys[e.key] = true; added.push(e); }
   });
   if (added.length) {
@@ -3227,6 +3225,48 @@ function machinesCardHtml(myRoundsAll, showCur) {
   return html;
 }
 
+/* Carte Collection Compétiteur (compétitions uniquement) */
+function competiteurCardHtml(roundsScope) {
+  var me = playerById(state.me);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">🏆 Collection Compétiteur<span class="card-hint">compétitions officielles uniquement</span></div>';
+  var n = competiteurCount(roundsScope);
+  var tier = competiteurTier(roundsScope);
+  html += '<div class="player-sub">' + inlineCount(n) + " compétition" + (n > 1 ? "s" : "") + " jouée" + (n > 1 ? "s" : "") + "</div>";
+  COMPETITEUR_LADDER.forEach(function (l, i) {
+    var earned = i <= tier || !!(state.progressKeys && state.progressKeys["competiteur-" + i]);
+    var key = "competiteur-" + i;
+    html += '<div class="ladder-row">' +
+      '<div class="tier-emoji' + (earned ? " earned" : "") + '"><span>' + TIERS[i].emoji + "</span></div>" +
+      '<div class="ladder-main"><div class="ladder-name">' + esc(l.name) + '</div><div class="ladder-sub">' + l.n + " compétition" + (l.n > 1 ? "s" : "") + " jouée" + (l.n > 1 ? "s" : "") + "</div></div>" +
+      (earned ? '<button class="badge-feat' + (me && me.featuredBadge === key ? " on" : "") + '" data-action="badge-feature" data-key="' + key + '">' + (me && me.featuredBadge === key ? "★ Affichée" : "★ Afficher") + "</button>" : '<div class="ladder-lock">🔒</div>') +
+      "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+
+/* Carte Collection Ambiance Club (parties amicales uniquement) */
+function clubCardHtml(roundsScope) {
+  var me = playerById(state.me);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">🎉 Collection Ambiance Club<span class="card-hint">parties amicales uniquement</span></div>';
+  var rs = clubRounds(roundsScope);
+  var partners = clubPartners(rs), courses = clubCourses(rs), organized = clubOrganized(rs);
+  var counts = { sociable: partners, convivial: partners, explorateur: courses, globetrotter: courses, organisateur: organized, ambiance: rs.length };
+  var earnedKeys = clubEarnedKeys(roundsScope);
+  html += '<div class="player-sub">' + inlineCount(partners) + " partenaire" + (partners > 1 ? "s" : "") + " · " + inlineCount(courses) + " parcours · " + inlineCount(organized) + " avec amis · " + inlineCount(rs.length) + " partie" + (rs.length > 1 ? "s" : "") + " amicale" + (rs.length > 1 ? "s" : "") + "</div>";
+  CLUB_BADGES.forEach(function (b) {
+    var key = "club-" + b.key;
+    var earned = earnedKeys.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys[key]);
+    html += '<div class="ladder-row">' +
+      '<div class="tier-emoji' + (earned ? " earned" : "") + '"><span>' + b.emoji + "</span></div>" +
+      '<div class="ladder-main"><div class="ladder-name">' + esc(b.name) + '</div><div class="ladder-sub">' + esc(b.desc) + " · " + Math.min(counts[b.key], b.n) + " / " + b.n + "</div></div>" +
+      (earned ? '<button class="badge-feat' + (me && me.featuredBadge === key ? " on" : "") + '" data-action="badge-feature" data-key="' + key + '">' + (me && me.featuredBadge === key ? "★ Affichée" : "★ Afficher") + "</button>" : '<div class="ladder-lock">🔒</div>') +
+      "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+
 /* Années avec des parties, plus récente d'abord (année courante toujours proposée) */
 function myRoundsYears(myRoundsAll) {
   var years = [];
@@ -3369,8 +3409,7 @@ function profilProgressionHtml(myRoundsAll) {
   var nKeys = Object.keys(state.progressKeys).length;
   var html = sectionTitle("Progression", '<span style="font-size:11.5px;color:var(--ink-faint)">' + nKeys + " badge" + (nKeys > 1 ? "s" : "") + " gagné" + (nKeys > 1 ? "s" : "") + "</span>");
   /* Onglets par saison / année + Total */
-  var comp = compRounds(myRoundsAll);
-  var years = myRoundsYears(comp);
+  var years = myRoundsYears(myRoundsAll);
   var cy = String(new Date().getFullYear());
   if (uiState.progYear !== "total" && years.indexOf(uiState.progYear) === -1) uiState.progYear = "total";
   html += '<div class="chips prog-years">';
@@ -3379,12 +3418,12 @@ function profilProgressionHtml(myRoundsAll) {
     html += '<button class="chip' + (uiState.progYear === y ? " active" : "") + '" data-action="prog-year" data-v="' + y + '">' + y + "</button>";
   });
   html += "</div>";
-  var ry = uiState.progYear === "total" ? comp : comp.filter(function (r) { return String(new Date(r.date).getFullYear()) === uiState.progYear; });
+  var ry = uiState.progYear === "total" ? myRoundsAll : myRoundsAll.filter(function (r) { return String(new Date(r.date).getFullYear()) === uiState.progYear; });
   var isCurYear = uiState.progYear === cy;
   html += '<p class="player-sub" style="margin:0 4px 10px">' + (uiState.progYear === "total" ? "Toute ton historique" : "Saison " + uiState.progYear + " · " + ry.length + " partie" + (ry.length > 1 ? "s" : "")) +
-    " · 🏆 badges et progression comptabilisés sur tes <b>cartes en compétition</b> uniquement (" + comp.length + ")</p>";
+    " · ⛳ chaque partie fait progresser : amical comme compétition (" + myRoundsAll.length + " parties)</p>";
   /* Tableau de bord « Mes statistiques golfiques » */
-  var dash = scopeFacts(comp, uiState.dashScope);
+  var dash = scopeFacts(myRoundsAll, uiState.dashScope);
   html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Mes statistiques golfiques</div>';
   html += '<div class="chips dash-tabs">';
   DASH_SCOPES.forEach(function (s) {
@@ -3396,18 +3435,20 @@ function profilProgressionHtml(myRoundsAll) {
     '<div class="dash-num"><div class="dn-v">' + (dash.firPct === null ? "—" : dash.firPct + "%") + '</div><div class="dn-l">Fairways en régulation</div></div>' +
     '<div class="dash-num"><div class="dn-v">' + (dash.girPct === null ? "—" : dash.girPct + "%") + '</div><div class="dn-l">Greens en régulation</div></div></div>';
   html += '<div class="next-badges">';
-  html += nextLadderHtml("Fairways", FAIRWAY_LADDER, bestPctAcrossScopes(comp, "fir"));
-  html += nextLadderHtml("GIR", GIR_LADDER, bestPctAcrossScopes(comp, "gir"));
+  html += nextLadderHtml("Fairways", FAIRWAY_LADDER, bestPctAcrossScopes(myRoundsAll, "fir"));
+  html += nextLadderHtml("GIR", GIR_LADDER, bestPctAcrossScopes(myRoundsAll, "gir"));
   html += "</div></div>";
-  html += seasonCompareCardHtml(comp);
-  var firRes = uiState.progYear === "total" ? totalCollectionRes(comp, FAIRWAY_LADDER, "fir") : bestTierFromFacts(FAIRWAY_LADDER, "fir", progYearFacts(ry, uiState.progYear));
-  var girRes = uiState.progYear === "total" ? totalCollectionRes(comp, GIR_LADDER, "gir") : bestTierFromFacts(GIR_LADDER, "gir", progYearFacts(ry, uiState.progYear));
+  html += seasonCompareCardHtml(myRoundsAll);
+  var firRes = uiState.progYear === "total" ? totalCollectionRes(myRoundsAll, FAIRWAY_LADDER, "fir") : bestTierFromFacts(FAIRWAY_LADDER, "fir", progYearFacts(ry, uiState.progYear));
+  var girRes = uiState.progYear === "total" ? totalCollectionRes(myRoundsAll, GIR_LADDER, "gir") : bestTierFromFacts(GIR_LADDER, "gir", progYearFacts(ry, uiState.progYear));
   html += collectionCardHtml("Les Maîtres du Fairway", "⛳", FAIRWAY_LADDER, "fir", firRes);
   html += collectionCardHtml("Les Chirurgiens du Green", "🥬", GIR_LADDER, "gir", girRes);
-  if (uiState.progYear === "total" || isCurYear) html += monthCardHtml(comp);
+  if (uiState.progYear === "total" || isCurYear) html += monthCardHtml(myRoundsAll);
   html += seasonsCardHtml(ry, uiState.progYear);
   html += personalCardHtml(ry);
   html += machinesCardHtml(ry, isCurYear);
+  html += competiteurCardHtml(myRoundsAll);
+  html += clubCardHtml(myRoundsAll);
   return html;
 }
 

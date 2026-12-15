@@ -162,9 +162,10 @@ function render() {
   else if (currentView === "scorecard") view.innerHTML = viewScorecard();
   else if (currentView === "round") view.innerHTML = viewRound();
   else if (currentView === "player") view.innerHTML = viewPlayer();
+  else if (currentView === "trophies") view.innerHTML = viewTrophies();
 
   document.querySelectorAll(".navbtn").forEach(function (b) {
-    b.classList.toggle("active", b.dataset.nav === currentView);
+    b.classList.toggle("active", b.dataset.nav === currentView || (currentView === "trophies" && b.dataset.nav === "profil"));
   });
   var badge = document.getElementById("notifBadge");
   var n = unreadCount();
@@ -1064,6 +1065,7 @@ function viewProfil() {
 
   html += '<div class="actions-row" style="margin:0 0 14px">' +
     '<button class="btn btn-ghost btn-block" data-action="edit-profile">' + ico("user") + " Modifier le profil</button></div>";
+  html += '<div class="actions-row" style="margin:0 0 14px"><button class="btn btn-ghost btn-block" data-action="trophies-open">🏆 Armoire à trophées</button></div>';
 
   if (state.auth && state.auth.mode === "account") {
     html += '<div style="margin:0 2px 14px"><button class="btn btn-danger btn-sm" data-action="auth-logout">Se déconnecter</button></div>';
@@ -1236,6 +1238,68 @@ function roundItemHtml(r) {
     '<button class="iconbtn" style="width:32px;height:32px" title="Supprimer" data-action="round-delete" data-id="' + r.id + '">' + ico("trash") + "</button>" +
     "</div>";
 }
+
+/* ---------- ARMOIRE À TROPHÉES (Vestiaire) ---------- */
+function viewTrophies() {
+  var html = '<div class="backbar"><button class="btn-back" data-action="trophies-back">' + ico("back") + "</button>" +
+    "<h2>Armoire à trophées</h2></div>";
+
+  /* Compétitions gagnées (saisies par le joueur) */
+  var trophies = (state.trophies || []).slice().sort(function (a, b) { return b.date - a.date; });
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🏆 Compétitions gagnées<span class="card-hint">' + trophies.length + " trophée" + (trophies.length > 1 ? "s" : "") + "</span></div>";
+  if (!trophies.length) {
+    html += '<div class="empty"><div class="e-ico">🏆</div><div class="e-title">Aucun trophée pour le moment</div><div class="e-sub">Ajoute tes victoires en compétition : en brut (score brut ajusté) ou en net (avec coups reçus).</div></div>';
+  }
+  trophies.forEach(function (t) {
+    html += '<div class="trophy-row"><div class="tr-ico">🏆</div>' +
+      '<div class="tr-main"><div class="tr-name">' + esc(t.name) + "</div>" +
+      '<div class="tr-sub">' + new Date(t.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + " · " + (t.net ? "Victoire en net" : "Victoire en brut") + "</div></div>" +
+      '<button class="tr-del" data-action="trophy-del" data-id="' + t.id + '" title="Retirer">✕</button></div>';
+  });
+  if (uiState.trForm) {
+    /* conserver les valeurs saisies quand un chip (Brut/Net) relance le rendu */
+    var trCurName = "", trCurDate = todayISO();
+    var trNEl = document.getElementById("trName"); if (trNEl) trCurName = trNEl.value;
+    var trDEl = document.getElementById("trDate"); if (trDEl && trDEl.value) trCurDate = trDEl.value;
+    html += '<div class="form-grid" style="margin-top:10px">' +
+      '<div class="field"><label>Nom de la compétition</label><input id="trName" value="' + esc(trCurName) + '" placeholder="Ex. Grand Prix du club"></div>' +
+      '<div class="field"><label>Date</label><input type="date" id="trDate" value="' + trCurDate + '"></div>' +
+      '<div class="field"><label>Formule du gain</label><div class="chips">' +
+      '<button class="chip' + (uiState.trNet ? "" : " active") + '" data-action="trophy-format" data-v="brut">Brut</button>' +
+      '<button class="chip' + (uiState.trNet ? " active" : "") + '" data-action="trophy-format" data-v="net">Net</button></div></div>' +
+      '<button class="btn btn-primary btn-block" data-action="trophy-save">Ajouter le trophée 🏆</button></div>';
+  } else {
+    html += '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="trophy-form">+ Ajouter un trophée</button>';
+  }
+  html += "</div>";
+
+  /* Tous les badges acquis, en grille */
+  var myRoundsAll = state.rounds.filter(function (r) { return r.userId === state.me; });
+  var merites = evaluateBadges(aggregateStats(myRoundsAll)).filter(function (b) { return b.earned; });
+  var progKeys = Object.keys(state.progressKeys || {});
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🎖️ Mes badges<span class="card-hint">' + (merites.length + progKeys.length) + " acquis</span></div>";
+  if (!merites.length && !progKeys.length) {
+    html += '<div class="empty"><div class="e-ico">🎖️</div><div class="e-title">Aucun badge acquis</div><div class="e-sub">Joue des parties pour remplir ton armoire !</div></div>';
+  }
+  if (merites.length) {
+    html += '<div class="tg-lbl">Mérites</div><div class="trophy-grid">';
+    merites.forEach(function (b) {
+      html += '<button class="t-badge" data-action="badge-info" data-kind="merite" data-key="' + b.key + '" data-tip="' + esc(b.desc) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+    });
+    html += "</div>";
+  }
+  if (progKeys.length) {
+    html += '<div class="tg-lbl">Progression</div><div class="trophy-grid">';
+    progKeys.forEach(function (k) {
+      var info = progressBadgeInfo(k);
+      html += '<button class="t-badge" data-action="badge-info" data-kind="prog" data-key="' + k + '" data-tip="' + esc(info.sub) + '"><span class="tb-emoji">' + info.emoji + '</span><span class="tb-name">' + esc(info.name) + "</span></button>";
+    });
+    html += "</div>";
+  }
+  html += "</div>";
+  return html;
+}
+
 
 /* ---------- DÉTAIL D'UNE CARTE DE SCORE (Carnet > Cartes) ---------- */
 function viewRound() {
@@ -2965,6 +3029,29 @@ document.addEventListener("click", function (e) {
     if (isProgKey && !(state.progressKeys && state.progressKeys[bk])) { toast("Ce badge n'est pas encore obtenu"); return; }
     meF.featuredBadge = meF.featuredBadge === bk ? null : bk;
     saveState(); render(); toast(meF.featuredBadge ? "Badge affiché à côté de ton pseudo ★" : "Badge retiré de ton pseudo");
+  }
+  else if (action === "trophies-open") { uiState.trForm = false; currentView = "trophies"; render(); }
+  else if (action === "trophies-back") { currentView = "profil"; render(); }
+  else if (action === "trophy-form") { uiState.trForm = true; render(); }
+  else if (action === "trophy-format") { uiState.trNet = el.dataset.v === "net"; render(); }
+  else if (action === "trophy-save") {
+    var trName = val("trName"), trDate = val("trDate");
+    if (!trName) { toast("Donne un nom à ta victoire"); return; }
+    var tdp = (trDate || todayISO()).split("-");
+    state.trophies = state.trophies || [];
+    state.trophies.push({ id: uid("t"), name: trName, date: new Date(Number(tdp[0]), Number(tdp[1]) - 1, Number(tdp[2]), 12).getTime(), net: !!uiState.trNet });
+    saveState(); uiState.trForm = false; toast("Trophée ajouté 🏆"); render();
+  }
+  else if (action === "trophy-del") {
+    state.trophies = (state.trophies || []).filter(function (t) { return t.id !== el.dataset.id; });
+    saveState(); toast("Trophée retiré"); render();
+  }
+  else if (action === "badge-info") {
+    var biKind = el.dataset.kind, biKey = el.dataset.key;
+    var biInfo = null;
+    if (biKind === "merite") { var biB = BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biB) biInfo = { emoji: biB.emoji, name: biB.name, desc: biB.desc }; }
+    else { var biP = progressBadgeInfo(biKey); biInfo = { emoji: biP.emoji, name: biP.name, desc: biP.sub }; }
+    if (biInfo) openModal('<div class="sheet-title">' + biInfo.emoji + " " + esc(biInfo.name) + '</div><p class="player-sub" style="margin:0 4px 14px;line-height:1.6">' + esc(biInfo.desc || "") + '</p><button class="btn btn-primary btn-block" data-action="close-modal">Fermer</button>');
   }
 });
 

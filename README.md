@@ -166,6 +166,14 @@ Deux collections complètent le tableau :
 - **🏆 Collection Compétiteur** (compétitions uniquement) : Le Promu (1 compétition), Le Prétendant (5), Le Compétiteur (10), Le Grimpeur (25), Le Vétéran des épreuves (50), Le Gladiateur (100) ;
 - **🎉 Collection Ambiance Club** (parties amicales uniquement) : Le Sociable (5 partenaires différents), Le Convivial (10), L'Explorateur (5 parcours découverts), Le Globe-trotter (10), L'Organisateur (10 parties organisées entre amis), L'Ambiance Club (20 parties amicales).
 
+## 🏆 Armoire à trophées
+
+Nouvelle page du **Vestiaire** : l'Armoire à trophées réunit tout ce que tu as gagné au fil du temps.
+
+**Compétitions gagnées** — saisis toi-même tes victoires : nom de la compétition, date et formule du gain (**Brut** = score brut ajusté, ou **Net** = avec coups reçus). Chaque victoire ajoute un trophée 🏆 doré à l'étagère, avec sa date et sa formule ; un trophée se retire d'un simple geste.
+
+**Mes badges** — tous les badges acquis sont alignés en grille bien rangée (mérites puis progression) : au survol de la souris ou au doigt, une infobulle dit à quoi chaque badge correspond, et un appui ouvre le détail complet dans une fenêtre.
+
 ## 📅 Badges par saison & comparaison de courbes
 
 La section « Progression » du Vestiaire est organisée en **onglets par saison (année)** : Total, 2024, 2025, 2026… Toutes les cartes (collections, badges saisonniers, progression personnelle, Machines du Golf) se recalculent sur les parties de l'année sélectionnée :

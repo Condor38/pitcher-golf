@@ -1320,3 +1320,27 @@ html, body {
 
 .rank-cats { margin: 2px 4px 10px; flex-wrap: wrap; }
 .rank-cats .chip { font-size: 11.5px; padding: 7px 11px; }
+
+/* ==================== Lignes de détail dans la grille (Départ / Pénalités / Bunkers) ==================== */
+.sg-fw, .sg-detnum {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 9px; font: inherit; font-size: 12.5px; font-weight: 800;
+  background: #fffdf8; border: 1px solid var(--line);
+  color: var(--ink-faint); cursor: pointer; padding: 0;
+}
+.sg-fw.hit { background: var(--green-100); color: var(--green-800); box-shadow: inset 0 0 0 1px #bfe4cf; }
+.sg-fw.left, .sg-fw.right { background: #fdf3e3; color: #c07f1f; box-shadow: inset 0 0 0 1px #f0dfba; }
+.sg-detnum.set { background: #fbeceb; color: #8f2f2c; box-shadow: inset 0 0 0 1px #f3d2d0; }
+.sg-fw.na { background: transparent; border: none; color: #cfc9b8; cursor: default; }
+.sg-fw.sel, .sg-detnum.sel { box-shadow: 0 0 0 2px var(--gold); }
+
+/* ==================== Onglets par saison + comparaison de courbes ==================== */
+.prog-years { margin: 2px 4px 6px; flex-wrap: wrap; }
+.cmp-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.cmp-row .chips { margin: 0; flex-wrap: wrap; }
+.cmp-row .chip { font-size: 11px; padding: 6px 10px; }
+.cmp-lbl { font-size: 11px; font-weight: 800; color: var(--ink-faint); min-width: 58px; }
+.cmp-mets { margin: 4px 0 2px; }
+.cmp-legend { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.cmp-leg { font-size: 11.5px; color: var(--ink-soft); display: flex; align-items: center; gap: 6px; }
+.cmp-leg i { width: 14px; height: 4px; border-radius: 3px; display: inline-block; }

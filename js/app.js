@@ -57,7 +57,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points" };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null };
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -1764,7 +1764,7 @@ function viewScorecard() {
       '<button class="ctab ' + (oppView ? "active" : "") + '" data-action="wiz-card" data-v="opp">Carte adversaire</button></div>';
   }
 
-  html += '<div class="opp-toggle"><div><div class="player-name">Détails avancés par trou</div><div class="player-sub">Départ fairway, pénalités et bunkers — optionnel</div></div>' +
+  html += '<div class="opp-toggle"><div><div class="player-name">Détails avancés par trou</div><div class="player-sub">Ajoute les lignes Départ, Pénalités et Bunkers dans la grille</div></div>' +
     '<div class="switch ' + (wizard.detail ? "on" : "") + '" data-action="wiz-detail-toggle"></div></div>';
 
   /* Grille de score : 3 lignes (score / GIR / putts), saisie de tous les trous à la suite */
@@ -1818,13 +1818,6 @@ function viewScorecard() {
         }).join("")
       : "") +
     "</div>";
-
-  /* Détails optionnels par trou (ma carte uniquement) */
-  if (wizard.detail && !oppView) {
-    html += '<div class="holes">';
-    for (var h2 = 0; h2 < course.pars.length; h2++) html += detRowHtml(h2, course);
-    html += "</div>";
-  }
 
   /* Barre de score live */
   var gross = 0, pts = 0, played = 0;
@@ -1980,35 +1973,32 @@ function scoreGridHtml(course) {
       out += '<button class="sg-putt' + (hp % 2 ? " alt" : "") + (pv !== null ? " set" : "") + (hp === wizard.selHole ? " sel" : "") +
         '" title="Nombre de putts" data-action="putt-select" data-hole="' + hp + '">' + (pv === null ? "–" : pv) + "</button>";
     }
+    if (wizard.detail) {
+      out += '</div><div class="sg-r"><span class="sg-lbl">Départ</span>';
+      for (var hf = b[0]; hf < b[1]; hf++) {
+        var fvh = wizard.details[hf].f;
+        if (course.pars[hf] < 4) out += '<span class="sg-fw na' + (hf % 2 ? " alt" : "") + '" title="Fairway non compté sur un par 3">–</span>';
+        else out += '<button class="sg-fw' + (hf % 2 ? " alt" : "") + (fvh === "hit" ? " hit" : fvh === "left" ? " left" : fvh === "right" ? " right" : "") + (hf === wizard.selHole ? " sel" : "") +
+          '" title="Départ : fairway touché / manqué à gauche / manqué à droite (toucher pour changer)" data-action="fairway-cycle" data-hole="' + hf + '">' +
+          (fvh === "hit" ? "✓" : fvh === "left" ? "←" : fvh === "right" ? "→" : "–") + "</button>";
+      }
+      out += '</div><div class="sg-r"><span class="sg-lbl">Pén.</span>';
+      for (var hpen = b[0]; hpen < b[1]; hpen++) {
+        var penV = wizard.details[hpen].pen || 0;
+        out += '<button class="sg-detnum' + (hpen % 2 ? " alt" : "") + (penV > 0 ? " set" : "") + (hpen === wizard.selHole ? " sel" : "") +
+          '" title="Pénalités sur le trou (toucher pour augmenter, cycle 0-3)" data-action="det-cycle" data-key="pen" data-hole="' + hpen + '">' + (penV > 0 ? penV : "·") + "</button>";
+      }
+      out += '</div><div class="sg-r"><span class="sg-lbl">Bunk.</span>';
+      for (var hbn = b[0]; hbn < b[1]; hbn++) {
+        var bnV = wizard.details[hbn].b || 0;
+        out += '<button class="sg-detnum' + (hbn % 2 ? " alt" : "") + (bnV > 0 ? " set" : "") + (hbn === wizard.selHole ? " sel" : "") +
+          '" title="Bunkers sur le trou (toucher pour augmenter, cycle 0-3)" data-action="det-cycle" data-key="b" data-hole="' + hbn + '">' + (bnV > 0 ? bnV : "·") + "</button>";
+      }
+    }
     }
     out += "</div></div></div>";
   });
   return out;
-}
-
-function hdStepper(h, key, val) {
-  return '<div class="hd-stepper"><button data-action="step-detail" data-hole="' + h + '" data-key="' + key + '" data-dir="-1">−</button>' +
-    '<span class="hd-v">' + (val === null ? "–" : val) + "</span>" +
-    '<button data-action="step-detail" data-hole="' + h + '" data-key="' + key + '" data-dir="1">+</button></div>';
-}
-
-function fwSet(h, par) {
-  if (par < 4) return '<span class="hd-na">—</span>';
-  var d = wizard.details[h];
-  function fb(v, label, title) {
-    return '<button class="fw-btn ' + (d.f === v ? "on" : "") + '" title="' + title + '" data-action="fairway-set" data-hole="' + h + '" data-val="' + v + '">' + label + "</button>";
-  }
-  return '<div class="fw-set">' + fb("hit", "FG", "Fairway touché") + fb("left", "G", "Manqué à gauche") + fb("right", "D", "Manqué à droite") + "</div>";
-}
-
-function detRowHtml(h, course) {
-  var d = wizard.details[h];
-  return '<div class="det-row">' +
-    '<div class="det-hole">N°' + (h + 1) + "</div>" +
-    '<div class="hd-cell"><span class="hd-l">Départ</span>' + fwSet(h, course.pars[h]) + "</div>" +
-    '<div class="hd-cell"><span class="hd-l">Pén.</span>' + hdStepper(h, "pen", d.pen) + "</div>" +
-    '<div class="hd-cell"><span class="hd-l">Bunk.</span>' + hdStepper(h, "b", d.b) + "</div>" +
-    "</div>";
 }
 
 /* Vue carte d'un autre joueur active ? Renvoie "opp", "p1", "p2" ou false */
@@ -2645,6 +2635,10 @@ document.addEventListener("click", function (e) {
   else if (action === "stats-tab") { uiState.statsTab = el.dataset.tab; render(); }
   else if (action === "dash-scope") { uiState.dashScope = el.dataset.v; render(); }
   else if (action === "rank-cat") { uiState.rankCat = el.dataset.v; render(); }
+  else if (action === "prog-year") { uiState.progYear = el.dataset.v; render(); }
+  else if (action === "chart-metric") { uiState.chartMetric = el.dataset.v; render(); }
+  else if (action === "chart-a") { uiState.chartA = el.dataset.v; render(); }
+  else if (action === "chart-b") { uiState.chartB = el.dataset.v; render(); }
   else if (action === "perf-tab") { uiState.perfTab = el.dataset.tab; render(); }
   else if (action === "perf-period") { uiState.perfPeriod = el.dataset.p; render(); }
   else if (action === "perf-format") { uiState.perfFormat = el.dataset.f; render(); }
@@ -2756,6 +2750,19 @@ document.addEventListener("click", function (e) {
   else if (action === "pad-next") {
     var nA = courseById(wizard.courseId).pars.length;
     if (wizard.selHole < nA - 1) wizard.selHole++;
+    render();
+  }
+  else if (action === "fairway-cycle") {
+    var fhc = Number(el.dataset.hole);
+    var fcur = wizard.details[fhc].f;
+    wizard.details[fhc].f = fcur === null ? "hit" : fcur === "hit" ? "left" : fcur === "right" ? null : "right";
+    render();
+  }
+  else if (action === "det-cycle") {
+    var dch = Number(el.dataset.hole);
+    var dk = el.dataset.key;
+    var dv = wizard.details[dch][dk] || 0;
+    wizard.details[dch][dk] = (dv + 1) % 4;
     render();
   }
   else if (action === "gir-cycle") {
@@ -3092,9 +3099,9 @@ function nextLadderHtml(label, ladder, best) {
 
 function inlineCount(n) { return n + " partie" + (n > 1 ? "s" : ""); }
 
-function collectionCardHtml(title, emoji, ladder, domain, myRoundsAll) {
-  var ce = collectionEarned(myRoundsAll, ladder, domain);
-  var best = bestPctAcrossScopes(myRoundsAll, domain);
+function collectionCardHtml(title, emoji, ladder, domain, res) {
+  var ce = res;
+  var best = res.best;
   var prefix = domain === "gir" ? "gir-" : "fairway-";
   var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">' + emoji + " " + esc(title) +
     '<span class="card-hint">obtenu une fois, acquis pour toujours</span></div>';
@@ -3142,8 +3149,25 @@ function monthCardHtml(myRoundsAll) {
   return html;
 }
 
-function seasonsCardHtml(myRoundsAll) {
-  var srs = seasonReports(myRoundsAll);
+function seasonsCardHtml(myRoundsAll, yearSel) {
+  var srs;
+  if (yearSel && yearSel !== "total") {
+    var seaLadderF = SEASON_FAIRWAY_LADDER.map(function (pv) { return { pct: pv }; });
+    var seaLadderG = SEASON_GIR_LADDER.map(function (pv) { return { pct: pv }; });
+    srs = ["printemps", "été", "automne", "hiver"].map(function (se) {
+      var rs = myRoundsAll.filter(function (r) { return seasonOfDate(r.date) === se; });
+      var ag = rs.length ? aggregateStats(rs) : { firPct: null, girPct: null };
+      return {
+        key: yearSel + "-" + se, season: SEASONS[se], year: String(yearSel), rounds: rs, count: rs.length,
+        firPct: ag.firPct, girPct: ag.girPct,
+        fairwayTier: rs.length ? ladderTier(seaLadderF, ag.firPct) : -1,
+        girTier: rs.length ? ladderTier(seaLadderG, ag.girPct) : -1,
+        isCurrent: seasonKeyOf(Date.now()) === yearSel + "-" + se,
+      };
+    });
+  } else {
+    srs = seasonReports(myRoundsAll);
+  }
   var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">🍂 Badges saisonniers<span class="card-hint">2 badges par saison</span></div>';
   if (!srs.length) {
     html += '<div class="player-sub">Joue ta première carte pour décrocher les badges Printemps, Été, Automne et Hiver.</div>';
@@ -3162,12 +3186,13 @@ function seasonsCardHtml(myRoundsAll) {
   return html;
 }
 
-function personalCardHtml() {
+function personalCardHtml(roundsScope) {
   var me = playerById(state.me);
+  var localEarned = progressionBadges(roundsScope).earned;
   var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">📈 Progression personnelle<span class="card-hint">comparé à toi-même · acquis définitivement</span></div>';
   PROG_PERSONAL.forEach(function (b) {
     var key = "prog-" + b.key;
-    var earned = !!(state.progressKeys && state.progressKeys[key]);
+    var earned = !!(state.progressKeys && state.progressKeys[key]) || localEarned.indexOf(b.key) !== -1;
     html += '<div class="ladder-row">' +
       '<div class="tier-emoji' + (earned ? " earned" : "") + '"><span>' + b.emoji + "</span></div>" +
       '<div class="ladder-main"><div class="ladder-name">' + esc(b.name) + '</div><div class="ladder-sub">' + esc(b.desc) + "</div></div>" +
@@ -3178,10 +3203,10 @@ function personalCardHtml() {
   return html;
 }
 
-function machinesCardHtml(myRoundsAll) {
+function machinesCardHtml(myRoundsAll, showCur) {
   var mach = machineReport(myRoundsAll);
   var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">🤖 Les Machines du Golf<span class="card-hint">saison complète · 10 parties minimum</span></div>';
-  if (mach.cur && mach.cur.count > 0 && mach.cur.count < 10) {
+  if (showCur && mach.cur && mach.cur.count > 0 && mach.cur.count < 10) {
     html += '<div class="player-sub">Saison en cours : ' + inlineCount(mach.cur.count) + " notée" + (mach.cur.count > 1 ? "s" : "") + " — encore " + (10 - mach.cur.count) + " pour être éligible.</div>";
   }
   MACHINE_LADDER.forEach(function (m, i) {
@@ -3196,11 +3221,160 @@ function machinesCardHtml(myRoundsAll) {
   return html;
 }
 
+/* Années avec des parties, plus récente d'abord (année courante toujours proposée) */
+function myRoundsYears(myRoundsAll) {
+  var years = [];
+  myRoundsAll.forEach(function (r) { var y = String(new Date(r.date).getFullYear()); if (years.indexOf(y) === -1) years.push(y); });
+  years.sort().reverse();
+  var cy = String(new Date().getFullYear());
+  if (years.indexOf(cy) === -1) years.push(cy);
+  return years;
+}
+
+/* Faits (firPct/girPct) calculés sur toutes les étendues d'une année : ronde, 5 dernières, chaque saison, chaque mois, année entière */
+function progYearFacts(ry, yearLabel) {
+  var facts = [];
+  var f1 = scopeFacts(ry, "round");
+  if (f1.ok) facts.push({ f: f1, viaTxt: "une partie de 18 trous" });
+  var f2 = scopeFacts(ry, "last5");
+  if (f2.ok) facts.push({ f: f2, viaTxt: "les 5 dernières parties" });
+  ["printemps", "été", "automne", "hiver"].forEach(function (se) {
+    var rs = ry.filter(function (r) { return seasonOfDate(r.date) === se; });
+    if (rs.length) facts.push({ f: scopeFacts(rs, "all"), viaTxt: "la saison " + SEASONS[se].name.toLowerCase() + " " + yearLabel });
+  });
+  var byM = {};
+  ry.forEach(function (r) { var m = new Date(r.date).getMonth(); (byM[m] = byM[m] || []).push(r); });
+  Object.keys(byM).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (m) {
+    var lbl = new Date(2000, Number(m), 1).toLocaleDateString("fr-FR", { month: "long" });
+    facts.push({ f: scopeFacts(byM[m], "all"), viaTxt: lbl });
+  });
+  if (ry.length) facts.push({ f: scopeFacts(ry, "all"), viaTxt: "toute l'année " + yearLabel });
+  return facts;
+}
+
+function bestTierFromFacts(ladder, domain, facts) {
+  var best = -1, via = null, bestPct = null;
+  facts.forEach(function (fa) {
+    var pct = domain === "gir" ? fa.f.girPct : fa.f.firPct;
+    if (pct === null || pct === undefined) return;
+    var t = ladderTier(ladder, pct);
+    if (t > best) { best = t; via = fa.viaTxt; }
+    if (bestPct === null || pct > bestPct) bestPct = pct;
+  });
+  return { tier: best, viaTxt: via, best: bestPct };
+}
+
+function totalCollectionRes(myRoundsAll, ladder, domain) {
+  var res = collectionEarned(myRoundsAll, ladder, domain);
+  res.best = bestPctAcrossScopes(myRoundsAll, domain);
+  return res;
+}
+
+/* Graphique superposable : plusieurs séries (par année) sur un même repère */
+function overlayChartHtml(series, opts) {
+  opts = opts || {};
+  var n = 0, anyVal = false;
+  series.forEach(function (sr) {
+    n = Math.max(n, sr.vals.length);
+    if (sr.vals.some(function (v) { return v !== null && !isNaN(v); })) anyVal = true;
+  });
+  if (!n || !anyVal) return '<div class="chart-empty">Pas encore assez de parties pour tracer cette comparaison.</div>';
+  var W = 320, H = 130, padX = 10, padY = 14;
+  var min, max;
+  if (opts.pct) { min = 0; max = 100; }
+  else {
+    var all = [];
+    series.forEach(function (sr) { sr.vals.forEach(function (v) { if (v !== null && !isNaN(v)) all.push(v); }); });
+    min = Math.min(0, Math.min.apply(null, all)); max = Math.max(0, Math.max.apply(null, all));
+    if (min === max) { min -= 1; max += 1; }
+  }
+  var span = max - min;
+  var svg = "";
+  if (min < 0) {
+    var zy = padY + (H - 2 * padY) * (1 - (0 - min) / span);
+    svg += '<line x1="' + padX + '" y1="' + zy.toFixed(1) + '" x2="' + (W - padX) + '" y2="' + zy.toFixed(1) + '" stroke="#d8d2c0" stroke-width="1" stroke-dasharray="3,3"/>';
+  }
+  series.forEach(function (sr) {
+    var pts = [];
+    sr.vals.forEach(function (v, i) {
+      if (v === null || isNaN(v)) return;
+      var x = padX + ((W - 2 * padX) * i) / Math.max(1, n - 1);
+      var y = padY + (H - 2 * padY) * (1 - (v - min) / span);
+      pts.push([x, y]);
+    });
+    if (!pts.length) return;
+    svg += '<polyline fill="none" stroke="' + sr.color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' +
+      pts.map(function (pt) { return pt[0].toFixed(1) + "," + pt[1].toFixed(1); }).join(" ") + '"/>';
+    pts.forEach(function (pt) { svg += '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="3" fill="' + sr.color + '"/>'; });
+  });
+  return '<div class="line-chart"><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' + svg + "</svg>" +
+    '<div class="lc-max">' + fmtNum(max) + (opts.unit || "") + '</div><div class="lc-min">' + fmtNum(min) + (opts.unit || "") + "</div></div>";
+}
+
+/* Carte « Comparer mes saisons » : deux courbes superposables (fairways %, GIR %, score vs par) */
+function seasonCompareCardHtml(myRoundsAll) {
+  var years = myRoundsYears(myRoundsAll);
+  if (uiState.chartA === null || years.indexOf(uiState.chartA) === -1) uiState.chartA = years[0];
+  if (uiState.chartB && uiState.chartB !== "none" && years.indexOf(uiState.chartB) === -1) uiState.chartB = null;
+  var met = uiState.chartMetric || "fir";
+  var mets = [["fir", "Fairways %"], ["gir", "GIR %"], ["vpar", "Score vs par"]];
+  var valsOf = function (y) {
+    var rs = myRoundsAll.filter(function (r) { return String(new Date(r.date).getFullYear()) === y; })
+      .sort(function (a, b) { return a.date - b.date; });
+    return rs.map(function (r) {
+      if (met === "vpar") return roundSummary(r).vsPar;
+      var a = aggregateStats([r]);
+      return met === "fir" ? a.firPct : a.girPct;
+    });
+  };
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">📉 Comparer mes saisons</div>';
+  html += '<div class="chips cmp-mets">';
+  mets.forEach(function (m) {
+    html += '<button class="chip' + (met === m[0] ? " active" : "") + '" data-action="chart-metric" data-v="' + m[0] + '">' + m[1] + "</button>";
+  });
+  html += "</div>";
+  html += '<div class="cmp-row"><span class="cmp-lbl">Courbe A</span><div class="chips">';
+  years.forEach(function (y) {
+    html += '<button class="chip' + (uiState.chartA === y ? " active" : "") + '" data-action="chart-a" data-v="' + y + '">' + y + "</button>";
+  });
+  html += '</div></div><div class="cmp-row"><span class="cmp-lbl">Courbe B</span><div class="chips">';
+  html += '<button class="chip' + (!uiState.chartB || uiState.chartB === "none" ? " active" : "") + '" data-action="chart-b" data-v="none">Aucune</button>';
+  years.forEach(function (y) {
+    html += '<button class="chip' + (uiState.chartB === y ? " active" : "") + '" data-action="chart-b" data-v="' + y + '">' + y + "</button>";
+  });
+  html += "</div></div>";
+  var series = [{ vals: valsOf(uiState.chartA), color: "#0e8a63", label: uiState.chartA }];
+  if (uiState.chartB && uiState.chartB !== "none") series.push({ vals: valsOf(uiState.chartB), color: "#d9a441", label: uiState.chartB });
+  html += overlayChartHtml(series, { pct: met !== "vpar", unit: met === "vpar" ? "" : " %" });
+  html += '<div class="cmp-legend">';
+  series.forEach(function (sr) {
+    var vals = sr.vals.filter(function (v) { return v !== null; });
+    var avg = vals.length ? Math.round(10 * vals.reduce(function (a, v) { return a + v; }, 0) / vals.length) / 10 : null;
+    html += '<span class="cmp-leg"><i style="background:' + sr.color + '"></i>' + esc(sr.label) +
+      (avg === null ? " : aucune donnée" : " : moyenne " + fmtNum(avg) + (met === "vpar" ? "" : " %")) + "</span>";
+  });
+  html += "</div></div>";
+  return html;
+}
+
 /* Section « Progression » du Vestiaire : tableau de bord + collections + badges */
 function profilProgressionHtml(myRoundsAll) {
   evaluateProgress(true);   /* rattrapage silencieux (nouveau mois, etc.) */
   var nKeys = Object.keys(state.progressKeys).length;
   var html = sectionTitle("Progression", '<span style="font-size:11.5px;color:var(--ink-faint)">' + nKeys + " badge" + (nKeys > 1 ? "s" : "") + " gagné" + (nKeys > 1 ? "s" : "") + "</span>");
+  /* Onglets par saison / année + Total */
+  var years = myRoundsYears(myRoundsAll);
+  var cy = String(new Date().getFullYear());
+  if (uiState.progYear !== "total" && years.indexOf(uiState.progYear) === -1) uiState.progYear = "total";
+  html += '<div class="chips prog-years">';
+  html += '<button class="chip' + (uiState.progYear === "total" ? " active" : "") + '" data-action="prog-year" data-v="total">Total</button>';
+  years.slice().reverse().forEach(function (y) {
+    html += '<button class="chip' + (uiState.progYear === y ? " active" : "") + '" data-action="prog-year" data-v="' + y + '">' + y + "</button>";
+  });
+  html += "</div>";
+  var ry = uiState.progYear === "total" ? myRoundsAll : myRoundsAll.filter(function (r) { return String(new Date(r.date).getFullYear()) === uiState.progYear; });
+  var isCurYear = uiState.progYear === cy;
+  html += '<p class="player-sub" style="margin:0 4px 10px">' + (uiState.progYear === "total" ? "Toute ton historique" : "Saison " + uiState.progYear + " · " + ry.length + " partie" + (ry.length > 1 ? "s" : "")) + "</p>";
   /* Tableau de bord « Mes statistiques golfiques » */
   var dash = scopeFacts(myRoundsAll, uiState.dashScope);
   html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Mes statistiques golfiques</div>';
@@ -3217,12 +3391,15 @@ function profilProgressionHtml(myRoundsAll) {
   html += nextLadderHtml("Fairways", FAIRWAY_LADDER, bestPctAcrossScopes(myRoundsAll, "fir"));
   html += nextLadderHtml("GIR", GIR_LADDER, bestPctAcrossScopes(myRoundsAll, "gir"));
   html += "</div></div>";
-  html += collectionCardHtml("Les Maîtres du Fairway", "⛳", FAIRWAY_LADDER, "fir", myRoundsAll);
-  html += collectionCardHtml("Les Chirurgiens du Green", "🥬", GIR_LADDER, "gir", myRoundsAll);
-  html += monthCardHtml(myRoundsAll);
-  html += seasonsCardHtml(myRoundsAll);
-  html += personalCardHtml();
-  html += machinesCardHtml(myRoundsAll);
+  html += seasonCompareCardHtml(myRoundsAll);
+  var firRes = uiState.progYear === "total" ? totalCollectionRes(myRoundsAll, FAIRWAY_LADDER, "fir") : bestTierFromFacts(FAIRWAY_LADDER, "fir", progYearFacts(ry, uiState.progYear));
+  var girRes = uiState.progYear === "total" ? totalCollectionRes(myRoundsAll, GIR_LADDER, "gir") : bestTierFromFacts(GIR_LADDER, "gir", progYearFacts(ry, uiState.progYear));
+  html += collectionCardHtml("Les Maîtres du Fairway", "⛳", FAIRWAY_LADDER, "fir", firRes);
+  html += collectionCardHtml("Les Chirurgiens du Green", "🥬", GIR_LADDER, "gir", girRes);
+  if (uiState.progYear === "total" || isCurYear) html += monthCardHtml(myRoundsAll);
+  html += seasonsCardHtml(ry, uiState.progYear);
+  html += personalCardHtml(ry);
+  html += machinesCardHtml(ry, isCurYear);
   return html;
 }
 

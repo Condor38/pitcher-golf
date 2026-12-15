@@ -145,6 +145,23 @@ Les badges de progression (et les mérites classiques) peuvent être **mis en av
 
 **Classements entre amis** (Statistiques → Classement) — 7 catégories en chips : Points, Fairways du mois, GIR de la saison, Progression (5 dernières parties vs les 5 d'avant), Régularité (écart-type des fairways, 3 parties min.), % de 1-putt, et Pénalités par partie. Un joueur qui ne fait pas beaucoup de birdies peut devenir champion de sa catégorie !
 
+## 📝 Saisie avancée dans la grille
+
+En activant « **Détails avancés par trou** » sur la carte, la grille de score gagne trois lignes supplémentaires sous les putts, trou par trou :
+- **Départ** : fairway touché ✓, manqué à gauche ← ou à droite → (un toucher fait défiler ; non compté sur les par 3) ;
+- **Pén.** : nombre de pénalités (toucher pour augmenter, cycle 0-3) ;
+- **Bunk.** : nombre de bunkers (toucher pour augmenter, cycle 0-3).
+
+Ces lignes remplacent l'ancienne section de détail en bas de l'écran : tout se saisit désormais dans la grille, ligne par ligne. Les données alimentent directement les statistiques FIR, pénalités et bunkers.
+
+## 📅 Badges par saison & comparaison de courbes
+
+La section « Progression » du Vestiaire est organisée en **onglets par saison (année)** : Total, 2024, 2025, 2026… Toutes les cartes (collections, badges saisonniers, progression personnelle, Machines du Golf) se recalculent sur les parties de l'année sélectionnée :
+- **Total** : historique complet (comportement d'origine, badges persistés) ;
+- **Une année** : les étendues de déblocage deviennent partie de 18 trous / 5 dernières / chaque saison / chaque mois / l'année entière ; les 4 saisons de l'année sont listées, même vides.
+
+**📉 Comparer mes saisons** — graphique superposable : choisis la métrique (Fairways %, GIR % ou Score vs par) et deux années (Courbe A verte, Courbe B or) pour visualiser tes courbes partie après partie sur un même repère, avec la moyenne de chaque année en légende.
+
 ## 🧱 Technique
 
 - **HTML / CSS / JavaScript vanilla** — zéro dépendance, zéro build.

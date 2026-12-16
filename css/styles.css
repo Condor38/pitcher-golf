@@ -1361,3 +1361,11 @@ html, body {
 .tb-name { font-size: 10.5px; font-weight: 600; color: var(--ink); text-align: center; line-height: 1.25; }
 .t-badge::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--green-900); color: #fff; font-size: 11px; line-height: 1.4; padding: 7px 10px; border-radius: 8px; width: max-content; max-width: 170px; opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 6; }
 .t-badge:hover::after { opacity: 1; }
+
+/* ---------- Groupes & championnats ---------- */
+.gr-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink); }
+.gr-row:last-child { border-bottom: none; }
+.gr-row input { width: 18px; height: 18px; accent-color: var(--green-600); flex-shrink: 0; }
+.champ-vals { display: flex; gap: 16px; text-align: right; flex-shrink: 0; }
+.champ-vals .cv b { display: block; font-size: 15px; color: var(--ink); }
+.champ-vals .cv small { font-size: 9.5px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.05em; }

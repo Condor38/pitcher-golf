@@ -18,7 +18,7 @@ Aucune installation ni build nécessaire :
 | Onglet | Rôle |
 |---|---|
 | **⛳ Club-House** | Accueil : fil d'actualité, communauté, prochaines parties |
-| **📇 Carnet** | Centre de performance (Statistiques), Classement et **toutes tes cartes de score** (onglet Cartes) |
+| **📇 Carnet** | Onglets **Cartes** (toutes tes cartes de score), **Classement**, **Statistiques** (centre de performance) et **Groupes** (groupes d'amis + championnats) |
 | **⚪ Départ** | Lancer une nouvelle partie (assistant 3 étapes) |
 | **👥 Partenaires** | Amis, invitations, défis — touche un partenaire pour voir son profil (stats, mérites, dernières cartes) |
 | **🔒 Vestiaire** | Profil, mérites, mes parcours et **réglages de l'app** (notifications, format de partie par défaut, réinitialisation) |
@@ -108,6 +108,7 @@ Le cœur analytique de l'app, organisé en **6 onglets + filtres**, calculé uni
 - **Diffuser ses performances** — chaque partie enregistrée est publiée dans le **fil d'actualité** chronologique.
 - **Interactions** — réactions (👏 🔥 ⛳ 🎉 🤯) sur les publications.
 - **Classement** — système de points Pitcher : compétition = points Stableford · amical = 1 pt · match-play gagné = 3 pts, avec podium.
+- **Groupes & championnats** (Carnet → Groupes) — crée un groupe, **invite tes partenaires** (notification + carte d'invitation Accepter/Refuser), **renomme le groupe** à tout moment (créateur), invite d'autres amis plus tard, quitte ou supprime le groupe. Dans un groupe, lance un **championnat** (nom, dates de période) : les **cartes en compétition** des membres sur la période alimentent le **classement Brut** (total de coups) et le **classement Net** (coups reçus déduits selon l'index et le parcours joué), avec bascule Brut/Net et podium.
 - **Défis** — défier un ami en match-play, accepter/refuser, défi clôturé automatiquement à l'enregistrement du score.
 - **Match-play net (coups rendus)** — au format match-play, choix du comptage **Brut** ou **Net**. En net, chaque joueur saisit manuellement son **nombre total de coups reçus** (prérempli selon son index et les boules de départ, via les tables CR / Slope du parcours) ; les totaux sont **répartis automatiquement sur les trous par ordre de difficulté (SI 1 → 18)**, puis un **pourcentage de différence** (ex. 50 % ou 75 %) entre le meilleur joueur et le moins bon est appliqué. Le nombre de coups rendus effectifs est affiché en direct à l'étape 2 ; en saisie comme dans le détail des cartes, la **ligne Reçus** de la grille montre **où sont répartis les coups rendus sur chaque trou** (+1, +2, ·), et la ligne Match, le statut live, le résultat du match, l'historique et le détail de la carte tiennent compte du net (libellé « (net) » + pourcentage appliqué).
 - **Formules d'équipe en match-play** — chips **Simple / Foursome / 4 Balles** :

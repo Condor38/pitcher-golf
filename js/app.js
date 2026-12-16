@@ -57,7 +57,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null };
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -637,13 +637,226 @@ function statsFiltersHtml(myRounds) {
   return html;
 }
 
+/* ==================== GROUPES & CHAMPIONNATS (Carnet) ==================== */
+
+/* Liste des groupes + invitations reçues */
+function viewGroups() {
+  var html = '<div class="actions-row" style="margin:0 0 14px">' +
+    '<button class="btn btn-primary btn-sm" data-action="group-create-open">+ Créer un groupe</button></div>';
+  state.groups.forEach(function (g) {
+    if (g.pending.indexOf(state.me) === -1 || g.ownerId === state.me) return;
+    var owner = playerById(g.ownerId);
+    html += '<div class="card" style="margin-bottom:12px"><div class="pending">' +
+      '<span class="chip-tag tag-partie">Groupe</span>' +
+      '<div class="ptext"><div class="ptitle">' + esc(owner ? owner.name : "?") + " t'invite dans le groupe</div>" +
+      '<div class="psub">' + esc(g.name) + "</div></div>" +
+      '<div class="pending-actions">' +
+      '<button class="btn btn-primary btn-sm" data-action="group-inv-accept" data-id="' + g.id + '">Accepter</button>' +
+      '<button class="btn btn-danger btn-sm" data-action="group-inv-decline" data-id="' + g.id + '">Refuser</button>' +
+      "</div></div></div>";
+  });
+  var mine = state.groups.filter(function (g) { return g.ownerId === state.me || g.members.indexOf(state.me) !== -1; });
+  if (!mine.length) {
+    html += '<div class="card empty"><div class="e-ico">👥</div><div class="e-title">Aucun groupe pour le moment</div><div class="e-sub">Crée un groupe avec tes partenaires : invitations, championnats, classements brut et net.</div></div>';
+    return html;
+  }
+  html += '<div class="card list-card">';
+  mine.forEach(function (g, idx) {
+    if (idx) html += '<div class="divider"></div>';
+    var champs = state.champs.filter(function (c) { return c.groupId === g.id; }).length;
+    var owner = playerById(g.ownerId);
+    html += '<div class="rank-row clickable" data-action="group-open" data-id="' + g.id + '">' +
+      '<div class="rank-num">👥</div>' +
+      '<div class="player-who"><div class="player-name">' + esc(g.name) + (g.ownerId === state.me ? ' <span class="pill comp">ton groupe</span>' : "") + "</div>" +
+      '<div class="player-sub">' + g.members.length + " membre" + (g.members.length > 1 ? "s" : "") + (champs ? " · " + champs + " championnat" + (champs > 1 ? "s" : "") : "") + (owner ? " · créé par " + esc(owner.name.split(" ")[0]) : "") + "</div></div>" +
+      '<div class="rank-pts">›</div></div>';
+  });
+  html += "</div>";
+  return html;
+}
+
+/* Détail d'un groupe : membres, invitations, championnats */
+function viewGroupDetail() {
+  var g = state.groups.filter(function (x) { return x.id === uiState.groupView; })[0];
+  if (!g) { uiState.groupView = null; return viewGroups(); }
+  var isOwner = g.ownerId === state.me;
+  var html = '<div class="backbar"><button class="btn-back" data-action="group-back">' + ico("back") + "</button>" +
+    "<h2>" + esc(g.name) + "</h2>" +
+    (isOwner ? '<button class="btn btn-ghost btn-sm" data-action="group-rename" data-id="' + g.id + '">✏️ Renommer</button>' : "") +
+    "</div>";
+  html += sectionTitle("Membres (" + g.members.length + ")");
+  html += '<div class="card list-card">';
+  g.members.forEach(function (id, idx) {
+    var p = playerById(id);
+    if (!p) return;
+    if (idx) html += '<div class="divider"></div>';
+    html += '<div class="rank-row clickable" data-action="player-open" data-id="' + p.id + '">' + avatarHtml(p, "sm") +
+      '<div class="player-who"><div class="player-name">' + esc(p.name) + (p.id === state.me ? ' <span class="pill comp">toi</span>' : "") + (g.ownerId === p.id ? ' <span class="pill">créateur</span>' : "") + "</div>" +
+      '<div class="player-sub">Index ' + p.index.toFixed(1) + "</div></div></div>";
+  });
+  html += "</div>";
+  if (g.pending.length) {
+    html += sectionTitle("Invitations en attente (" + g.pending.length + ")");
+    html += '<div class="card list-card">';
+    g.pending.forEach(function (id) {
+      var p = playerById(id);
+      if (!p) return;
+      html += '<div class="rank-row">' + avatarHtml(p, "sm") +
+        '<div class="player-who"><div class="player-name">' + esc(p.name) + '</div><div class="player-sub">📨 invitation envoyée</div></div></div>';
+    });
+    html += "</div>";
+  }
+  if (isOwner) {
+    html += '<div class="actions-row" style="margin:0 0 14px">' +
+      '<button class="btn btn-ghost btn-sm" data-action="group-invite-open" data-id="' + g.id + '">+ Inviter des amis</button>' +
+      '<button class="btn btn-primary btn-sm" data-action="champ-create-open" data-id="' + g.id + '">🏆 Créer un championnat</button></div>';
+  } else {
+    html += '<div class="actions-row" style="margin:0 0 14px"><button class="btn btn-danger btn-sm" data-action="group-leave" data-id="' + g.id + '">Quitter le groupe</button></div>';
+  }
+  var champs = state.champs.filter(function (c) { return c.groupId === g.id; });
+  html += sectionTitle("Championnats (" + champs.length + ")");
+  if (!champs.length) {
+    html += '<div class="card empty"><div class="e-ico">🏆</div><div class="e-title">Aucun championnat</div><div class="e-sub">' + (isOwner ? "Crée un championnat : les cartes en compétition des membres alimentent les classements brut et net." : "Le créateur du groupe peut lancer un championnat.") + "</div></div>";
+  } else {
+    html += '<div class="card list-card">';
+    champs.forEach(function (c, idx) {
+      if (idx) html += '<div class="divider"></div>';
+      html += '<div class="rank-row clickable" data-action="champ-open" data-id="' + c.id + '">' +
+        '<div class="rank-num">🏆</div>' +
+        '<div class="player-who"><div class="player-name">' + esc(c.name) + "</div>" +
+        '<div class="player-sub">' + new Date(c.start).toLocaleDateString("fr-FR") + " → " + new Date(c.end).toLocaleDateString("fr-FR") + "</div></div>" +
+        '<div class="rank-pts">›</div></div>';
+    });
+    html += "</div>";
+  }
+  if (isOwner) {
+    html += '<div style="padding:0 2px 4px"><button class="btn btn-danger btn-sm" data-action="group-del" data-id="' + g.id + '">Supprimer le groupe</button></div>';
+  }
+  return html;
+}
+
+/* Classement d'un championnat : brut et net (coups reçus selon l'index et le parcours) */
+function champStandings(c) {
+  var g = state.groups.filter(function (x) { return x.id === c.groupId; })[0];
+  var rows = (g ? g.members : []).map(function (id) {
+    var rs = state.rounds.filter(function (r) {
+      return r.userId === id && r.scores && !r.planned && r.type === "competition" && r.date >= c.start && r.date <= c.end;
+    });
+    var brut = 0, net = 0, n = 0;
+    rs.forEach(function (r) {
+      var course = courseById(r.courseId);
+      if (!course) return;
+      var sc = 0;
+      r.scores.forEach(function (s) { sc += s; });
+      var cr = 0;
+      for (var h = 0; h < course.pars.length; h++) cr += strokesReceived(r.index || 0, course, h);
+      brut += sc; net += sc - cr; n++;
+    });
+    return { player: playerById(id), n: n, brut: brut, net: net };
+  }).filter(function (row) { return row.player && row.n > 0; });
+  var sortKey = uiState.champSort === "brut" ? "brut" : "net";
+  var tieKey = sortKey === "net" ? "brut" : "net";
+  rows.sort(function (a, b) { return a[sortKey] - b[sortKey] || a[tieKey] - b[tieKey]; });
+  return rows;
+}
+
+/* Détail d'un championnat */
+function viewChampDetail() {
+  var c = state.champs.filter(function (x) { return x.id === uiState.champId; })[0];
+  if (!c) { uiState.champId = null; return viewGroups(); }
+  var g = state.groups.filter(function (x) { return x.id === c.groupId; })[0];
+  var html = '<div class="backbar"><button class="btn-back" data-action="champ-back">' + ico("back") + "</button>" +
+    "<h2>" + esc(c.name) + "</h2></div>";
+  html += '<p class="player-sub" style="margin:0 4px 10px">' + new Date(c.start).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + " → " + new Date(c.end).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) +
+    (g ? " · " + esc(g.name) : "") + " · cartes en compétition des membres</p>";
+  html += '<div class="chips" style="margin:0 2px 12px">' +
+    '<button class="chip' + (uiState.champSort !== "brut" ? " active" : "") + '" data-action="champ-sort" data-v="net">Classement Net</button>' +
+    '<button class="chip' + (uiState.champSort === "brut" ? " active" : "") + '" data-action="champ-sort" data-v="brut">Classement Brut</button></div>';
+  var rows = champStandings(c);
+  if (!rows.length) {
+    html += '<div class="card empty"><div class="e-ico">📊</div><div class="e-title">Aucune carte comptabilisée</div><div class="e-sub">Les cartes en compétition des membres sur la période alimentent le classement (brut = total de coups, net = coups reçus déduits selon l’index et le parcours).</div></div>';
+    return html;
+  }
+  html += '<div class="card list-card">';
+  var order = ["first", "second", "third"];
+  rows.forEach(function (row, i) {
+    html += '<div class="rank-row ' + (i < 3 ? order[i] : "") + ' clickable" data-action="player-open" data-id="' + row.player.id + '">' +
+      '<div class="rank-num">' + (i + 1) + "</div>" +
+      avatarHtml(row.player, "sm") +
+      '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + "</div>" +
+      '<div class="player-sub">' + row.n + " carte" + (row.n > 1 ? "s" : "") + "</div></div>" +
+      '<div class="champ-vals"><div class="cv"><b>' + row.net + '</b><small>net</small></div><div class="cv"><b>' + row.brut + "</b><small>brut</small></div></div></div>";
+  });
+  html += "</div>";
+  html += '<p style="font-size:11.5px;color:var(--ink-faint);margin:10px 4px;line-height:1.5">Brut = total de coups · Net = coups reçus déduits (index + parcours) · le meilleur total gagne.</p>';
+  return html;
+}
+
+/* Modale de création de groupe */
+function openGroupCreateModal() {
+  var friends = state.friendIds.map(playerById).filter(Boolean);
+  var html = '<div class="sheet-title">Créer un groupe</div><div class="form-grid">' +
+    '<div class="field"><label>Nom du groupe</label><input id="grName" placeholder="Ex. Les Aiglons du dimanche"></div>';
+  if (friends.length) {
+    html += '<div class="field"><label>Inviter des partenaires</label>';
+    friends.forEach(function (f) {
+      html += '<label class="gr-row"><input type="checkbox" class="gr-chk" value="' + f.id + '">' + avatarHtml(f, "xs") + "<span>" + esc(f.name) + "</span></label>";
+    });
+    html += "</div>";
+  }
+  html += '<button class="btn btn-primary btn-lg btn-block" data-action="group-create-save">📨 Créer et inviter</button></div>';
+  openModal(html);
+}
+
+/* Modale de renommage */
+function openGroupRenameModal(g) {
+  openModal('<div class="sheet-title">Renommer le groupe</div><div class="form-grid">' +
+    '<div class="field"><label>Nom du groupe</label><input id="grRename" value="' + esc(g.name) + '"></div>' +
+    '<button class="btn btn-primary btn-lg btn-block" data-action="group-rename-save" data-id="' + g.id + '">Enregistrer</button></div>');
+}
+
+/* Modale d'invitation complémentaire */
+function openGroupInviteModal(g) {
+  var friends = state.friendIds.map(playerById).filter(function (f) {
+    return f && g.members.indexOf(f.id) === -1 && g.pending.indexOf(f.id) === -1;
+  });
+  if (!friends.length) { toast("Tous tes amis font déjà partie du groupe"); return; }
+  var html = '<div class="sheet-title">Inviter dans ' + esc(g.name) + '</div><div class="form-grid">';
+  friends.forEach(function (f) {
+    html += '<label class="gr-row"><input type="checkbox" class="gr-chk2" value="' + f.id + '">' + avatarHtml(f, "xs") + "<span>" + esc(f.name) + "</span></label>";
+  });
+  html += '<button class="btn btn-primary btn-lg btn-block" data-action="group-invite-save" data-id="' + g.id + '">📨 Envoyer les invitations</button></div>';
+  openModal(html);
+}
+
+/* Modale de création de championnat */
+function openChampCreateModal(g) {
+  var t = todayISO().split("-");
+  var end = new Date(Date.now() + 90 * 864e5);
+  var endISO = end.getFullYear() + "-" + String(end.getMonth() + 1).padStart(2, "0") + "-" + String(end.getDate()).padStart(2, "0");
+  openModal('<div class="sheet-title">Créer un championnat</div><div class="form-grid">' +
+    '<div class="field"><label>Nom du championnat</label><input id="chName" placeholder="Ex. Championnat d’hiver"></div>' +
+    '<div class="field"><label>Début</label><input type="date" id="chStart" value="' + todayISO() + '"></div>' +
+    '<div class="field"><label>Fin</label><input type="date" id="chEnd" value="' + endISO + '"></div>' +
+    '<p class="player-sub" style="margin:0 4px 10px">Les cartes en compétition des membres sur la période alimentent le classement brut (total de coups) et net (coups reçus déduits).</p>' +
+    '<button class="btn btn-primary btn-lg btn-block" data-action="champ-create-save" data-id="' + g.id + '">🏆 Lancer le championnat</button></div>');
+}
+
+
 function viewStats() {
   var html = '<div class="hello"><h1>Statistiques</h1><p>Ton centre de performance</p></div>';
   html += '<div class="segments">' +
-    '<button class="segment ' + (uiState.statsTab === "stats" ? "active" : "") + '" data-action="stats-tab" data-tab="stats">Statistiques</button>' +
-    '<button class="segment ' + (uiState.statsTab === "classement" ? "active" : "") + '" data-action="stats-tab" data-tab="classement">Classement</button>' +
     '<button class="segment ' + (uiState.statsTab === "cartes" ? "active" : "") + '" data-action="stats-tab" data-tab="cartes">Cartes</button>' +
+    '<button class="segment ' + (uiState.statsTab === "classement" ? "active" : "") + '" data-action="stats-tab" data-tab="classement">Classement</button>' +
+    '<button class="segment ' + (uiState.statsTab === "stats" ? "active" : "") + '" data-action="stats-tab" data-tab="stats">Statistiques</button>' +
+    '<button class="segment ' + (uiState.statsTab === "groupes" ? "active" : "") + '" data-action="stats-tab" data-tab="groupes">Groupes</button>' +
     "</div>";
+
+  if (uiState.statsTab === "groupes") {
+    if (uiState.champId) return html + viewChampDetail();
+    if (uiState.groupView) return html + viewGroupDetail();
+    return html + viewGroups();
+  }
 
   if (uiState.statsTab === "cartes") {
     var myCards = state.rounds.filter(function (r) { return r.userId === state.me; });
@@ -2700,7 +2913,7 @@ document.addEventListener("click", function (e) {
   }
 
   /* Stats & segments */
-  else if (action === "stats-tab") { uiState.statsTab = el.dataset.tab; render(); }
+  else if (action === "stats-tab") { uiState.statsTab = el.dataset.tab; if (el.dataset.tab === "groupes") { uiState.groupView = null; uiState.champId = null; } render(); }
   else if (action === "dash-scope") { uiState.dashScope = el.dataset.v; render(); }
   else if (action === "rank-cat") { uiState.rankCat = el.dataset.v; render(); }
   else if (action === "prog-year") { uiState.progYear = el.dataset.v; render(); }
@@ -3053,6 +3266,87 @@ document.addEventListener("click", function (e) {
     else { var biP = progressBadgeInfo(biKey); biInfo = { emoji: biP.emoji, name: biP.name, desc: biP.sub }; }
     if (biInfo) openModal('<div class="sheet-title">' + biInfo.emoji + " " + esc(biInfo.name) + '</div><p class="player-sub" style="margin:0 4px 14px;line-height:1.6">' + esc(biInfo.desc || "") + '</p><button class="btn btn-primary btn-block" data-action="close-modal">Fermer</button>');
   }
+  else if (action === "group-create-open") openGroupCreateModal();
+  else if (action === "group-create-save") {
+    var grName = val("grName");
+    if (!grName) { toast("Donne un nom à ton groupe"); return; }
+    var invited = [];
+    document.querySelectorAll(".gr-chk").forEach(function (cb) { if (cb.checked) invited.push(cb.value); });
+    state.groups.unshift({ id: uid("g"), name: grName, ownerId: state.me, members: [state.me], pending: invited });
+    invited.forEach(function (id) {
+      var fp = playerById(id);
+      if (fp) notify("👥", "<b>" + esc(fp.name.split(" ")[0]) + "</b>, tu es invité(e) dans le groupe <b>" + esc(grName) + "</b> par <b>" + esc(playerById(state.me).name.split(" ")[0]) + "</b>.", "invite");
+    });
+    saveState(); closeModal(); toast("Groupe créé · invitations envoyées 📨"); render();
+  }
+  else if (action === "group-open") { uiState.groupView = el.dataset.id; uiState.champId = null; render(); }
+  else if (action === "group-back") { uiState.groupView = null; uiState.champId = null; render(); }
+  else if (action === "group-rename") { var gr = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0]; if (gr) openGroupRenameModal(gr); }
+  else if (action === "group-rename-save") {
+    var grn = val("grRename");
+    var gR = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (gR && grn) { gR.name = grn; saveState(); }
+    closeModal(); render(); toast("Groupe renommé ✓");
+  }
+  else if (action === "group-inv-accept") {
+    var gA = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (gA) {
+      gA.pending = gA.pending.filter(function (id) { return id !== state.me; });
+      if (gA.members.indexOf(state.me) === -1) gA.members.push(state.me);
+      var gAo = playerById(gA.ownerId);
+      notify("👥", "<b>" + esc(gAo ? gAo.name.split(" ")[0] : "") + "</b> a rejoint ton groupe <b>" + esc(gA.name) + "</b>.", "info");
+      saveState();
+    }
+    render(); toast("Bienvenue dans le groupe 👥");
+  }
+  else if (action === "group-inv-decline") {
+    var gD = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (gD) { gD.pending = gD.pending.filter(function (id) { return id !== state.me; }); saveState(); }
+    render(); toast("Invitation refusée");
+  }
+  else if (action === "group-invite-open") { var gI = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0]; if (gI) openGroupInviteModal(gI); }
+  else if (action === "group-invite-save") {
+    var gS = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (gS) {
+      document.querySelectorAll(".gr-chk2").forEach(function (cb) { if (cb.checked && gS.pending.indexOf(cb.value) === -1) gS.pending.push(cb.value); });
+      gS.pending.forEach(function (id) {
+        var fp = playerById(id);
+        if (fp) notify("👥", "<b>" + esc(fp.name.split(" ")[0]) + "</b>, tu es invité(e) dans le groupe <b>" + esc(gS.name) + "</b>.", "invite");
+      });
+      saveState();
+    }
+    closeModal(); render(); toast("Invitations envoyées 📨");
+  }
+  else if (action === "group-leave") {
+    var gL = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (gL) {
+      gL.members = gL.members.filter(function (id) { return id !== state.me; });
+      saveState(); uiState.groupView = null;
+    }
+    render(); toast("Tu as quitté le groupe");
+  }
+  else if (action === "group-del") {
+    var gX = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (gX) {
+      state.champs = state.champs.filter(function (c) { return c.groupId !== gX.id; });
+      state.groups = state.groups.filter(function (x) { return x.id !== gX.id; });
+      saveState(); uiState.groupView = null;
+    }
+    render(); toast("Groupe supprimé");
+  }
+  else if (action === "champ-create-open") { var gC = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0]; if (gC) openChampCreateModal(gC); }
+  else if (action === "champ-create-save") {
+    var chName = val("chName"), chS = val("chStart"), chE = val("chEnd");
+    if (!chName) { toast("Donne un nom à ton championnat"); return; }
+    var sTs = chS ? new Date(Number(chS.split("-")[0]), Number(chS.split("-")[1]) - 1, Number(chS.split("-")[2]), 0).getTime() : Date.now();
+    var eTs = chE ? new Date(Number(chE.split("-")[0]), Number(chE.split("-")[1]) - 1, Number(chE.split("-")[2]), 23, 59).getTime() : sTs + 90 * 864e5;
+    if (eTs < sTs) { toast("La fin doit être après le début"); return; }
+    state.champs.unshift({ id: uid("ch"), groupId: el.dataset.id, name: chName, start: sTs, end: eTs });
+    saveState(); closeModal(); toast("Championnat lancé 🏆"); render();
+  }
+  else if (action === "champ-open") { uiState.champId = el.dataset.id; render(); }
+  else if (action === "champ-back") { uiState.champId = null; render(); }
+  else if (action === "champ-sort") { uiState.champSort = el.dataset.v; render(); }
 });
 
 /* Champs live : recherche d'amis, formulaire de parcours */

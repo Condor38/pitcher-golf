@@ -57,7 +57,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null };
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -736,21 +736,28 @@ function viewGroupDetail() {
 }
 
 /* Classement d'un championnat : brut et net (coups reçus selon l'index et le parcours) */
+/* Brut / net d'une carte pour un championnat (coups reçus selon l'index et le parcours) */
+function cardChampVals(r) {
+  var course = courseById(r.courseId);
+  if (!course) return null;
+  var sc = 0;
+  r.scores.forEach(function (s) { sc += s; });
+  var cr = 0;
+  for (var h = 0; h < course.pars.length; h++) cr += strokesReceived(r.index || 0, course, h);
+  return { brut: sc, net: sc - cr };
+}
+
 function champStandings(c) {
   var g = state.groups.filter(function (x) { return x.id === c.groupId; })[0];
   var rows = (g ? g.members : []).map(function (id) {
     var rs = state.rounds.filter(function (r) {
-      return r.userId === id && r.scores && !r.planned && r.type === "competition" && r.date >= c.start && r.date <= c.end;
+      return r.userId === id && r.champId === c.id && r.scores && !r.planned && r.type === "competition";
     });
     var brut = 0, net = 0, n = 0;
     rs.forEach(function (r) {
-      var course = courseById(r.courseId);
-      if (!course) return;
-      var sc = 0;
-      r.scores.forEach(function (s) { sc += s; });
-      var cr = 0;
-      for (var h = 0; h < course.pars.length; h++) cr += strokesReceived(r.index || 0, course, h);
-      brut += sc; net += sc - cr; n++;
+      var v = cardChampVals(r);
+      if (!v) return;
+      brut += v.brut; net += v.net; n++;
     });
     return { player: playerById(id), n: n, brut: brut, net: net };
   }).filter(function (row) { return row.player && row.n > 0; });
@@ -773,9 +780,9 @@ function viewChampDetail() {
     '<button class="chip' + (uiState.champSort !== "brut" ? " active" : "") + '" data-action="champ-sort" data-v="net">Classement Net</button>' +
     '<button class="chip' + (uiState.champSort === "brut" ? " active" : "") + '" data-action="champ-sort" data-v="brut">Classement Brut</button></div>';
   var rows = champStandings(c);
+  var isOwner = g && g.ownerId === state.me;
   if (!rows.length) {
-    html += '<div class="card empty"><div class="e-ico">📊</div><div class="e-title">Aucune carte comptabilisée</div><div class="e-sub">Les cartes en compétition des membres sur la période alimentent le classement (brut = total de coups, net = coups reçus déduits selon l’index et le parcours).</div></div>';
-    return html;
+    html += '<div class="card empty"><div class="e-ico">📊</div><div class="e-title">Aucune carte comptabilisée</div><div class="e-sub">' + (isOwner ? "Ajoute les cartes en compétition des membres depuis la gestion ci-dessous, ou laisse chaque joueur compter sa carte à l'enregistrement." : "Les cartes en compétition comptées par les membres alimentent le classement (brut = total de coups, net = coups reçus déduits selon l'index et le parcours).") + "</div></div>";
   }
   html += '<div class="card list-card">';
   var order = ["first", "second", "third"];
@@ -789,6 +796,38 @@ function viewChampDetail() {
   });
   html += "</div>";
   html += '<p style="font-size:11.5px;color:var(--ink-faint);margin:10px 4px;line-height:1.5">Brut = total de coups · Net = coups reçus déduits (index + parcours) · le meilleur total gagne.</p>';
+  var isOwner2 = g && g.ownerId === state.me;
+  if (isOwner2) {
+    var counted = state.rounds.filter(function (r) { return r.champId === c.id && r.scores && !r.planned && r.type === "competition"; })
+      .sort(function (a, b) { return b.date - a.date; });
+    html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🛠️ Gestion des cartes<span class="card-hint">administrateur du groupe</span></div>';
+    if (!counted.length) html += '<div class="player-sub">Aucune carte comptabilisée pour le moment.</div>';
+    counted.forEach(function (r) {
+      var p = playerById(r.userId);
+      var v = cardChampVals(r);
+      if (!p || !v) return;
+      html += '<div class="trophy-row"><div class="tr-main"><div class="tr-name">' + esc(p.name) + '</div>' +
+        '<div class="tr-sub">' + new Date(r.date).toLocaleDateString("fr-FR") + " · brut " + v.brut + " · net " + v.net + "</div></div>" +
+        '<button class="tr-del" data-action="champ-card-remove" data-id="' + r.id + '" title="Retirer du championnat">✕</button></div>';
+    });
+    html += '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="champ-manage">' + (uiState.champManage ? "Fermer" : "+ Ajouter une carte de membre") + "</button>";
+    if (uiState.champManage) {
+      var cands = state.rounds.filter(function (r) {
+        return r.scores && !r.planned && r.type === "competition" && r.champId !== c.id && g.members.indexOf(r.userId) !== -1;
+      }).sort(function (a, b) { return b.date - a.date; });
+      if (!cands.length) html += '<div class="player-sub" style="margin-top:8px">Aucune autre carte en compétition de membre à ajouter.</div>';
+      cands.forEach(function (r) {
+        var p = playerById(r.userId);
+        var v = cardChampVals(r);
+        if (!p || !v) return;
+        html += '<div class="trophy-row"><div class="tr-main"><div class="tr-name">' + esc(p.name) + '</div>' +
+          '<div class="tr-sub">' + new Date(r.date).toLocaleDateString("fr-FR") + " · brut " + v.brut + " · net " + v.net + "</div></div>" +
+          '<button class="btn btn-ghost btn-sm" data-action="champ-card-add" data-id="' + r.id + '">+ Compter</button></div>';
+      });
+    }
+    html += "</div>";
+  }
+
   return html;
 }
 
@@ -1824,6 +1863,20 @@ function viewScorecard() {
       '<div class="field"><label>Date de la partie</label><input type="date" id="wizDate" value="' + (wizard.date || todayISO()) + '"></div>' +
       '<div class="field"><label>Nom de la partie (optionnel)</label><input type="text" id="wizName" value="' + esc(wizard.name || "") + '" placeholder="Ex : Sortie du club, défi du dimanche…"></div>';
 
+    if (!isMulti && wizard.type === "competition") {
+      var myChamps = state.champs.filter(function (c) {
+        var cg = state.groups.filter(function (x) { return x.id === c.groupId; })[0];
+        return cg && (cg.ownerId === state.me || cg.members.indexOf(state.me) !== -1);
+      });
+      if (myChamps.length) {
+        html += '<div class="field"><label>Compter dans un championnat (optionnel)</label><select id="wizChamp"><option value="">— Aucun —</option>';
+        myChamps.forEach(function (c) {
+          var cg = state.groups.filter(function (x) { return x.id === c.groupId; })[0];
+          html += '<option value="' + c.id + '"' + (wizard.champId === c.id ? " selected" : "") + '>' + esc(c.name) + " · " + esc(cg ? cg.name : "") + "</option>";
+        });
+        html += "</select></div>";
+      }
+    }
     if (isMulti && wizard.type === "multi") {
       html += '<div class="field"><label>Partenaires de jeu</label>';
       state.friendIds.forEach(function (fid) {
@@ -2324,6 +2377,7 @@ function startWizard() {
     wolfTeams: null,
     wolfNet: true,
     name: "",
+    champId: null,
     mates: [],
     noCard: false,
     cardLater: false,
@@ -2440,6 +2494,7 @@ function updateSavedRound() {
   r.oppScores = wizard.type === "matchplay" && wizard.includeOpp ? wizard.oppScores.slice() : null;
   r.net = wizard.type === "matchplay" && wizard.net ? true : false;
   r.netPct = wizard.type === "matchplay" && wizard.net ? (wizard.netPct || 100) : null;
+  r.champId = wizard.champId || null;
   r.team = wizard.type === "chouette" ? "chouette" : wizard.type === "leloup" ? "leloup" : (wizard.type === "matchplay" ? (wizard.team || "solo") : null);
   r.partnerId = wizard.type === "chouette" || wizard.type === "leloup" ? wizard.chou1 : (wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.partnerId : null);
   r.opp2Id = wizard.type === "chouette" || wizard.type === "leloup" ? wizard.chou2 : (wizard.type === "matchplay" && wizard.team !== "solo" ? wizard.opp2Id : null);
@@ -2485,6 +2540,7 @@ function saveRound() {
     details: wizard.details.some(function (d) { return d.p !== null || d.g !== null || d.f !== null || d.pen > 0 || d.b > 0; })
       ? wizard.details.map(function (d) { return { p: d.p, f: d.f, pen: d.pen, b: d.b, g: d.g }; }) : null,
     oppScores: wizard.type === "matchplay" && wizard.includeOpp ? wizard.oppScores.slice() : null,
+    champId: wizard.champId || null,
     oppId: wizard.type === "matchplay" ? wizard.oppId : null,
     net: wizard.type === "matchplay" && wizard.net ? true : false,
     netPct: wizard.type === "matchplay" && wizard.net ? (wizard.netPct || 100) : null,
@@ -2983,6 +3039,8 @@ document.addEventListener("click", function (e) {
       });
       var nameInput = document.getElementById("wizName");
       if (nameInput) wizard.name = nameInput.value.trim();
+      var champSel = document.getElementById("wizChamp");
+      if (champSel) wizard.champId = champSel.value || null;
       if (wizard.category === "multi" && wizard.type === "multi" && !wizard.mates.length) { toast("Ajoute au moins un partenaire de jeu"); return; }
       if (wizard.category === "multi" && wizard.type === "chouette" && (!wizard.chou1 || !wizard.chou2 || wizard.chou1 === wizard.chou2)) { toast("Choisis deux partenaires différents pour la chouette"); return; }
       if (wizard.category === "multi" && wizard.type === "leloup") {
@@ -3115,6 +3173,7 @@ document.addEventListener("click", function (e) {
       net: !!rE.net,
       netPct: rE.netPct || 100,
       cardView: "me",
+      champId: rE.champId || null,
       team: rE.team || "solo",
       partnerId: rE.partnerId || null,
       opp2Id: rE.opp2Id || null,
@@ -3181,6 +3240,7 @@ document.addEventListener("click", function (e) {
       selHole: 0,
       entryTarget: "score",
       cardView: "me",
+      champId: rC.champId || null,
       scores: cC.pars.slice(),
       oppScores: cC.pars.slice(),
       partnerScores: cC.pars.slice(),
@@ -3347,6 +3407,24 @@ document.addEventListener("click", function (e) {
   else if (action === "champ-open") { uiState.champId = el.dataset.id; render(); }
   else if (action === "champ-back") { uiState.champId = null; render(); }
   else if (action === "champ-sort") { uiState.champSort = el.dataset.v; render(); }
+  else if (action === "champ-manage") { uiState.champManage = !uiState.champManage; render(); }
+  else if (action === "champ-card-add") {
+    var rAdd = state.rounds.filter(function (x) { return x.id === el.dataset.id; })[0];
+    var cAdd = state.champs.filter(function (x) { return x.id === uiState.champId; })[0];
+    if (rAdd && cAdd) {
+      rAdd.champId = cAdd.id;
+      var pAdd = playerById(rAdd.userId);
+      notify("🏆", "Carte de <b>" + esc(pAdd ? pAdd.name : "") + "</b> comptée dans le championnat <b>" + esc(cAdd.name) + "</b>.", "info");
+      saveState();
+    }
+    render(); toast("Carte comptée dans le championnat 🏆");
+  }
+  else if (action === "champ-card-remove") {
+    var rRem = state.rounds.filter(function (x) { return x.id === el.dataset.id; })[0];
+    var cRem = state.champs.filter(function (x) { return x.id === uiState.champId; })[0];
+    if (rRem && cRem && rRem.champId === cRem.id) { rRem.champId = null; saveState(); }
+    render(); toast("Carte retirée du championnat");
+  }
 });
 
 /* Champs live : recherche d'amis, formulaire de parcours */

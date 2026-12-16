@@ -834,6 +834,201 @@ function legendsEarnedKeys(allRounds) {
   return keys;
 }
 
+/* ==================== COLLECTION CINÉMA & JEUX VIDÉO ====================
+   43 badges pop culture : chaque condition reprend l'esprit du film ou du jeu. */
+var POP_BADGES = [
+  /* ----- Cinéma international ----- */
+  { cat: "cine", key: "gandalf", film: "Gandalf — Le Magicien", name: "Vous ne passerez pas !", emoji: "🧙", cond: "Un eagle et au moins 3 birdies dans une même partie", test: function (f) { return f.gandalf; } },
+  { cat: "cine", key: "starwars", film: "Star Wars", name: "Que la Force du Par soit avec toi", emoji: "🌌", cond: "Au moins 5 pars dans une partie de 18 trous", test: function (f) { return f.pars5; } },
+  { cat: "cine", key: "indiana", film: "Indiana Jones", name: "L'Aventurier du Green", emoji: "🗺️", cond: "Jouer sur 20 parcours différents", test: function (f) { return f.courses.length >= 20; } },
+  { cat: "cine", key: "harrypotter", film: "Harry Potter", name: "Le Sorcier du Golf", emoji: "⚡", cond: "Au moins 3 birdies dans une même partie", test: function (f) { return f.birdie3; } },
+  { cat: "cine", key: "jurassic", film: "Jurassic Park", name: "Le T-Rex du Green", emoji: "🦖", cond: "Réaliser un eagle", test: function (f) { return f.eagles >= 1; } },
+  { cat: "cine", key: "pirates", film: "Pirates des Caraïbes", name: "Jack Sparrow", emoji: "🏴‍☠️", cond: "Par ou mieux sur un trou avec une pénalité enregistrée", test: function (f) { return f.sparrow; } },
+  { cat: "cine", key: "retromodo", film: "Retour vers le futur", name: "Retour vers le passé", emoji: "🕰️", cond: "Rejouer un parcours que tu n'avais pas joué depuis au moins 5 ans", test: function (f) { return f.gap5y; } },
+  { cat: "cine", key: "bond", film: "James Bond", name: "Agent 007", emoji: "🍸", cond: "Au moins 7 pars dans une partie de 18 trous", test: function (f) { return f.pars7; } },
+  { cat: "cine", key: "rocky", film: "Rocky Balboa", name: "Rocky Balbogey", emoji: "🥊", cond: "Améliorer ton score sur 3 parties consécutives", test: function (f) { return f.rocky; } },
+  { cat: "cine", key: "matrix", film: "Matrix", name: "The One", emoji: "🕶️", cond: "3 pars consécutifs", test: function (f) { return f.pars3cons; } },
+  { cat: "cine", key: "batman", film: "Batman", name: "La Double Vie", emoji: "🦇", cond: "20 parties sur une même saison (année civile)", test: function (f) { return f.maxYear >= 20; } },
+  { cat: "cine", key: "gump", film: "Forrest Gump", name: "Cours Forrest !", emoji: "🏃", cond: "Jouer 10 parties", test: function (f) { return f.count >= 10; } },
+  { cat: "cine", key: "terminator", film: "Terminator", name: "I'll Be Back", emoji: "🤖", cond: "Rejouer après 3 parties consécutives au-dessus de ta moyenne personnelle", test: function (f) { return f.terminator; } },
+  { cat: "cine", key: "toy", film: "Toy Story", name: "Vers l'infini et le Green", emoji: "🚀", cond: "Jouer 20 parties au total", test: function (f) { return f.count >= 20; } },
+  { cat: "cine", key: "spider", film: "Spider-Man", name: "L'Homme-araignée", emoji: "🕷️", cond: "Un birdie sans fairway ni green en régulation sur le trou", test: function (f) { return f.spider; } },
+  { cat: "cine", key: "ironman", film: "Iron Man", name: "L'Armure de Fer", emoji: "🦾", cond: "Terminer une partie de 18 trous sans double bogey ni pire", test: function (f) { return f.ironMan; } },
+  { cat: "cine", key: "lionking", film: "Le Roi Lion", name: "Le Roi du Fairway", emoji: "🦁", cond: "Au moins 9 pars dans une partie de 18 trous", test: function (f) { return f.pars9; } },
+  { cat: "cine", key: "shrek", film: "Shrek", name: "L'Ogre qui fait peur", emoji: "🧌", cond: "Voir 10 de tes invitations (parties ou défis) refusées", test: function (f) { return f.refusals >= 10; } },
+  { cat: "cine", key: "ghosts", film: "SOS Fantômes", name: "Chasseur de Bogeys", emoji: "👻", cond: "Terminer une partie sans triple bogey ni pire", test: function (f) { return f.noTriple; } },
+  { cat: "cine", key: "homealone", film: "Maman, j'ai raté l'avion", name: "Seul au Parcours", emoji: "🏠", cond: "100 parties jouées seul", test: function (f) { return f.soloCount >= 100; } },
+  { cat: "cine", key: "mask", film: "The Mask", name: "Le Masque du Par", emoji: "🎭", cond: "3 pars consécutifs après avoir commencé par un double bogey ou pire", test: function (f) { return f.mask; } },
+  { cat: "cine", key: "vendredi13", film: "Vendredi 13", name: "Le Cauchemar du Green", emoji: "🔪", cond: "Une partie avec au moins 3 doubles bogeys (condition proposée — dis-moi si tu veux l'ajuster)", test: function (f) { return f.dbl3; } },
+  /* ----- Cinéma français ----- */
+  { cat: "cinefr", key: "tontons", film: "Les Tontons flingueurs", name: "Les Tontons du Fairway", emoji: "🥂", cond: "Gagner des matchs en match-play contre 10 adversaires différents", test: function (f) { return f.beaten >= 10; } },
+  { cat: "cinefr", key: "visiteurs", film: "Les Visiteurs", name: "Jacquouille le Fairway", emoji: "🏰", cond: "Jouer sur un parcours pour la première fois", test: function (f) { return f.count >= 1; } },
+  { cat: "cinefr", key: "pignon", film: "Le Dîner de cons", name: "François Pignon", emoji: "🍽️", cond: "Une partie avec au moins 5 doubles bogeys", test: function (f) { return f.dbl5; } },
+  { cat: "cinefr", key: "bronzes", film: "Les Bronzés", name: "Sur un malentendu…", emoji: "☀️", cond: "Perdre 3 matchs en match-play après avoir mené", test: function (f) { return f.lostAfterLead >= 3; } },
+  { cat: "cinefr", key: "papanoel", film: "Le Père Noël est une ordure", name: "Le Dîner est servi", emoji: "🎅", cond: "Réaliser un eagle ou mieux", test: function (f) { return f.eagles >= 1; } },
+  { cat: "cinefr", key: "gendarme", film: "Le Gendarme de Saint-Tropez", name: "Le Gendarme du Green", emoji: "👮", cond: "5 parties dans une même semaine", test: function (f) { return f.maxWeek >= 5; } },
+  { cat: "cinefr", key: "oss", film: "OSS 117", name: "Comment est votre swing ?", emoji: "🕴️", cond: "Au moins 70 % de fairways touchés sur une partie", test: function (f) { return f.fir70; } },
+  /* ----- Jeux vidéo ----- */
+  { cat: "jeux", key: "zelda", film: "Zelda", name: "La Triforce du Par", emoji: "🗡️", cond: "3 birdies dans une partie de 18 trous", test: function (f) { return f.zelda; } },
+  { cat: "jeux", key: "mario", film: "Super Mario", name: "La Super Étoile", emoji: "⭐", cond: "3 birdies consécutifs", test: function (f) { return f.birdie3cons; } },
+  { cat: "jeux", key: "champignon", film: "Super Mario", name: "Le Champignon Vert", emoji: "🍄", cond: "Être 5 Up à n'importe quel moment d'un match-play (même si tu ne gagnes pas le match)", test: function (f) { return f.up5; } },
+  { cat: "jeux", key: "gta", film: "GTA", name: "Los Santos Golf Club", emoji: "🌴", cond: "Jouer sur 5 parcours différents", test: function (f) { return f.courses.length >= 5; } },
+  { cat: "jeux", key: "minecraft", film: "Minecraft", name: "Diamant du Green", emoji: "💎", cond: "10 birdies cumulés", test: function (f) { return f.birdies >= 10; } },
+  { cat: "jeux", key: "tomb", film: "Tomb Raider", name: "Explorateur du Green", emoji: "🔦", cond: "Jouer sur 10 parcours différents", test: function (f) { return f.courses.length >= 10; } },
+  { cat: "jeux", key: "resi", film: "Resident Evil", name: "Dernier Survivant", emoji: "🧟", cond: "Terminer une partie de 18 trous (aucun trou abandonné) avec au moins un triple bogey", test: function (f) { return f.resi; } },
+  { cat: "jeux", key: "cod", film: "Call of Duty", name: "Mission accomplie", emoji: "🪖", cond: "Terminer 5 parties de 18 trous", test: function (f) { return f.count18 >= 5; } },
+  { cat: "jeux", key: "streetfighter", film: "Street Fighter", name: "Hadouken du Green", emoji: "🥋", cond: "Jouer 50 matchs de match-play", test: function (f) { return f.mpCount >= 50; } },
+  { cat: "jeux", key: "mariokart", film: "Mario Kart", name: "Champignon Turbo", emoji: "🏎️", cond: "3 birdies sur les 3 derniers trous", test: function (f) { return f.champTurbo; } },
+  { cat: "jeux", key: "granTurismo", film: "Gran Turismo", name: "Pole Position", emoji: "🏁", cond: "Être n°1 d'un classement de l'application (classement entre amis ou l'une de ses 7 catégories)", test: function (f) { return f.pole; } },
+  { cat: "jeux", key: "tetris", film: "Tetris", name: "Tetris du Green", emoji: "🧱", cond: "4 pars consécutifs", test: function (f) { return f.pars4cons; } },
+  { cat: "jeux", key: "aoe", film: "Age of Empires", name: "Maître Stratège", emoji: "🛡️", cond: "Au moins 70 % de GIR sur une partie de 18 trous", test: function (f) { return f.gir70; } },
+  { cat: "jeux", key: "pokemon", film: "Pokémon", name: "Maître Pokémon", emoji: "🧢", cond: "Jouer avec au moins 30 personnes différentes", test: function (f) { return f.partners.length >= 30; } },
+];
+
+/* Semaine ISO (clé année-semaine) pour le badge du Gendarme */
+function isoWeekKey(dt) {
+  var d = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()));
+  var dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  var yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  var wk = Math.ceil((((d - yearStart) / 864e5) + 1) / 7);
+  return d.getUTCFullYear() + "-w" + wk;
+}
+
+/* Contexte pour les badges pop : calculé sur toutes les cartes (amical comme compétition) */
+function popContext(allRounds) {
+  var rs = allRounds.filter(function (r) { return r.scores && !r.planned; });
+  var ag = aggregateStats(rs);
+  var f = {
+    rs: rs, ag: ag, count: rs.length,
+    birdies: ag.dist.birdie + ag.dist.eagle + ag.dist.albatros,
+    eagles: ag.dist.eagle + ag.dist.albatros,
+    courses: [], partners: [], byYear: {}, byWeek: {},
+    maxYear: 0, maxWeek: 0, soloCount: 0, count18: 0, mpCount: 0,
+    gandalf: false, pars5: false, pars7: false, pars9: false, birdie3: false, zelda: false,
+    birdie3cons: false, pars3cons: false, pars4cons: false, mask: false, champTurbo: false,
+    ironMan: false, noTriple: false, resi: false, spider: false, sparrow: false,
+    dbl5: false, dbl3: false, fir70: false, gir70: false, rocky: false, terminator: false,
+    gap5y: false, up5: false, pole: false, beaten: 0, lostAfterLead: 0, refusals: 0,
+  };
+  /* gaps de 5 ans sur un même parcours */
+  var byCourseDates = {};
+  rs.slice().sort(function (a, b) { return a.date - b.date; }).forEach(function (r) {
+    (byCourseDates[r.courseId] = byCourseDates[r.courseId] || []).push(r.date);
+  });
+  Object.keys(byCourseDates).forEach(function (cid) {
+    var ds = byCourseDates[cid];
+    for (var i = 1; i < ds.length; i++) if (ds[i] - ds[i - 1] >= 5 * 365.25 * 864e5) f.gap5y = true;
+  });
+  /* parties seul + matchs (même sans carte) */
+  allRounds.filter(function (r) { return !r.planned; }).forEach(function (r) {
+    var multi = r.oppId || r.partnerId || r.opp2Id || r.p3Id || (r.players && r.players.length);
+    if (!multi && (r.type === "amical" || r.type === "competition")) f.soloCount++;
+    if (r.type === "matchplay") f.mpCount++;
+  });
+  /* séquences par carte */
+  var cons = function (arr, n, pred) {
+    var run = 0;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] !== null && arr[i] !== undefined && pred(arr[i])) { run++; if (run >= n) return true; }
+      else run = 0;
+    }
+    return false;
+  };
+  var vsParSeq = [];
+  rs.slice().sort(function (a, b) { return a.date - b.date; }).forEach(function (r) {
+    var d = roundDetail(r);
+    var course = d.course;
+    var dt = new Date(r.date);
+    var y = String(dt.getFullYear());
+    f.byYear[y] = (f.byYear[y] || 0) + 1;
+    var wk = isoWeekKey(dt);
+    f.byWeek[wk] = (f.byWeek[wk] || 0) + 1;
+    if (f.courses.indexOf(r.courseId) === -1) f.courses.push(r.courseId);
+    [r.oppId, r.partnerId, r.opp2Id, r.p3Id].forEach(function (id) { if (id && f.partners.indexOf(id) === -1) f.partners.push(id); });
+    (r.players || []).forEach(function (id) { if (id && f.partners.indexOf(id) === -1) f.partners.push(id); });
+    vsParSeq.push(d.vsPar);
+    var complete = true, diffs = [];
+    for (var h = 0; h < d.holes; h++) {
+      var ft = holeFacts(r, course, h);
+      diffs.push(ft.diff);
+      if (ft.diff === null) complete = false;
+      if (ft.penalties !== null && ft.penalties > 0 && ft.diff !== null && ft.diff <= 0) f.sparrow = true;
+      if (ft.fairway !== "hit" && ft.gir === false && ft.diff !== null && ft.diff <= -1) f.spider = true;
+    }
+    if (d.holes === 18 && complete) f.count18++;
+    if (d.holes === 18 && d.dist.par >= 5) f.pars5 = true;
+    if (d.holes === 18 && d.dist.par >= 7) f.pars7 = true;
+    if (d.holes === 18 && d.dist.par >= 9) f.pars9 = true;
+    var bR = d.dist.birdie + d.dist.eagle + d.dist.albatros;
+    if (bR >= 3) f.birdie3 = true;
+    if (d.holes === 18 && bR >= 3) f.zelda = true;
+    if ((d.dist.eagle + d.dist.albatros) >= 1 && bR >= 3) f.gandalf = true;
+    if (d.dist.double >= 5) f.dbl5 = true;
+    if (d.dist.double >= 3) f.dbl3 = true;
+    if (d.dist.triple === 0 && complete) f.noTriple = true;
+    if (d.holes === 18 && complete && d.dist.triple >= 1) f.resi = true;
+    if (d.holes === 18 && complete && d.dist.double + d.dist.triple === 0) f.ironMan = true;
+    if (d.holes === 18 && d.girHoles >= 14 && 100 * d.gir / d.girHoles >= 70) f.gir70 = true;
+    if (d.firEligible >= 6 && d.firHit + d.firLeft + d.firRight >= 6 && 100 * d.firHit / (d.firHit + d.firLeft + d.firRight) >= 70) f.fir70 = true;
+    if (cons(diffs, 3, function (x) { return x === 0; })) f.pars3cons = true;
+    if (cons(diffs, 4, function (x) { return x === 0; })) f.pars4cons = true;
+    if (cons(diffs, 3, function (x) { return x <= -1; })) f.birdie3cons = true;
+    if (diffs.length && diffs[0] !== null && diffs[0] >= 2 && cons(diffs.slice(1), 3, function (x) { return x === 0; })) f.mask = true;
+    var nD = diffs.length;
+    if (nD >= 3 && diffs[nD - 1] !== null && diffs[nD - 1] <= -1 && diffs[nD - 2] !== null && diffs[nD - 2] <= -1 && diffs[nD - 3] !== null && diffs[nD - 3] <= -1) f.champTurbo = true;
+  });
+  Object.keys(f.byYear).forEach(function (y) { if (f.byYear[y] > f.maxYear) f.maxYear = f.byYear[y]; });
+  Object.keys(f.byWeek).forEach(function (w) { if (f.byWeek[w] > f.maxWeek) f.maxWeek = f.byWeek[w]; });
+  /* Rocky & Terminator : séquences chronologiques */
+  if (vsParSeq.length >= 3) {
+    for (var i = 2; i < vsParSeq.length; i++) if (vsParSeq[i] < vsParSeq[i - 1] && vsParSeq[i - 1] < vsParSeq[i - 2]) f.rocky = true;
+  }
+  if (vsParSeq.length >= 4 && ag.count) {
+    var avg = ag.avgVsPar;
+    for (var j = 3; j < vsParSeq.length; j++) {
+      if (vsParSeq[j - 1] > avg && vsParSeq[j - 2] > avg && vsParSeq[j - 3] > avg) f.terminator = true;
+    }
+  }
+  /* Match-play : victoires, adversaires battus, 5 Up, défaites après avoir mené */
+  var beaten = [];
+  rs.filter(function (r) { return r.type === "matchplay" && r.oppScores; }).forEach(function (r) {
+    var course = courseById(r.courseId);
+    if (!course) return;
+    var res = matchResult(r.scores, r.oppScores, course);
+    var w = 0, l = 0, maxLead = 0;
+    for (var h = 0; h < r.scores.length; h++) {
+      var a = r.scores[h], b = r.oppScores[h];
+      if (!a || !b) continue;
+      if (a < b) w++; else if (b < a) l++;
+      if (w - l >= 5) f.up5 = true;
+      if (w - l > maxLead) maxLead = w - l;
+    }
+    if (res.win === true) { if (r.oppId && beaten.indexOf(r.oppId) === -1) beaten.push(r.oppId); }
+    else if (res.win === false && maxLead > 0) f.lostAfterLead++;
+  });
+  f.beaten = beaten.length;
+  /* Pole Position : n°1 du classement entre amis ou d'une de ses catégories */
+  try {
+    if (typeof rankRowsFor === "function") {
+      ["points", "fir-month", "gir-season", "progress", "regular", "putts1", "penalties"].forEach(function (cat) {
+        var rows = rankRowsFor(cat);
+        if (rows.length > 1 && rows[0].player && rows[0].player.id === state.me) f.pole = true;
+      });
+    }
+  } catch (e) {}
+  try { var meP = playerById(state.me); f.refusals = (meP && meP.refusals) || 0; } catch (e) {}
+  return f;
+}
+
+/* Badges Cinéma & Jeux vidéo acquis */
+function popEarnedKeys(allRounds) {
+  var f = popContext(allRounds);
+  var keys = [];
+  POP_BADGES.forEach(function (b) { var ok = false; try { ok = !!b.test(f); } catch (e) { ok = false; } if (ok) keys.push(b.key); });
+  return keys;
+}
+
 function progressEarnedKeys(allRounds) {
   var keys = [];
   var fw = collectionEarned(allRounds, FAIRWAY_LADDER, "fir");
@@ -854,6 +1049,7 @@ function progressEarnedKeys(allRounds) {
   for (var c = 0; c <= compT; c++) keys.push({ key: "competiteur-" + c, tier: c, collection: "competiteur" });
   clubEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "club-" + k, collection: "club" }); });
   legendsEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "legende-" + k, collection: "legende" }); });
+  popEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "pop-" + k, collection: "pop" }); });
   return keys;
 }
 /* Nom lisible d'un badge de progression (clé) */
@@ -868,5 +1064,6 @@ function progressBadgeInfo(k) {
   if (p[0] === "competiteur") { var lvC = Number(p[1]); return { emoji: TIERS[lvC].emoji, name: COMPETITEUR_LADDER[lvC].name, sub: "Collection Compétiteur · " + COMPETITEUR_LADDER[lvC].n + " compétition" + (COMPETITEUR_LADDER[lvC].n > 1 ? "s" : "") + " jouée" + (COMPETITEUR_LADDER[lvC].n > 1 ? "s" : "") }; }
   if (p[0] === "club") { var cb = CLUB_BADGES.filter(function (x) { return x.key === p[1]; })[0]; return cb ? { emoji: cb.emoji, name: cb.name, sub: "Collection Ambiance Club · " + cb.desc } : { emoji: "🎉", name: k, sub: "" }; }
   if (p[0] === "legende") { var lg = LEGENDS.filter(function (x) { return x.key === k.slice(8); })[0]; return lg ? { emoji: lg.emoji, name: lg.name, sub: lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond } : { emoji: "", name: k, sub: "" }; }
+  if (p[0] === "pop") { var pb2 = POP_BADGES.filter(function (x) { return x.key === k.slice(4); })[0]; return pb2 ? { emoji: pb2.emoji, name: pb2.name, sub: pb2.film + " \u00b7 " + pb2.cond } : { emoji: "🎬", name: k, sub: "" }; }
   return { emoji: "🏅", name: k, sub: "" };
 }

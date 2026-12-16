@@ -1641,6 +1641,13 @@ function viewTrophies() {
     html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="legende" data-key="' + lg.key + '" data-tip="' + esc(lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond) + '"><span class="tb-emoji">' + lg.emoji + '</span><span class="tb-name">' + esc(lg.name) + "</span></button>";
   });
   html += "</div>";
+  var popEarned = popEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">Cinéma & Jeux vidéo (' + popEarned.length + "/" + POP_BADGES.length + ')</div><div class="trophy-grid">';
+  POP_BADGES.forEach(function (b) {
+    var got = popEarned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys["pop-" + b.key]);
+    html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="pop" data-key="' + b.key + '" data-tip="' + esc(b.film + " — " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+  });
+  html += "</div>";
 html += "</div>";
   return html;
 }
@@ -3019,7 +3026,9 @@ document.addEventListener("click", function (e) {
     saveState(); render(); toast("📅 Partie confirmée !");
   }
   else if (action === "invite-decline") {
+    var ivD = state.invites.filter(function (x) { return x.id === id; })[0];
     state.invites.forEach(function (inv) { if (inv.id === id) inv.status = "declined"; });
+    if (ivD && ivD.fromId && ivD.fromId !== state.me) { var ivP = playerById(ivD.fromId); if (ivP) ivP.refusals = (ivP.refusals || 0) + 1; }
     saveState(); render(); toast("Invitation refusée");
   }
   else if (action === "challenge-accept") {
@@ -3027,7 +3036,9 @@ document.addEventListener("click", function (e) {
     saveState(); render(); toast("⚔️ Défi accepté, bonne chance !");
   }
   else if (action === "challenge-decline") {
+    var cD = state.challenges.filter(function (x) { return x.id === id; })[0];
     state.challenges.forEach(function (c) { if (c.id === id) c.status = "declined"; });
+    if (cD && cD.fromId && cD.fromId !== state.me) { var cDP = playerById(cD.fromId); if (cDP) cDP.refusals = (cDP.refusals || 0) + 1; }
     saveState(); render(); toast("Défi refusé");
   }
 
@@ -3395,7 +3406,7 @@ document.addEventListener("click", function (e) {
   else if (action === "badge-feature") {
     var meF = playerById(state.me);
     var bk = el.dataset.key;
-    var isProgKey = /^(fairway|gir|month|season|prog|machine|competiteur|club|legende)-/.test(bk);
+    var isProgKey = /^(fairway|gir|month|season|prog|machine|competiteur|club|legende|pop)-/.test(bk);
     if (isProgKey && !(state.progressKeys && state.progressKeys[bk])) { toast("Ce badge n'est pas encore obtenu"); return; }
     meF.featuredBadge = meF.featuredBadge === bk ? null : bk;
     saveState(); render(); toast(meF.featuredBadge ? "Badge affiché à côté de ton pseudo ★" : "Badge retiré de ton pseudo");
@@ -3421,6 +3432,7 @@ document.addEventListener("click", function (e) {
     var biInfo = null;
     if (biKind === "merite") { var biB = BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biB) biInfo = { emoji: biB.emoji, name: biB.name, desc: biB.desc }; }
     else if (biKind === "legende") { var biL = LEGENDS.filter(function (x) { return x.key === biKey; })[0]; if (biL) biInfo = { emoji: biL.emoji, name: biL.name, desc: biL.player + " (" + biL.years + ") \u00b7 " + biL.country + " \u00b7 " + biL.majors + " majeurs. " + biL.bio + " Pour le d\u00e9crocher : " + biL.cond }; }
+    else if (biKind === "pop") { var biC = POP_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biC) biInfo = { emoji: biC.emoji, name: biC.name, desc: biC.film + " — " + biC.cond }; }
     else { var biP = progressBadgeInfo(biKey); biInfo = { emoji: biP.emoji, name: biP.name, desc: biP.sub }; }
     if (biInfo) openModal('<div class="sheet-title">' + biInfo.emoji + " " + esc(biInfo.name) + '</div><p class="player-sub" style="margin:0 4px 14px;line-height:1.6">' + esc(biInfo.desc || "") + '</p><button class="btn btn-primary btn-block" data-action="close-modal">Fermer</button>');
   }
@@ -3856,6 +3868,20 @@ function clubCardHtml(roundsScope) {
 }
 
 /* Carte Collection L\u00e9gendes du Golf : 30 badges honorant les plus grands champions */
+/* Carte Collection Cinéma & Jeux vidéo : badges pop culture */
+function popCardHtml(roundsScope) {
+  var earned = popEarnedKeys(roundsScope);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">🎬 Cinéma &amp; Jeux vidéo<span class="card-hint">' + earned.length + " / " + POP_BADGES.length + "</span></div>";
+  html += '<div class="player-sub">Un badge par film ou jeu culte, à débloquer sur le green : exploits rares, séries, exploration, matchs… Appuie sur un badge pour lire sa condition (aussi dans l\u2019Armoire à trophées).</div>';
+  html += '<div class="trophy-grid" style="margin-top:8px">';
+  POP_BADGES.forEach(function (b) {
+    var got = earned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys["pop-" + b.key]);
+    html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="pop" data-key="' + b.key + '" data-tip="' + esc(b.film + " — " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+  });
+  html += "</div></div>";
+  return html;
+}
+
 function legendsCardHtml(roundsScope) {
   var earned = legendsEarnedKeys(roundsScope);
   var html = '<div class="card" style="margin-bottom:12px"><div class="card-title"> L\u00e9gendes du Golf<span class="card-hint">' + earned.length + " / " + LEGENDS.length + '</span></div>';
@@ -4052,6 +4078,7 @@ function profilProgressionHtml(myRoundsAll) {
   html += competiteurCardHtml(myRoundsAll);
   html += clubCardHtml(myRoundsAll);
   html += legendsCardHtml(myRoundsAll);
+  html += popCardHtml(myRoundsAll);
   return html;
 }
 

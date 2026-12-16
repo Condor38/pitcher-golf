@@ -1369,3 +1369,6 @@ html, body {
 .champ-vals { display: flex; gap: 16px; text-align: right; flex-shrink: 0; }
 .champ-vals .cv b { display: block; font-size: 15px; color: var(--ink); }
 .champ-vals .cv small { font-size: 9.5px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Badges L\u00e9gendes du Golf non acquis : gris\u00e9s mais visibles (infobulle au survol) */
+.t-badge.locked { opacity: .35; filter: grayscale(.7); }

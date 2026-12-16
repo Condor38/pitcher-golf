@@ -425,12 +425,12 @@ function compareWithPros(ag, level) {
 /* ==================== GAMIFICATION : collections, saisons, progression ==================== */
 
 var TIERS = [
-  { key: "bois", name: "Bois", emoji: "\U0001fab5" },
+  { key: "bois", name: "Bois", emoji: "蝹" },
   { key: "fer", name: "Fer", emoji: "\u2699\ufe0f" },
-  { key: "bronze", name: "Bronze", emoji: "\U0001f949" },
-  { key: "argent", name: "Argent", emoji: "\U0001f948" },
-  { key: "or", name: "Or", emoji: "\U0001f947" },
-  { key: "platine", name: "Platine", emoji: "\U0001f48e" },
+  { key: "bronze", name: "Bronze", emoji: "雷" },
+  { key: "argent", name: "Argent", emoji: "賂" },
+  { key: "or", name: "Or", emoji: "磊" },
+  { key: "platine", name: "Platine", emoji: "" },
 ];
 
 var FAIRWAY_LADDER = [
@@ -460,9 +460,9 @@ var MACHINE_LADDER = [
 ];
 
 var SEASONS = {
-  printemps: { name: "Printemps", emoji: "\U0001f338", fairway: "Le R\u00e9veil du Golfeur", gir: "Le Jardinier des Greens" },
+  printemps: { name: "Printemps", emoji: "", fairway: "Le R\u00e9veil du Golfeur", gir: "Le Jardinier des Greens" },
   \u00e9t\u00e9: { name: "\u00c9t\u00e9", emoji: "\u2600\ufe0f", fairway: "Le Roi des Fairways", gir: "Le Soleil des Greens" },
-  automne: { name: "Automne", emoji: "\U0001f342", fairway: "Le Chasseur de Greens", gir: "La Moisson des Greens" },
+  automne: { name: "Automne", emoji: "", fairway: "Le Chasseur de Greens", gir: "La Moisson des Greens" },
   hiver: { name: "Hiver", emoji: "\u2744\ufe0f", fairway: "Le Survivant du Golf", gir: "Le Gladiateur du Froid" },
 };
 function seasonOfDate(ts) {
@@ -726,6 +726,114 @@ function clubEarnedKeys(allRounds) {
 
 
 /* ---------- Clés de badges acquis définitivement ---------- */
+/* ==================== COLLECTION LÉGENDES DU GOLF ====================
+   30 badges, un par champion de l'histoire : chaque badge est attribué selon la
+   caractéristique qui a marqué le joueur (précision, créativité, puissance,
+   régularité, putting, longévité...). L'infobulle de chaque badge raconte le champion. */
+var LEGENDS = [
+  { key: "nicklaus", name: "L'Ours d'Or", player: "Jack Nicklaus", emoji: "", country: "\u00c9tats-Unis", years: "1940", majors: 18, bio: "Recordman de majeurs (18). Sang-froid, strat\u00e9gie et patience d'orf\u00e8vre.", cond: "Jouer 18 parties avec carte de score", test: function (f) { return f.count >= 18; } },
+  { key: "woods", name: "Le Tigre", player: "Tiger Woods", emoji: "", country: "\u00c9tats-Unis", years: "1975", majors: 15, bio: "82 victoires sur le PGA Tour, domination totale \u00e0 son apog\u00e9e.", cond: "Cumuler 15 birdies ou mieux", test: function (f) { return f.birdies >= 15; } },
+  { key: "hogan", name: "The Hawk", player: "Ben Hogan", emoji: "礪", country: "\u00c9tats-Unis", years: "1912\u20131997", majors: 9, bio: "Pr\u00e9cision mythique ; 6 de ses 9 majeurs gagn\u00e9s apr\u00e8s son grave accident.", cond: "9 cartes avec 50 % de fairways ou plus", test: function (f) { return f.fir50 >= 9; } },
+  { key: "snead", name: "Slammin' Sammy", player: "Sam Snead", emoji: "廉", country: "\u00c9tats-Unis", years: "1912\u20132002", majors: 7, bio: "82 victoires sur le PGA Tour (record cod\u00e9tenu) et le swing le plus fluide de l'histoire.", cond: "Jouer sur 6 mois diff\u00e9rents", test: function (f) { return f.months.length >= 6; } },
+  { key: "jones", name: "L'Amateur \u00c9l\u00e9gant", player: "Bobby Jones", emoji: "", country: "\u00c9tats-Unis", years: "1902\u20131971", majors: 13, bio: "Grand Chelem calendaire 1930 (\u00e8re amateur), cofondateur d'Augusta et du Masters.", cond: "Une carte avec birdie, par, bogey et double bogey : le chelem des scores", test: function (f) { return f.chelem; } },
+  { key: "palmer", name: "The King", player: "Arnold Palmer", emoji: "", country: "\u00c9tats-Unis", years: "1929\u20132016", majors: 7, bio: "L'ic\u00f4ne populaire qui a fait aimer le golf, audacieux et charismatique (Arnie's Army).", cond: "5 birdies ou mieux dans une m\u00eame partie", test: function (f) { return f.maxBirdies >= 5; } },
+  { key: "player", name: "Le Ma\u00eetre du Bunker", player: "Gary Player", emoji: "画", country: "Afrique du Sud", years: "1935", majors: 9, bio: "Le Black Knight : discipline, forme physique et sorties de bunker l\u00e9gendaires.", cond: "5 pars ou mieux apr\u00e8s un bunker", test: function (f) { return f.bunkerSaves >= 5; } },
+  { key: "hagen", name: "Sir Walter", player: "Walter Hagen", emoji: "", country: "\u00c9tats-Unis", years: "1892\u20131969", majors: 11, bio: "5 PGA Championship, showman qui a impos\u00e9 le statut du golfeur professionnel.", cond: "Jouer 11 matchs en match-play", test: function (f) { return f.matchCount >= 11; } },
+  { key: "watson", name: "Le Marin des Links", player: "Tom Watson", emoji: "\u2693", country: "\u00c9tats-Unis", years: "1949", majors: 8, bio: "5 Open britannique, t\u00e9nacit\u00e9 et ma\u00eetrise sur les links balay\u00e9s par le vent.", cond: "8 cartes avec 33 putts ou moins", test: function (f) { return f.putts33 >= 8; } },
+  { key: "sarazen", name: "L'Albatros d'Augusta", player: "Gene Sarazen", emoji: "\u26f3", country: "\u00c9tats-Unis", years: "1902\u20131999", majors: 7, bio: "Grand Chelem de carri\u00e8re ; inventeur du sand wedge moderne.", cond: "Un eagle ou albatros sur un par 5", test: function (f) { return f.eagleP5; } },
+  { key: "vardon", name: "La Prise Vardon", player: "Harry Vardon", emoji: "\u270d\ufe0f", country: "Jersey", years: "1870\u20131937", majors: 7, bio: "6 Open britannique (record) ; sa prise de club porte encore son nom.", cond: "6 cartes sans triple bogey ni pire", test: function (f) { return f.noTriple >= 6; } },
+  { key: "mcilroy", name: "Rors", player: "Rory McIlroy", emoji: "", country: "Irlande du Nord", years: "1989", majors: 6, bio: "Grand Chelem de carri\u00e8re, puissance au d\u00e9part et jeu offensif.", cond: "Cumuler 4 eagles ou mieux", test: function (f) { return f.eagles >= 4; } },
+  { key: "mickelson", name: "Lefty", player: "Phil Mickelson", emoji: "\ufe0f", country: "\u00c9tats-Unis", years: "1970", majors: 6, bio: "3 Masters, imagination et wedges spectaculaires autour des greens.", cond: "3 pars sauv\u00e9s (scrambling) dans une m\u00eame partie", test: function (f) { return f.scr3; } },
+  { key: "ballesteros", name: "Seve", player: "Seve Ballesteros", emoji: "", country: "Espagne", years: "1957\u20132011", majors: 5, bio: "L'inventif champion espagnol, h\u00e9ros du renouveau de la Ryder Cup europ\u00e9enne.", cond: "5 pars ou mieux apr\u00e8s une p\u00e9nalit\u00e9", test: function (f) { return f.penSaves >= 5; } },
+  { key: "braid", name: "L'Architecte", player: "James Braid", emoji: "", country: "\u00c9cosse", years: "1870\u20131950", majors: 5, bio: "5 Open britannique, puis grand architecte de parcours.", cond: "Cr\u00e9er 3 parcours personnalis\u00e9s", test: function (f) { return f.customCourses >= 3; } },
+  { key: "koepka", name: "Le Sp\u00e9cialiste", player: "Brooks Koepka", emoji: "", country: "\u00c9tats-Unis", years: "1990", majors: 5, bio: "Monte en puissance sur les grands tournois : sp\u00e9cialiste des majeurs.", cond: "5 comp\u00e9titions avec 30 points Stableford ou plus", test: function (f) { return f.comp30 >= 5; } },
+  { key: "nelson", name: "Lord Byron", player: "Byron Nelson", emoji: "", country: "\u00c9tats-Unis", years: "1912\u20132006", majors: 5, bio: "Saison 1945 : 18 victoires, un record de r\u00e9gularit\u00e9 in\u00e9gal\u00e9.", cond: "18 parties dans une m\u00eame ann\u00e9e", test: function (f) { return f.maxYear >= 18; } },
+  { key: "trevino", name: "The Merry Mex", player: "Lee Trevino", emoji: "", country: "\u00c9tats-Unis", years: "1939", majors: 6, bio: "Autodidacte plein d'humour, ma\u00eetre absolu du coup en fade.", cond: "6 cartes avec 60 % de fairways ou plus", test: function (f) { return f.fir60 >= 6; } },
+  { key: "faldo", name: "Le M\u00e9tronome", player: "Nick Faldo", emoji: "\u23f1\ufe0f", country: "Angleterre", years: "1957", majors: 6, bio: "3 Masters, 3 Open britannique : rigueur, m\u00e9thode et calme analytique.", cond: "Une carte avec 14 trous au par ou mieux", test: function (f) { return f.par14 >= 1; } },
+  { key: "casper", name: "Le Discret", player: "Billy Casper", emoji: "狼", country: "\u00c9tats-Unis", years: "1931\u20132015", majors: 3, bio: "51 victoires sur le PGA Tour et un putting d'\u00e9lite, sans jamais faire de bruit.", cond: "Une carte avec 30 putts ou moins", test: function (f) { return f.putts30 >= 1; } },
+  { key: "singh", name: "Le B\u00fbcheron", player: "Vijay Singh", emoji: "望", country: "Fidji", years: "1963", majors: 3, bio: "Travail acharn\u00e9, n\u00b01 mondial et carri\u00e8re qui a travers\u00e9 les g\u00e9n\u00e9rations.", cond: "Jouer sur 3 ann\u00e9es diff\u00e9rentes", test: function (f) { return f.years.length >= 3; } },
+  { key: "els", name: "The Big Easy", player: "Ernie Els", emoji: "", country: "Afrique du Sud", years: "1969", majors: 4, bio: "Le swing le plus souple du circuit, calme et puissance naturelle.", cond: "4 cartes \u00e0 36 points Stableford ou plus", test: function (f) { return f.pts36 >= 4; } },
+  { key: "norman", name: "Le Requin Blanc", player: "Greg Norman", emoji: "麗", country: "Australie", years: "1955", majors: 2, bio: "N\u00b01 mondial 331 semaines, ambitieux et agressif.", cond: "Atteindre la 1re place du classement entre amis", test: function (f) { return f.top1; } },
+  { key: "price", name: "L'Artilleur", player: "Nick Price", emoji: "\ufe0f", country: "Zimbabwe", years: "1957", majors: 3, bio: "Approches d'\u00e9lite et jeu complet au sommet des ann\u00e9es 1990.", cond: "Une carte avec 66 % de GIR ou plus", test: function (f) { return f.gir66 >= 1; } },
+  { key: "thomson", name: "Monsieur Open", player: "Peter Thomson", emoji: "\ufe0f", country: "Australie", years: "1929\u20132018", majors: 5, bio: "5 Open britannique, sp\u00e9cialiste du vent et des links c\u00f4tiers.", cond: "5 parties sur ton parcours de pr\u00e9dilection", test: function (f) { return f.maxCourse >= 5; } },
+  { key: "locke", name: "Les Mains d'Or", player: "Bobby Locke", emoji: "亂", country: "Afrique du Sud", years: "1917\u20131987", majors: 4, bio: "Le meilleur putter de son \u00e9poque : \u00ab tu drives for show, I putt for dough \u00bb.", cond: "Une carte compl\u00e8te sans three-putt", test: function (f) { return f.no3putt; } },
+  { key: "middlecoff", name: "Le Dentiste", player: "Cary Middlecoff", emoji: "醴", country: "\u00c9tats-Unis", years: "1921\u20131998", majors: 3, bio: "Dentiste devenu champion, plus de 40 victoires sur le PGA Tour.", cond: "Organiser 3 parties entre amis", test: function (f) { return f.organized >= 3; } },
+  { key: "langer", name: "La Long\u00e9vit\u00e9", player: "Bernhard Langer", emoji: "\u23f3", country: "Allemagne", years: "1957", majors: 2, bio: "2 Masters, discipline de fer et carri\u00e8re exceptionnelle sur la dur\u00e9e.", cond: "Jouer sur 5 ann\u00e9es diff\u00e9rentes", test: function (f) { return f.years.length >= 5; } },
+  { key: "johnson", name: "La D\u00e9contraction", player: "Dustin Johnson", emoji: "", country: "\u00c9tats-Unis", years: "1984", majors: 2, bio: "Longueur d\u00e9concertante et coups impossibles sans effort apparent.", cond: "Tous les par 5 jou\u00e9s au par ou mieux dans une partie", test: function (f) { return f.par5all; } },
+  { key: "scheffler", name: "Le N\u00b01", player: "Scottie Scheffler", emoji: "1\ufe0f\u20e3", country: "\u00c9tats-Unis", years: "1996", majors: 4, bio: "N\u00b01 mondial actuel, r\u00e9gularit\u00e9 et approches d'une pr\u00e9cision redoutable.", cond: "Une carte avec 72 % de GIR ou plus", test: function (f) { return f.gir72 >= 1; } },
+];
+
+/* Badges L\u00e9gendes acquis : calcul sur toutes les cartes (amical comme comp\u00e9tition) */
+function legendsEarnedKeys(allRounds) {
+  var rs = allRounds.filter(function (r) { return r.scores && !r.planned; });
+  var ag = aggregateStats(rs);
+  var f = {
+    count: rs.length, matchCount: 0, comp30: 0, pts36: 0, noTriple: 0, par14: 0,
+    birdies: ag.dist.birdie + ag.dist.eagle + ag.dist.albatros,
+    eagles: ag.dist.eagle + ag.dist.albatros,
+    fir50: 0, fir60: 0, putts33: 0, putts30: 0, gir66: 0, gir72: 0,
+    months: [], years: {}, courseRuns: {},
+    bunkerSaves: 0, penSaves: 0, organized: 0,
+    scr3: false, par5all: false, chelem: false, eagleP5: false, no3putt: false,
+    top1: false, customCourses: 0,
+  };
+  rs.forEach(function (r) {
+    if (r.type === "matchplay") f.matchCount++;
+    if (r.oppId || r.partnerId || r.opp2Id || r.p3Id || (r.players && r.players.length)) f.organized++;
+    var d = roundDetail(r);
+    if (r.type === "competition" && d.points >= 30) f.comp30++;
+    if (d.points >= 36) f.pts36++;
+    if (d.dist.triple === 0) f.noTriple++;
+    if (d.dist.par + d.dist.birdie + d.dist.eagle + d.dist.albatros >= 14) f.par14++;
+    if (d.firEligible && d.firHit + d.firLeft + d.firRight) {
+      var fp = 100 * d.firHit / (d.firHit + d.firLeft + d.firRight);
+      if (fp >= 50) f.fir50++;
+      if (fp >= 60) f.fir60++;
+    }
+    if (d.puttsHoles === d.holes && d.holes >= 9) {
+      if (d.putts <= 33) f.putts33++;
+      if (d.putts <= 30) f.putts30++;
+      var ok3 = true;
+      for (var h0 = 0; h0 < d.holes; h0++) { var f0 = holeFacts(r, d.course, h0); if (f0.putts !== null && f0.putts >= 3) ok3 = false; }
+      if (ok3) f.no3putt = true;
+    }
+    if (d.girHoles >= 9) {
+      var gp = 100 * d.gir / d.girHoles;
+      if (gp >= 66) f.gir66++;
+      if (gp >= 72) f.gir72++;
+    }
+    if (d.scrambles >= 3) f.scr3 = true;
+    var dt = new Date(r.date);
+    var mkey = dt.getMonth() + "-" + dt.getFullYear();
+    if (f.months.indexOf(mkey) === -1) f.months.push(mkey);
+    var ykey = String(dt.getFullYear());
+    f.years[ykey] = (f.years[ykey] || 0) + 1;
+    f.courseRuns[r.courseId] = (f.courseRuns[r.courseId] || 0) + 1;
+    var hasBird = false, hasPar = false, hasBogey = false, hasDbl = false, allP5 = true, anyP5 = false;
+    for (var h = 0; h < d.holes; h++) {
+      var ft = holeFacts(r, d.course, h);
+      if (ft.par === 5 && ft.diff !== null) { anyP5 = true; if (ft.diff > 0) allP5 = false; }
+      if (ft.par === 5 && ft.diff !== null && ft.diff <= -2) f.eagleP5 = true;
+      if (ft.bunkers !== null && ft.bunkers > 0 && ft.diff !== null && ft.diff <= 0) f.bunkerSaves++;
+      if (ft.penalties !== null && ft.penalties > 0 && ft.diff !== null && ft.diff <= 0) f.penSaves++;
+      if (ft.diff === null) continue;
+      if (ft.diff <= -1) hasBird = true;
+      else if (ft.diff === 0) hasPar = true;
+      else if (ft.diff === 1) hasBogey = true;
+      else if (ft.diff >= 2) hasDbl = true;
+    }
+    if (anyP5 && allP5) f.par5all = true;
+    if (hasBird && hasPar && hasBogey && hasDbl) f.chelem = true;
+  });
+  f.maxYear = 0; Object.keys(f.years).forEach(function (y) { if (f.years[y] > f.maxYear) f.maxYear = f.years[y]; });
+  f.maxCourse = 0; Object.keys(f.courseRuns).forEach(function (c) { if (f.courseRuns[c] > f.maxCourse) f.maxCourse = f.courseRuns[c]; });
+  try { var lb = leaderboard(); f.top1 = lb.length > 0 && lb[0].player && lb[0].player.id === state.me; } catch (e) { f.top1 = false; }
+  try { f.customCourses = (state.courses || []).filter(function (c) { return c.custom; }).length; } catch (e) { f.customCourses = 0; }
+  var keys = [];
+  LEGENDS.forEach(function (l) { var ok = false; try { ok = !!l.test(f); } catch (e) { ok = false; } if (ok) keys.push(l.key); });
+  return keys;
+}
+
 function progressEarnedKeys(allRounds) {
   var keys = [];
   var fw = collectionEarned(allRounds, FAIRWAY_LADDER, "fir");
@@ -745,6 +853,7 @@ function progressEarnedKeys(allRounds) {
   var compT = competiteurTier(allRounds);
   for (var c = 0; c <= compT; c++) keys.push({ key: "competiteur-" + c, tier: c, collection: "competiteur" });
   clubEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "club-" + k, collection: "club" }); });
+  legendsEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "legende-" + k, collection: "legende" }); });
   return keys;
 }
 /* Nom lisible d'un badge de progression (clé) */
@@ -758,5 +867,6 @@ function progressBadgeInfo(k) {
   if (p[0] === "machine") { var lvM = Number(p[1]); return { emoji: "🤖", name: MACHINE_LADDER[lvM].name, sub: "Les Machines du Golf \u00b7 " + MACHINE_LADDER[lvM].fir + " % fairways et " + MACHINE_LADDER[lvM].gir + " % GIR" }; }
   if (p[0] === "competiteur") { var lvC = Number(p[1]); return { emoji: TIERS[lvC].emoji, name: COMPETITEUR_LADDER[lvC].name, sub: "Collection Compétiteur · " + COMPETITEUR_LADDER[lvC].n + " compétition" + (COMPETITEUR_LADDER[lvC].n > 1 ? "s" : "") + " jouée" + (COMPETITEUR_LADDER[lvC].n > 1 ? "s" : "") }; }
   if (p[0] === "club") { var cb = CLUB_BADGES.filter(function (x) { return x.key === p[1]; })[0]; return cb ? { emoji: cb.emoji, name: cb.name, sub: "Collection Ambiance Club · " + cb.desc } : { emoji: "🎉", name: k, sub: "" }; }
+  if (p[0] === "legende") { var lg = LEGENDS.filter(function (x) { return x.key === k.slice(8); })[0]; return lg ? { emoji: lg.emoji, name: lg.name, sub: lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond } : { emoji: "", name: k, sub: "" }; }
   return { emoji: "🏅", name: k, sub: "" };
 }

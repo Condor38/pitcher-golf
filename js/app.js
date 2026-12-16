@@ -57,7 +57,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null };
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -163,9 +163,10 @@ function render() {
   else if (currentView === "round") view.innerHTML = viewRound();
   else if (currentView === "player") view.innerHTML = viewPlayer();
   else if (currentView === "trophies") view.innerHTML = viewTrophies();
+  else if (currentView === "prodossier") view.innerHTML = viewProDossier();
 
   document.querySelectorAll(".navbtn").forEach(function (b) {
-    b.classList.toggle("active", b.dataset.nav === currentView || (currentView === "trophies" && b.dataset.nav === "profil"));
+    b.classList.toggle("active", b.dataset.nav === currentView || (currentView === "trophies" && b.dataset.nav === "profil") || (currentView === "prodossier" && b.dataset.nav === "amis"));
   });
   var badge = document.getElementById("notifBadge");
   var n = unreadCount();
@@ -1259,6 +1260,58 @@ function statsProgression(ag) {
 }
 
 /* ---------- AMIS ---------- */
+/* ---------- SUIVI DE MON PRO : dossier \u00e9l\u00e8ve ---------- */
+function proNotesFor(studentId, roundId) {
+  return (state.proNotes || []).filter(function (n) {
+    return n.aboutId === studentId && (roundId === null ? !n.roundId : n.roundId === roundId);
+  }).sort(function (a, b) { return b.date - a.date; });
+}
+function noteRowHtml(n, canDel) {
+  var au = playerById(n.byId);
+  var rr = n.roundId ? state.rounds.filter(function (x) { return x.id === n.roundId; })[0] : null;
+  var crsN = rr ? courseById(rr.courseId) : null;
+  return '<div class="trophy-row"><div class="tr-main"><div class="tr-name">' + esc(au ? (au.pseudo || au.name) : "Pro") +
+    (rr ? " \u00b7 " + esc(rr.name || (crsN ? crsN.name : "Partie")) : " \u00b7 Note g\u00e9n\u00e9rale") + "</div>" +
+    '<div class="tr-sub">' + new Date(n.date).toLocaleDateString("fr-FR") + " \u00b7 " + esc(n.text) + "</div></div>" +
+    (canDel ? '<button class="tr-del" data-action="pro-note-del" data-id="' + n.id + '" title="Supprimer la note">\u2715</button>' : "") + "</div>";
+}
+function openProNoteModal(studentId, roundId) {
+  openModal('<div class="sheet-title"> Note du pro</div><div class="form-grid">' +
+    '<div class="field"><label>' + (roundId ? "Note sur cette partie" : "Note g\u00e9n\u00e9rale sur l'\u00e9l\u00e8ve") + '</label><textarea id="proNoteTxt" rows="4" placeholder="Points forts, points \u00e0 travailler, conseils\u2026"></textarea></div>' +
+    '<button class="btn btn-primary btn-lg btn-block" data-action="pro-note-save" data-round="' + (roundId || "") + '">Enregistrer la note</button></div>');
+}
+function viewProDossier() {
+  var st = playerById(uiState.proStudentId);
+  if (!st) { currentView = "amis"; uiState.proStudentId = null; return viewFriends(); }
+  var rs = state.rounds.filter(function (r) { return r.userId === st.id; }).sort(function (a, b) { return b.date - a.date; });
+  var ag = aggregateStats(rs.filter(function (r) { return r.scores && !r.planned; }));
+  var html = '<div class="backbar"><button class="btn-back" data-action="pro-dossier-back">' + ico("back") + "</button>" +
+    "<div><h2>" + esc(st.pseudo || st.name) + '</h2><div class="sub"> Dossier \u00e9l\u00e8ve \u00b7 suivi de mon pro</div></div></div>';
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Statistiques de l\u2019\u00e9l\u00e8ve<span class="card-hint">' + ag.count + " partie" + (ag.count > 1 ? "s" : "") + " avec carte</span></div>";
+  html += '<div class="dash-nums">' +
+    '<div class="dash-num"><div class="dn-v">' + (ag.count ? ag.avgPoints.toFixed(1) : "\u2014") + '</div><div class="dn-l">Points / partie</div></div>' +
+    '<div class="dash-num"><div class="dn-v">' + (ag.firPct === null ? "\u2014" : ag.firPct + "%") + '</div><div class="dn-l">Fairways</div></div>' +
+    '<div class="dash-num"><div class="dn-v">' + (ag.girPct === null ? "\u2014" : ag.girPct + "%") + '</div><div class="dn-l">Greens</div></div>' +
+    '<div class="dash-num"><div class="dn-v">' + (ag.puttsPerHole === null ? "\u2014" : ag.puttsPerHole.toFixed(2)) + '</div><div class="dn-l">Putts / trou</div></div></div>';
+  var gNotes = proNotesFor(st.id, null);
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Notes g\u00e9n\u00e9rales</div>';
+  if (!gNotes.length) html += '<div class="player-sub">Aucune note g\u00e9n\u00e9rale pour le moment.</div>';
+  gNotes.forEach(function (n) { html += noteRowHtml(n, n.byId === state.me); });
+  html += '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="pro-note-open" data-id="all">+ Ajouter une note g\u00e9n\u00e9rale</button></div>';
+  html += '<div class="card"><div class="card-title">Cartes de score<span class="card-hint">' + rs.length + " partie" + (rs.length > 1 ? "s" : "") + '</span></div>';
+  if (!rs.length) html += '<div class="player-sub">Ton \u00e9l\u00e8ve n\u2019a pas encore de partie enregistr\u00e9e.</div>';
+  rs.forEach(function (r) {
+    var crsD = courseById(r.courseId);
+    var sD = r.scores ? roundSummary(r) : null;
+    html += '<div class="trophy-row"><div class="tr-main"><div class="tr-name">' + esc(r.name || (crsD ? crsD.name : "Partie")) + "</div>" +
+      '<div class="tr-sub">' + new Date(r.date).toLocaleDateString("fr-FR") + " \u00b7 " + roundTypeLabel(r) + (sD ? " \u00b7 brut " + sD.gross + " \u00b7 " + sD.points + " pts" : " \u00b7 sans carte") + "</div></div>" +
+      (r.scores ? '<button class="btn btn-ghost btn-sm" data-action="pro-note-open" data-id="' + r.id + '"> Noter</button>' : "") + "</div>";
+    proNotesFor(st.id, r.id).forEach(function (n) { html += noteRowHtml(n, n.byId === state.me); });
+  });
+  html += "</div>";
+  return html;
+}
+
 function viewFriends() {
   var q = uiState.friendsQuery.toLowerCase();
   var html = '<div class="hello"><h1>Amis</h1><p>Ta communauté Pitcher</p></div>';
@@ -1282,6 +1335,19 @@ function viewFriends() {
         '<button class="iconbtn" title="Demander une partie" data-action="friend-partie" data-id="' + p.id + '">' + ico("calendar") + "</button>" +
         '<button class="iconbtn gold" title="Défier en match-play" data-action="friend-defi" data-id="' + p.id + '">' + ico("swords") + "</button>" +
         "</div></div>";
+    });
+    html += "</div>";
+  }
+
+  var proStudents = (state.players || []).filter(function (p) { return p && p.proStudents && p.proStudents.indexOf(state.me) !== -1; });
+  if (proStudents.length) {
+    html += sectionTitle(" Suivi de mes \u00e9l\u00e8ves");
+    html += '<div class="card list-card">';
+    proStudents.forEach(function (st, i) {
+      if (i) html += '<div class="divider"></div>';
+      html += '<div class="friend-card">' + avatarHtml(st, "sm") +
+        '<div class="friend-info"><div class="player-name">' + esc(st.pseudo || st.name) + '</div><div class="player-sub">Ton \u00e9l\u00e8ve \u00b7 toutes ses cartes et stats ouvertes</div></div>' +
+        '<div class="friend-actions"><button class="btn btn-ghost btn-sm" data-action="pro-dossier-open" data-id="' + st.id + '">Dossier \u203a</button></div></div>';
     });
     html += "</div>";
   }
@@ -1318,6 +1384,14 @@ function viewProfil() {
   html += '<div class="actions-row" style="margin:0 0 14px">' +
     '<button class="btn btn-ghost btn-block" data-action="edit-profile">' + ico("user") + " Modifier le profil</button></div>";
   html += '<div class="actions-row" style="margin:0 0 14px"><button class="btn btn-ghost btn-block" data-action="trophies-open">🏆 Armoire à trophées</button></div>';
+  var myNotes = (state.proNotes || []).filter(function (n) { return n.aboutId === state.me; }).sort(function (a, b) { return b.date - a.date; });
+  if (myNotes.length) {
+    html += sectionTitle(" Notes de mon pro");
+    html += '<div class="card list-card">';
+    myNotes.slice(0, 6).forEach(function (n) { html += noteRowHtml(n, false); });
+    html += "</div>";
+  }
+
 
   if (state.auth && state.auth.mode === "account") {
     html += '<div style="margin:0 2px 14px"><button class="btn btn-danger btn-sm" data-action="auth-logout">Se déconnecter</button></div>';
@@ -1362,6 +1436,18 @@ function viewProfil() {
       "</div></div>";
   });
   html += '</div><button class="btn btn-ghost btn-block" style="margin-top:10px;margin-bottom:6px" data-action="add-course">＋ Ajouter un parcours</button>';
+
+  html += sectionTitle(" Suivi de mon pro");
+  html += '<div class="card"><div class="player-sub" style="margin-bottom:8px">D\u00e9signe un ou plusieurs pros de confiance : ils peuvent voir la totalit\u00e9 de tes cartes et statistiques, et laisser des notes sur ton profil et sur chaque partie (points forts, points \u00e0 travailler\u2026).</div>';
+  state.friendIds.forEach(function (fid) {
+    var fp = playerById(fid);
+    if (!fp) return;
+    var on = (state.proVis || []).indexOf(fid) !== -1;
+    html += '<div class="player-row ' + (on ? "selected" : "") + '" data-action="pro-toggle" data-id="' + fid + '">' + avatarHtml(fp, "sm") +
+      '<div class="player-who"><div class="player-name">' + esc(fp.pseudo || fp.name) + (fp.isPro ? ' <span class="pro-badge">PRO</span>' : "") + '</div><div class="player-sub">' + (on ? "Pro activ\u00e9 \u00b7 acc\u00e8s \u00e0 tes cartes et stats" : "Activer le suivi") + '</div></div>' +
+      '<div class="check">' + ico("check") + "</div></div>";
+  });
+  html += "</div>";
 
   var defType = (state.settings && state.settings.defaultType) || "amical";
   var typeLabels = { amical: "Amical", competition: "Compétition", matchplay: "Match-play" };
@@ -1548,7 +1634,14 @@ function viewTrophies() {
     });
     html += "</div>";
   }
+    var legEarned = legendsEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">L\u00e9gendes du Golf (' + legEarned.length + "/" + LEGENDS.length + ')</div><div class="trophy-grid">';
+  LEGENDS.forEach(function (lg) {
+    var got = legEarned.indexOf(lg.key) !== -1 || !!(state.progressKeys && state.progressKeys["legende-" + lg.key]);
+    html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="legende" data-key="' + lg.key + '" data-tip="' + esc(lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond) + '"><span class="tb-emoji">' + lg.emoji + '</span><span class="tb-name">' + esc(lg.name) + "</span></button>";
+  });
   html += "</div>";
+html += "</div>";
   return html;
 }
 
@@ -1565,6 +1658,10 @@ function viewRound() {
 
   var html = '<div class="backbar"><button class="btn-back" data-action="round-back">' + ico("back") + "</button>" +
     '<div><h2>' + esc(r.name || course.name) + '</h2><div class="sub">' + typeLabel + " · " + when + (r.name ? " · " + esc(course.name) : "") + "</div></div></div>";
+  proNotesFor(r.userId, r.id).forEach(function (n) {
+    var au = playerById(n.byId);
+    html += '<div class="card" style="margin-bottom:12px;border-left:3px solid var(--gold)"><div class="card-title"> Note de mon pro</div><div class="player-sub" style="line-height:1.6">' + esc(au ? au.name : "Pro") + " \u00b7 " + new Date(n.date).toLocaleDateString("fr-FR") + "<br>" + esc(n.text) + "</div></div>";
+  });
 
   /* Parties sans carte de score (amicale sans carte, résultat de match rapide) */
   if (!r.scores) {
@@ -3298,7 +3395,7 @@ document.addEventListener("click", function (e) {
   else if (action === "badge-feature") {
     var meF = playerById(state.me);
     var bk = el.dataset.key;
-    var isProgKey = /^(fairway|gir|month|season|prog|machine|competiteur|club)-/.test(bk);
+    var isProgKey = /^(fairway|gir|month|season|prog|machine|competiteur|club|legende)-/.test(bk);
     if (isProgKey && !(state.progressKeys && state.progressKeys[bk])) { toast("Ce badge n'est pas encore obtenu"); return; }
     meF.featuredBadge = meF.featuredBadge === bk ? null : bk;
     saveState(); render(); toast(meF.featuredBadge ? "Badge affiché à côté de ton pseudo ★" : "Badge retiré de ton pseudo");
@@ -3323,6 +3420,7 @@ document.addEventListener("click", function (e) {
     var biKind = el.dataset.kind, biKey = el.dataset.key;
     var biInfo = null;
     if (biKind === "merite") { var biB = BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biB) biInfo = { emoji: biB.emoji, name: biB.name, desc: biB.desc }; }
+    else if (biKind === "legende") { var biL = LEGENDS.filter(function (x) { return x.key === biKey; })[0]; if (biL) biInfo = { emoji: biL.emoji, name: biL.name, desc: biL.player + " (" + biL.years + ") \u00b7 " + biL.country + " \u00b7 " + biL.majors + " majeurs. " + biL.bio + " Pour le d\u00e9crocher : " + biL.cond }; }
     else { var biP = progressBadgeInfo(biKey); biInfo = { emoji: biP.emoji, name: biP.name, desc: biP.sub }; }
     if (biInfo) openModal('<div class="sheet-title">' + biInfo.emoji + " " + esc(biInfo.name) + '</div><p class="player-sub" style="margin:0 4px 14px;line-height:1.6">' + esc(biInfo.desc || "") + '</p><button class="btn btn-primary btn-block" data-action="close-modal">Fermer</button>');
   }
@@ -3424,6 +3522,37 @@ document.addEventListener("click", function (e) {
     var cRem = state.champs.filter(function (x) { return x.id === uiState.champId; })[0];
     if (rRem && cRem && rRem.champId === cRem.id) { rRem.champId = null; saveState(); }
     render(); toast("Carte retirée du championnat");
+  }
+  else if (action === "pro-toggle") {
+    if (!state.proVis) state.proVis = [];
+    var ptId = el.dataset.id;
+    var ptP = playerById(ptId);
+    var wasOn = state.proVis.indexOf(ptId) !== -1;
+    if (wasOn) state.proVis = state.proVis.filter(function (x) { return x !== ptId; });
+    else state.proVis.push(ptId);
+    if (ptP) {
+      if (!ptP.proStudents) ptP.proStudents = [];
+      if (wasOn) ptP.proStudents = ptP.proStudents.filter(function (x) { return x !== state.me; });
+      else if (ptP.proStudents.indexOf(state.me) === -1) ptP.proStudents.push(state.me);
+    }
+    saveState();
+    notify("", wasOn ? "Suivi d\u00e9sactiv\u00e9 : <b>" + esc(ptP ? ptP.name : "") + "</b> n'est plus ton pro." : "<b>" + esc(ptP ? ptP.name : "") + "</b> est maintenant ton pro  : il voit toutes tes cartes et statistiques et peut t'envoyer des notes.", "info");
+    render(); toast(wasOn ? "Suivi d\u00e9sactiv\u00e9" : "Suivi activ\u00e9 ");
+  }
+  else if (action === "pro-dossier-open") { uiState.proStudentId = el.dataset.id; currentView = "prodossier"; render(); }
+  else if (action === "pro-dossier-back") { uiState.proStudentId = null; currentView = "amis"; render(); }
+  else if (action === "pro-note-open") { openProNoteModal(uiState.proStudentId, el.dataset.id && el.dataset.id !== "all" ? el.dataset.id : null); }
+  else if (action === "pro-note-save") {
+    var pnTxt = (document.getElementById("proNoteTxt").value || "").trim();
+    if (!pnTxt || !uiState.proStudentId) { toast("\u00c9cris d'abord une note"); return; }
+    if (!state.proNotes) state.proNotes = [];
+    state.proNotes.unshift({ id: uid("n"), byId: state.me, aboutId: uiState.proStudentId, roundId: el.dataset.round || null, text: pnTxt, date: Date.now() });
+    saveState(); closeModal(); render(); toast("Note enregistr\u00e9e ");
+  }
+  else if (action === "pro-note-del") {
+    var pnDel = (state.proNotes || []).filter(function (n) { return n.id === el.dataset.id; })[0];
+    if (pnDel && pnDel.byId === state.me) { state.proNotes = state.proNotes.filter(function (n) { return n.id !== el.dataset.id; }); saveState(); }
+    render();
   }
 });
 
@@ -3726,6 +3855,20 @@ function clubCardHtml(roundsScope) {
   return html;
 }
 
+/* Carte Collection L\u00e9gendes du Golf : 30 badges honorant les plus grands champions */
+function legendsCardHtml(roundsScope) {
+  var earned = legendsEarnedKeys(roundsScope);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title"> L\u00e9gendes du Golf<span class="card-hint">' + earned.length + " / " + LEGENDS.length + '</span></div>';
+  html += '<div class="player-sub">Un badge par champion de l\u2019histoire, attribu\u00e9 selon sa caract\u00e9ristique : pr\u00e9cision, cr\u00e9ativit\u00e9, puissance, r\u00e9gularit\u00e9\u2026 Survole ou appuie sur un badge pour lire sa fiche (aussi dans l\u2019Armoire \u00e0 troph\u00e9es).</div>';
+  html += '<div class="trophy-grid" style="margin-top:8px">';
+  LEGENDS.forEach(function (lg) {
+    var got = earned.indexOf(lg.key) !== -1 || !!(state.progressKeys && state.progressKeys["legende-" + lg.key]);
+    html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="legende" data-key="' + lg.key + '" data-tip="' + esc(lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond) + '"><span class="tb-emoji">' + lg.emoji + '</span><span class="tb-name">' + esc(lg.name) + "</span></button>";
+  });
+  html += "</div></div>";
+  return html;
+}
+
 /* Années avec des parties, plus récente d'abord (année courante toujours proposée) */
 function myRoundsYears(myRoundsAll) {
   var years = [];
@@ -3908,6 +4051,7 @@ function profilProgressionHtml(myRoundsAll) {
   html += machinesCardHtml(ry, isCurYear);
   html += competiteurCardHtml(myRoundsAll);
   html += clubCardHtml(myRoundsAll);
+  html += legendsCardHtml(myRoundsAll);
   return html;
 }
 

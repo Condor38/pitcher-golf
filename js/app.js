@@ -388,6 +388,16 @@ function viewHome() {
       '<button class="btn btn-danger btn-sm" data-action="invite-decline" data-id="' + inv.id + '">Refuser</button>' +
       "</div></div></div>";
   });
+  /* Demandes de parties envoyées, en attente de réponse */
+  state.invites.forEach(function (inv) {
+    if (inv.status !== "pending" || inv.fromId !== state.me) return;
+    var to = playerById(inv.toIds[0]);
+    pending += '<div class="card"><div class="pending">' +
+      '<span class="chip-tag tag-partie">Partie</span>' +
+      '<div class="ptext"><div class="ptitle">' + (to ? esc(to.name) : "Joueur") + "</div>" +
+      '<div class="psub">' + esc(courseById(inv.courseId).name) + " · " + fmtFuture(inv.date) + " · en attente de réponse</div></div>" +
+      "</div></div>";
+  });
   if (pending) {
     html += sectionTitle("En attente");
     html += pending;
@@ -2195,7 +2205,8 @@ function viewScorecard() {
       });
       return out;
     };
-    html += '</div></div>' +
+    var fmtInfo = WIZ_FORMAT_INFO[wizard.type];
+    html += '</div>' + (fmtInfo ? '<div class="net-hint" style="margin-top:8px">' + fmtInfo + "</div>" : "") + '</div>' +
       '<div class="field"><label>Date de la partie</label><input type="date" id="wizDate" value="' + (wizard.date || todayISO()) + '"></div>' +
       '<div class="field"><label>Nom de la partie (optionnel)</label><input type="text" id="wizName" value="' + esc(wizard.name || "") + '" placeholder="Ex : Sortie du club, défi du dimanche…"></div>';
 
@@ -2833,6 +2844,21 @@ function activeScoreArr() {
 /* ============================================================
    ACTIONS
    ============================================================ */
+
+/* Explication brève affichée sous les icônes de format (étape 2 de l'assistant) */
+var WIZ_FORMAT_INFO = {
+  amical: "⛳ Carte libre : Stableford, brut et statistiques enregistrés, sans enjeu de compétition.",
+  competition: "🏆 Carte officielle : compte pour les classements, compétitions et badges de performance.",
+  doublebogey: "📏 Double Bogey Net : chaque trou est plafonné à par + 2 + coups reçus ; le total ajusté le plus faible gagne, le brut reste conservé.",
+  multi: "🤝 Partie libre à plusieurs : chacun joue sa balle et sa carte, avec saisie des cartes des partenaires.",
+  matchplay: "⚔️ Trou par trou contre un adversaire : chaque trou gagné donne un point d'avance (simple, Foursome ou 4 Balles).",
+  chouette: "🦊 3 joueurs, 6 points par trou (4-2-0) : les égalités partagent les points, le total le plus élevé gagne.",
+  leloup: "🐺 4 joueurs, le loup tourne à chaque trou : allié (2 pts), seul (3 pts) ou aveugle (4 pts) — le total le plus élevé gagne.",
+  lapin: "🐇 À chaque trou, 1 point par adversaire strictement battu : le lapin repart de zéro à chaque départ.",
+  skins: "🪙 Un skin en jeu par trou, gagné seulement en solo meilleur ; en cas d'égalité, il se reporte et grossit.",
+  banquier: "🏦 3 ou 4 joueurs : chaque attaquant affronte la banque (mise, doublage possible) ; le solde final le plus élevé gagne.",
+  shamble: "⛳ En équipe de 2 à 4 : meilleur départ, chacun termine sa balle ; les N meilleurs scores de l'équipe comptent par trou.",
+};
 
 function startWizard() {
   wizard = {

@@ -442,6 +442,7 @@ function loadState() {
       if (!s.proVis) s.proVis = [];
       if (!s.proNotes) s.proNotes = [];
       if (!s.objectives) s.objectives = [];
+  if (!s.aces) s.aces = [];  /* historique des trous en un */
       if (!s.settings) s.settings = { notifsEnabled: true, defaultType: "amical" };
       if (!s.settings.defaultType) s.settings.defaultType = "amical";
       if (!s.settings.lastBirthdayCheck) s.settings.lastBirthdayCheck = null;

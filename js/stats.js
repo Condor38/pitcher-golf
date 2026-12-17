@@ -839,19 +839,20 @@ function legendsEarnedKeys(allRounds) {
 var POP_BADGES = [
   /* ----- Cinéma international ----- */
   { cat: "cine", key: "gandalf", film: "Le Sage au Grand Chapeau", name: "Vous ne passerez pas !", emoji: "🧙", cond: "Un eagle et au moins 3 birdies dans une même partie", test: function (f) { return f.gandalf; } },
+  { cat: "cine", key: "ace", film: "Le Coup Impossible", name: "Le Trou en Un", emoji: "🎯", cond: "Saisir un score de 1 sur un trou (une confirmation est demandée à l'enregistrement pour limiter les erreurs de saisie)", test: function (f) { return f.ace; } },
   { cat: "cine", key: "starwars", film: "La Galaxie Lointaine", name: "Que la Force du Par soit avec toi", emoji: "🌌", cond: "Au moins 5 pars dans une partie de 18 trous", test: function (f) { return f.pars5; } },
-  { cat: "cine", key: "indiana", film: "L\u2019Arch\u00e9ologue au Fouet", name: "L'Aventurier du Green", emoji: "🗺️", cond: "Jouer sur 20 parcours différents", test: function (f) { return f.courses.length >= 20; } },
+  { cat: "cine", key: "indiana", film: "L\u2019Arch\u00e9ologue au Fouet", name: "L'Aventurier", emoji: "🗺️", cond: "Jouer sur 20 parcours différents", test: function (f) { return f.courses.length >= 20; } },
   { cat: "cine", key: "harrypotter", film: "L\u2019\u00c9cole des Sorciers", name: "Le Sorcier du Golf", emoji: "⚡", cond: "Au moins 3 birdies dans une même partie", test: function (f) { return f.birdie3; } },
-  { cat: "cine", key: "jurassic", film: "Le Parc aux G\u00e9ants", name: "Le T-Rex du Green", emoji: "🦖", cond: "Réaliser un eagle", test: function (f) { return f.eagles >= 1; } },
-  { cat: "cine", key: "pirates", film: "Les Pirates des Sept Mers", name: "Le Capitaine du Green", emoji: "🏴‍☠️", cond: "Par ou mieux sur un trou avec une pénalité enregistrée", test: function (f) { return f.sparrow; } },
+  { cat: "cine", key: "jurassic", film: "Le Parc aux G\u00e9ants", name: "Le T-Rex", emoji: "🦖", cond: "Réaliser un eagle", test: function (f) { return f.eagles >= 1; } },
+  { cat: "cine", key: "pirates", film: "Les Pirates des Sept Mers", name: "Le Capitaine", emoji: "🏴‍☠️", cond: "Par ou mieux sur un trou avec une pénalité enregistrée", test: function (f) { return f.sparrow; } },
   { cat: "cine", key: "retromodo", film: "La Machine \u00e0 Remonter le Temps", name: "Retour vers le passé", emoji: "🕰️", cond: "Rejouer un parcours que tu n'avais pas joué depuis au moins 5 ans", test: function (f) { return f.gap5y; } },
   { cat: "cine", key: "bond", film: "L\u2019Agent Secret au Martini", name: "Agent 00Par", emoji: "🍸", cond: "Au moins 7 pars dans une partie de 18 trous", test: function (f) { return f.pars7; } },
-  { cat: "cine", key: "rocky", film: "Le Boxeur qui Monte les Marches", name: "Le Come-Back du Balbogey", emoji: "🥊", cond: "Améliorer ton score sur 3 parties consécutives", test: function (f) { return f.rocky; } },
-  { cat: "cine", key: "matrix", film: "La R\u00e9alit\u00e9 Simul\u00e9e", name: "The One", emoji: "🕶️", cond: "3 pars consécutifs", test: function (f) { return f.pars3cons; } },
+  { cat: "cine", key: "rocky", film: "Le Boxeur qui Monte les Marches", name: "Menton d'acier", emoji: "🥊", cond: "Améliorer ton score sur 3 parties consécutives", test: function (f) { return f.rocky; } },
+  { cat: "cine", key: "matrix", film: "La R\u00e9alit\u00e9 Simul\u00e9e", name: "L'Élu", emoji: "🕶️", cond: "Atteindre un handicap officiel (index) strictement inférieur à 10", test: function (f) { return f.elu; } },
   { cat: "cine", key: "batman", film: "Le Justicier Masqu\u00e9", name: "La Double Vie", emoji: "🦇", cond: "20 parties sur une même saison (année civile)", test: function (f) { return f.maxYear >= 20; } },
-  { cat: "cine", key: "gump", film: "Le Coureur au Chocolat", name: "Cours, Golfeur, cours !", emoji: "🏃", cond: "Jouer 10 parties", test: function (f) { return f.count >= 10; } },
-  { cat: "cine", key: "terminator", film: "Le Cyborg du Futur", name: "Je reviendrai", emoji: "🤖", cond: "Rejouer après 3 parties consécutives au-dessus de ta moyenne personnelle", test: function (f) { return f.terminator; } },
-  { cat: "cine", key: "toy", film: "Les Jouets qui Prennent Vie", name: "Vers l'infini et le Green", emoji: "🚀", cond: "Jouer 20 parties au total", test: function (f) { return f.count >= 20; } },
+  { cat: "cine", key: "gump", film: "Le Coureur au Chocolat", name: "Cours, Golfeur, cours !", emoji: "🏃", cond: "Jouer 100 parties (terminées et enregistrées, amicales comme compétitions)", test: function (f) { return f.count >= 100; } },
+  { cat: "cine", key: "terminator", film: "Le Cyborg du Futur", name: "I Will Be Back", emoji: "🤖", cond: "Après 3 parties consécutives à moins de 30 points Stableford, réaliser une partie à plus de 36 points", test: function (f) { return f.iwill; } },
+  { cat: "cine", key: "toy", film: "Les Jouets qui Prennent Vie", name: "Vers l'infini et au-delà", emoji: "🚀", cond: "Jouer 1 000 parties au total (une carte complète compte pour une partie, 9 comme 18 trous)", test: function (f) { return f.count >= 1000; } },
   { cat: "cine", key: "spider", film: "L\u2019Araign\u00e9e du Quartier", name: "Le Tisseur de Toiles", emoji: "🕷️", cond: "Un birdie sans fairway ni green en régulation sur le trou", test: function (f) { return f.spider; } },
   { cat: "cine", key: "ironman", film: "Le G\u00e9nie en Armure", name: "L'Armure de Fer", emoji: "🦾", cond: "Terminer une partie de 18 trous sans double bogey ni pire", test: function (f) { return f.ironMan; } },
   { cat: "cine", key: "lionking", film: "La Savane Royale", name: "Le Roi du Fairway", emoji: "🦁", cond: "Au moins 9 pars dans une partie de 18 trous", test: function (f) { return f.pars9; } },
@@ -859,13 +860,12 @@ var POP_BADGES = [
   { cat: "cine", key: "ghosts", film: "Les Chasseurs de Fant\u00f4mes", name: "Chasseur de Bogeys", emoji: "👻", cond: "Terminer une partie sans triple bogey ni pire", test: function (f) { return f.noTriple; } },
   { cat: "cine", key: "homealone", film: "Le Gar\u00e7on Oubli\u00e9 \u00e0 la Maison", name: "Seul au Parcours", emoji: "🏠", cond: "100 parties jouées seul", test: function (f) { return f.soloCount >= 100; } },
   { cat: "cine", key: "mask", film: "Le Masque Vert", name: "Le Masque du Par", emoji: "🎭", cond: "3 pars consécutifs après avoir commencé par un double bogey ou pire", test: function (f) { return f.mask; } },
-  { cat: "cine", key: "vendredi13", film: "Le Vendredi des Superstitions", name: "Le Cauchemar du Green", emoji: "🔪", cond: "Une partie avec au moins 3 doubles bogeys (condition proposée — dis-moi si tu veux l'ajuster)", test: function (f) { return f.dbl3; } },
+  { cat: "cine", key: "vendredi13", film: "Le Vendredi des Superstitions", name: "Le Cauchemar du Green", emoji: "🔪", cond: "Une partie avec au moins 6 doubles bogeys ou pires", test: function (f) { return f.dbl6; } },
   /* ----- Cinéma français ----- */
-  { cat: "cinefr", key: "tontons", film: "Les Copains du Vendredi Soir", name: "Les Tontons du Fairway", emoji: "🥂", cond: "Gagner des matchs en match-play contre 10 adversaires différents", test: function (f) { return f.beaten >= 10; } },
-  { cat: "cinefr", key: "visiteurs", film: "Le Chevalier Perdu dans le Temps", name: "Le Trou du Temps", emoji: "🏰", cond: "Jouer sur un parcours pour la première fois", test: function (f) { return f.count >= 1; } },
+  { cat: "cinefr", key: "tontons", film: "Les Copains du Vendredi Soir", name: "Les Tontons du Fairway", emoji: "🔫", cond: "Gagner des matchs en match-play contre 10 adversaires différents", test: function (f) { return f.beaten >= 10; } },
   { cat: "cinefr", key: "pignon", film: "Le Convive Maladroit", name: "Le Roi du Quiproquo", emoji: "🍽️", cond: "Une partie avec au moins 5 doubles bogeys", test: function (f) { return f.dbl5; } },
-  { cat: "cinefr", key: "bronzes", film: "Les Copains des Vacances", name: "Sur un malentendu…", emoji: "☀️", cond: "Perdre 3 matchs en match-play après avoir mené", test: function (f) { return f.lostAfterLead >= 3; } },
-  { cat: "cinefr", key: "papanoel", film: "La Soir\u00e9e de No\u00ebl Chaotique", name: "Le Dîner est servi", emoji: "🎅", cond: "Réaliser un eagle ou mieux", test: function (f) { return f.eagles >= 1; } },
+  { cat: "cinefr", key: "bronzes", film: "Les Copains des Vacances", name: "Sur un malentendu…", emoji: "🎿️", cond: "Perdre 3 matchs en match-play après avoir mené", test: function (f) { return f.lostAfterLead >= 3; } },
+  { cat: "cinefr", key: "papanoel", film: "La Soir\u00e9e de No\u00ebl Chaotique", name: "J'ai un dîner mercredi soir, T'es dispo ?", emoji: "🍽️", cond: "Réaliser un eagle ou mieux", test: function (f) { return f.eagles >= 1; } },
   { cat: "cinefr", key: "gendarme", film: "La Brigade de la Plage", name: "Le Gendarme du Green", emoji: "👮", cond: "5 parties dans une même semaine", test: function (f) { return f.maxWeek >= 5; } },
   { cat: "cinefr", key: "oss", film: "L\u2019Agent Tr\u00e8s Secret", name: "Comment est votre swing ?", emoji: "🕴️", cond: "Au moins 70 % de fairways touchés sur une partie", test: function (f) { return f.fir70; } },
   /* ----- Jeux vidéo ----- */
@@ -876,7 +876,7 @@ var POP_BADGES = [
   { cat: "jeux", key: "minecraft", film: "Le Monde en Cubes", name: "Diamant du Green", emoji: "💎", cond: "10 birdies cumulés", test: function (f) { return f.birdies >= 10; } },
   { cat: "jeux", key: "tomb", film: "L\u2019Aventuri\u00e8re des Tombeaux", name: "Explorateur du Green", emoji: "🔦", cond: "Jouer sur 10 parcours différents", test: function (f) { return f.courses.length >= 10; } },
   { cat: "jeux", key: "resi", film: "Le Manoir aux Zombies", name: "Dernier Survivant", emoji: "🧟", cond: "Terminer une partie de 18 trous (aucun trou abandonné) avec au moins un triple bogey", test: function (f) { return f.resi; } },
-  { cat: "jeux", key: "cod", film: "La Mission du Sergent", name: "Mission accomplie", emoji: "🪖", cond: "Terminer 5 parties de 18 trous", test: function (f) { return f.count18 >= 5; } },
+  { cat: "jeux", key: "cod", film: "La Mission du Sergent", name: "Mission accomplie", emoji: "🪖", cond: "Terminer un objectif personnel créé dans « Mes objectifs » du Vestiaire", test: function (f) { return f.mission; } },
   { cat: "jeux", key: "streetfighter", film: "Le Tournoi des Combattants", name: "Hadouken du Green", emoji: "🥋", cond: "Jouer 50 matchs de match-play", test: function (f) { return f.mpCount >= 50; } },
   { cat: "jeux", key: "mariokart", film: "Le Circuit des Plombiers", name: "Champignon Turbo", emoji: "🏎️", cond: "3 birdies sur les 3 derniers trous", test: function (f) { return f.champTurbo; } },
   { cat: "jeux", key: "granTurismo", film: "La Simulation de Course", name: "Pole Position", emoji: "🏁", cond: "Être n°1 d'un classement de l'application (classement entre amis ou l'une de ses 7 catégories)", test: function (f) { return f.pole; } },
@@ -908,7 +908,8 @@ function popContext(allRounds) {
     gandalf: false, pars5: false, pars7: false, pars9: false, birdie3: false, zelda: false,
     birdie3cons: false, pars3cons: false, pars4cons: false, mask: false, champTurbo: false,
     ironMan: false, noTriple: false, resi: false, spider: false, sparrow: false,
-    dbl5: false, dbl3: false, fir70: false, gir70: false, rocky: false, terminator: false,
+    dbl5: false, dbl3: false, dbl6: false, fir70: false, gir70: false, rocky: false, terminator: false,
+    ace: false, elu: false, iwill: false, mission: false,
     gap5y: false, up5: false, pole: false, beaten: 0, lostAfterLead: 0, refusals: 0,
   };
   /* gaps de 5 ans sur un même parcours */
@@ -966,6 +967,8 @@ function popContext(allRounds) {
     if ((d.dist.eagle + d.dist.albatros) >= 1 && bR >= 3) f.gandalf = true;
     if (d.dist.double >= 5) f.dbl5 = true;
     if (d.dist.double >= 3) f.dbl3 = true;
+    if (d.dist.double + d.dist.triple >= 6) f.dbl6 = true;
+    if (r.scores.indexOf(1) !== -1) f.ace = true;
     if (d.dist.triple === 0 && complete) f.noTriple = true;
     if (d.holes === 18 && complete && d.dist.triple >= 1) f.resi = true;
     if (d.holes === 18 && complete && d.dist.double + d.dist.triple === 0) f.ironMan = true;
@@ -1018,6 +1021,22 @@ function popContext(allRounds) {
     }
   } catch (e) {}
   try { var meP = playerById(state.me); f.refusals = (meP && meP.refusals) || 0; } catch (e) {}
+  /* L'Élu : index strictement inférieur à 10 (badge définitif, même si l'index remonte) */
+  try { var meP2 = playerById(state.me); f.elu = !!meP2 && Number(meP2.index) < 10; } catch (e) { f.elu = false; }
+  /* I Will Be Back : 3 parties consécutives < 30 points Stableford, puis une partie > 36 points */
+  var ptsSeq = [];
+  rs.slice().sort(function (a, b) { return a.date - b.date; }).forEach(function (r2) {
+    try { ptsSeq.push(roundSummary(r2).points); } catch (e2) { ptsSeq.push(null); }
+  });
+  var runLow = 0;
+  for (var iw = 0; iw < ptsSeq.length; iw++) {
+    var pv = ptsSeq[iw];
+    if (pv === null) { runLow = 0; continue; }
+    if (pv < 30) runLow++;
+    else { if (runLow >= 3 && pv > 36) f.iwill = true; runLow = 0; }
+  }
+  /* Mission accomplie : au moins un objectif personnel créé avant sa réalisation puis terminé */
+  try { f.mission = (state.objectives || []).some(function (o2) { return !!o2.done && o2.start && o2.start <= o2.done; }); } catch (e3) { f.mission = false; }
   return f;
 }
 
@@ -1043,7 +1062,7 @@ var GREATS = [
   { tier: "mythique", key: "woods", name: "Le Tigre", player: "Tiger Woods", emoji: "\ud83d\udc2f", bio: "82 victoires PGA Tour, domination totale \u00e0 son apog\u00e9e.", cond: "Gagner 2 championnats (15+), dont un en \u00e9tant aussi 1er en brut", test: function (f) { return f.wins >= 2 && f.winsBrut >= 1; } },
   { tier: "mythique", key: "jones", name: "Le Grand Chelem", player: "Bobby Jones", emoji: "\ud83c\udfc6", bio: "Grand Chelem calendaire 1930, cofondateur du Masters.", cond: "Finir 1er en brut ET en net du m\u00eame championnat (15+)", test: function (f) { return f.dblWin; } },
   { tier: "legendaire", key: "palmer", name: "The King", player: "Arnold Palmer", emoji: "\ud83d\udc51", bio: "L'ic\u00f4ne populaire qui a fait aimer le golf (Arnie's Army).", cond: "Gagner un championnat r\u00e9unissant au moins 15 joueurs", test: function (f) { return f.wins >= 1; } },
-  { tier: "legendaire", key: "ballesteros", name: "Seve", player: "Seve Ballesteros", emoji: "\ud83c\uddea\ud83c\uddf8", bio: "L'inventif champion espagnol, h\u00e9ros de la Ryder Cup europ\u00e9enne.", cond: "3 podiums dans des championnats d'au moins 15 joueurs", test: function (f) { return f.podiums >= 3; } },
+  { tier: "legendaire", key: "ballesteros", name: "Seve", player: "Seve Ballesteros", emoji: "\ud83d\udc02", bio: "L'inventif champion espagnol, h\u00e9ros de la Ryder Cup europ\u00e9enne.", cond: "3 podiums dans des championnats d'au moins 15 joueurs", test: function (f) { return f.podiums >= 3; } },
   { tier: "legendaire", key: "mcilroy", name: "Rors", player: "Rory McIlroy", emoji: "\ud83d\ude80", bio: "Grand Chelem de carri\u00e8re, puissance et jeu offensif.", cond: "1 podium et 4 participations \u00e0 des championnats (15+)", test: function (f) { return f.podiums >= 1 && f.champs.length >= 4; } },
   { tier: "legendaire", key: "player", name: "Le Chevalier Noir", player: "Gary Player", emoji: "\u26ab\ufe0f", bio: "Discipline, forme physique et sorties de bunker l\u00e9gendaires.", cond: "Disputer des championnats (15+) dans 2 groupes diff\u00e9rents", test: function (f) { return f.groups.length >= 2; } },
   { tier: "legendaire", key: "watson", name: "Le Marin des Links", player: "Tom Watson", emoji: "\u2693", bio: "5 Open britannique, t\u00e9nacit\u00e9 sur les links balay\u00e9s par le vent.", cond: "Participer \u00e0 5 championnats d'au moins 15 joueurs", test: function (f) { return f.champs.length >= 5; } },

@@ -58,6 +58,14 @@ function scoreBadge(diff) {
 var currentView = "accueil";
 var lastRenderedView = null;
 var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null, objForm: false, objFreq: "week", objMetric: "rounds", objTarget: 1, acCountry: "" };
+/* Ressenti de partie : 4 réponses humoristiques, facultatif, jamais utilisé pour le score ni les badges de performance */
+var MOODS = [
+  "Aujourd\u2019hui, le parcours m\u2019a d\u00e9roul\u00e9 le tapis rouge !",
+  "\u00c7a swingue comme jamais !",
+  "Un peu de golf, beaucoup de philosophie\u2026",
+  "J\u2019aurais mieux fait de rester au club-house !",
+];
+var MOOD_EMOJIS = ["\ud83c\udf9b\ufe0f", "\u26f3", "\ud83e\udd14", "\ud83d\ude05"];
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -1629,6 +1637,7 @@ function roundItemHtml(r) {
   if ((r.type === "matchplay" && (r.quick || r.oppScores)) || ((r.team === "chouette" || r.team === "leloup") && r.opp2Scores)) {
     sub += " \u00b7 " + matchLabelFor(r);
   }
+  if (r.mood !== null && r.mood !== undefined && MOOD_EMOJIS[r.mood]) sub += " " + MOOD_EMOJIS[r.mood];
   return '<div class="round-item">' +
     '<div class="round-date"><span class="d">' + d.day + '</span><span class="m">' + d.month + "</span></div>" +
     '<div class="round-info" data-action="round-open" data-id="' + r.id + '" style="cursor:pointer"><div class="round-course">' + esc(r.name || s.course.name) + '</div>' +
@@ -1782,6 +1791,13 @@ function viewRound() {
     return html;
   }
 
+  /* Ressenti de la partie : facultatif, modifiable ici, sans effet sur le score */
+  var moodCur = (r.mood === null || r.mood === undefined) ? -1 : r.mood;
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Ressenti de la partie<span class="card-hint">facultatif \u00b7 modifiable \u00b7 sans effet sur le score</span></div><div class="chips">';
+  MOODS.forEach(function (m, i) {
+    html += '<button class="chip' + (moodCur === i ? " active" : "") + '" data-action="mood-edit" data-i="' + i + '">' + esc(m) + "</button>";
+  });
+  html += "</div></div>";
   var det = roundDetail(r);
   html += '<div class="card" style="margin-bottom:12px">' +
     '<div class="rd-stats">' +
@@ -2345,6 +2361,13 @@ function viewScorecard() {
       : "") +
     "</div>";
 
+  /* Ressenti de la partie (facultatif, une seule réponse, sans effet sur le score) */
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Ressenti de la partie<span class="card-hint">facultatif \u00b7 jamais pris en compte dans le score</span></div><div class="chips">';
+  MOODS.forEach(function (m, i) {
+    html += '<button class="chip' + (wizard.mood === i ? " active" : "") + '" data-action="wiz-mood" data-i="' + i + '">' + esc(m) + "</button>";
+  });
+  html += "</div></div>";
+
   /* Barre de score live */
   var gross = 0, pts = 0, played = 0;
   for (var i = 0; i < course.pars.length; i++) {
@@ -2563,6 +2586,7 @@ function startWizard() {
     details: null,
     selHole: 0,
     entryTarget: "score",
+    mood: null,
     category: ((state.settings && state.settings.defaultType) === "matchplay") ? "multi" : "solo",
     chou3: null,
     p3Scores: null,
@@ -2698,8 +2722,10 @@ function updateSavedRound() {
   r.wolfNet = wizard.type === "leloup" ? (wizard.wolfNet ? true : false) : null;
   r.crs = wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null;
   r.name = wizard.name || r.name || null;
+  r.mood = (wizard.mood === undefined || wizard.mood === null) ? null : wizard.mood;
   r.planned = false;
   r.noCard = false;
+  recordAces(r);
   saveState();
   wizard = null;
   uiState.roundId = r.id;
@@ -2708,7 +2734,31 @@ function updateSavedRound() {
   toast(wasPlanned ? "⛳ Carte ajoutée ✔" : "Carte mise à jour ✔");
 }
 
+/* Historique des trous en un : conservé à chaque partie, attribution unique du badge */
+function recordAces(r) {
+  if (!r.scores || r.planned) return;
+  if (!state.aces) state.aces = [];
+  var course = courseById(r.courseId);
+  r.scores.forEach(function (s, h) {
+    if (s !== 1) return;
+    var exists = state.aces.some(function (a) { return a.roundId === r.id && a.hole === h; });
+    if (exists) return;
+    state.aces.push({ userId: r.userId, roundId: r.id, courseId: r.courseId, hole: h, date: r.date });
+    notify("\ud83c\udfaf", "Trou en un au trou " + (h + 1) + " sur " + esc(course ? course.name : "le parcours") + " \u2014 la l\u00e9gende grandit !", "exploit");
+  });
+}
+
 function saveRound() {
+  /* Vérification anti-erreur de saisie : un score de 1 doit être confirmé */
+  var aceHoles = [];
+  (wizard.scores || []).forEach(function (s, h) { if (s === 1) aceHoles.push(h + 1); });
+  if (aceHoles.length && !wizard.aceOk) {
+    openModal('<div class="card"><div class="card-title">\ud83c\udfaf Un trou en un ?</div>' +
+      '<div style="font-size:13px;color:var(--ink-soft);margin-bottom:12px">Un score de <b>1</b> est saisi au trou' + (aceHoles.length > 1 ? "s " : " ") + aceHoles.join(", ") + ". V\u00e9rifie ta carte : un trou en un, \u00e7a se confirme !</div>" +
+      '<button class="btn btn-primary btn-block" data-action="ace-confirm">Oui, trou en un confirm\u00e9</button>' +
+      '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="close-modal">Corriger ma saisie</button></div>');
+    return;
+  }
   if (wizard.editId) { updateSavedRound(); return; }
   if (wizard.category === "multi" && wizard.type === "multi" && wizard.noCard) { saveNoCardRound(); return; }
   if (wizard.type === "matchplay" && wizard.quick) { saveQuickRound(); return; }
@@ -2747,9 +2797,11 @@ function saveRound() {
     wolfNet: wizard.type === "leloup" ? (wizard.wolfNet ? true : false) : null,
     crs: wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null,
     name: wizard.name || null,
+    mood: (wizard.mood === undefined || wizard.mood === null) ? null : wizard.mood,
     players: wizard.type === "multi" ? wizard.mates.slice() : null,
   };
   state.rounds.unshift(round);
+  recordAces(round);
 
   /* Records et performances notables : notification + publication dans le fil pour les amis */
   var recs = round.scores ? detectRecords(roundDetail(round), myRoundsBefore) : [];
@@ -3347,6 +3399,12 @@ document.addEventListener("click", function (e) {
     render();
   }
   else if (action === "wiz-save") saveRound();
+  else if (action === "ace-confirm") { wizard.aceOk = true; closeModal(); saveRound(); }
+  else if (action === "wiz-mood") { var mi = Number(el.dataset.i); wizard.mood = wizard.mood === mi ? null : mi; render(); }
+  else if (action === "mood-edit") {
+    var rr2 = state.rounds.filter(function (x) { return x.id === uiState.roundId; })[0];
+    if (rr2) { var mi2 = Number(el.dataset.i); rr2.mood = rr2.mood === mi2 ? null : mi2; saveState(); render(); }
+  }
 
   /* Historique & réglages */
   else if (action === "player-open") { uiState.playerId = id; uiState.playerBack = currentView; currentView = "player"; render(); }
@@ -3384,6 +3442,7 @@ document.addEventListener("click", function (e) {
       details: dets,
       selHole: 0,
       entryTarget: "score",
+      mood: rE.mood === undefined ? null : rE.mood,
       chou1: rE.partnerId || null,
       chou2: rE.opp2Id || null,
       chou3: rE.p3Id || null,
@@ -3557,7 +3616,19 @@ document.addEventListener("click", function (e) {
     var biInfo = null;
     if (biKind === "merite") { var biB = BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biB) biInfo = { emoji: biB.emoji, name: biB.name, desc: biB.desc }; }
     else if (biKind === "legende") { var biL = LEGENDS.filter(function (x) { return x.key === biKey; })[0]; if (biL) biInfo = { emoji: biL.emoji, name: biL.name, desc: biL.player + " (" + biL.years + ") \u00b7 " + biL.country + " \u00b7 " + biL.majors + " majeurs. " + biL.bio + " Pour le d\u00e9crocher : " + biL.cond }; }
-    else if (biKind === "pop") { var biC = POP_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biC) biInfo = { emoji: biC.emoji, name: biC.name, desc: biC.film + " — " + biC.cond }; }
+    else if (biKind === "pop") {
+      var biC = POP_BADGES.filter(function (x) { return x.key === biKey; })[0];
+      if (biC) {
+        biInfo = { emoji: biC.emoji, name: biC.name, desc: biC.film + " \u2014 " + biC.cond };
+        if (biC.key === "ace") {
+          var myAces = (state.aces || []).filter(function (a) { return a.userId === state.me; });
+          if (myAces.length) biInfo.desc += " Historique de tes trous en un : " + myAces.map(function (a) {
+            var ac = courseById(a.courseId);
+            return "trou " + (a.hole + 1) + (ac ? " (" + ac.name + ")" : "") + " \u2014 " + new Date(a.date).toLocaleDateString("fr-FR");
+          }).join(" \u00b7 ");
+        }
+      }
+    }
     else if (biKind === "greats") { var biG = GREATS.filter(function (x) { return x.key === biKey; })[0]; if (biG) biInfo = { emoji: biG.emoji, name: biG.name, desc: RARITY[biG.tier].label + " · " + biG.player + ". " + biG.bio + " Pour le décrocher : " + biG.cond + " (championnat de groupe réunissant au moins 15 joueurs, cartes en compétition comptées)." }; }
     else if (biKind === "social") { var biS = SOCIAL_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biS) biInfo = { emoji: biS.emoji, name: biS.name, desc: "Collection sociale — " + biS.desc }; }
     else if (biKind === "dates") { var biD = DATE_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biD) biInfo = { emoji: biD.emoji, name: biD.name, desc: "Dates spéciales — " + biD.desc }; }

@@ -322,16 +322,16 @@ function seedState() {
   var ac = courseById("ac");
 
   var players = [
-    { id: "me", name: "Alex Martin", index: 14.2, color: "#0b6e4f", isPro: false, pseudo: "Alex", club: "Golf Club de Genève", itinerant: false, birth: "1990-06-15", createdAt: daysAgo(430), featuredBadge: null },
-    { id: "u2", name: "Léa Dubois", index: 9.8, color: "#3d51b5", isPro: false, pseudo: "Léa", club: "Golf Club de Lausanne", itinerant: false, birth: "1993-11-02", createdAt: daysAgo(320), featuredBadge: null },
-    { id: "u3", name: "Maxime Renaud", index: 18.4, color: "#b05a2f", isPro: false, pseudo: "Max", club: "", itinerant: true, birth: "1988-03-21", createdAt: daysAgo(210), featuredBadge: null },
-    { id: "u4", name: "Sophie Lambert", index: 24.0, color: "#8a3d8f", isPro: false, pseudo: "Soph", club: "Evian Resort", itinerant: false, birth: "1996-07-08", createdAt: daysAgo(150), featuredBadge: null },
-    { id: "u5", name: "Thomas Bernard", index: 5.2, color: "#0e8a63", isPro: false, pseudo: "Tom", club: "Crans-sur-Sierre", itinerant: false, birth: "1985-01-30", createdAt: daysAgo(500), featuredBadge: null },
-    { id: "u6", name: "Chloé Petit", index: 16.5, color: "#2f7fb5", isPro: false, pseudo: "Chloé", club: "", itinerant: true, birth: "1999-09-12", createdAt: daysAgo(95), featuredBadge: null },
-    { id: "u7", name: "Emma Laurent", index: 2.4, color: "#d9a441", isPro: true, pseudo: "Emma", club: "Golf Club de Genève", itinerant: false, birth: "1992-05-19", createdAt: daysAgo(600), featuredBadge: null },
-    { id: "u8", name: "Hugo Morel", index: 12.0, color: "#6d5ab5", isPro: false, pseudo: "Hugo", club: "Golf Club de Lyon", itinerant: false, birth: "1991-12-25", createdAt: daysAgo(260), featuredBadge: null },
-    { id: "u9", name: "Julien Roche", index: 20.2, color: "#5b8a5e", isPro: false, pseudo: "Jules", club: "Golf de Bossey", itinerant: false, birth: "1987-08-04", createdAt: daysAgo(60), featuredBadge: null },
-    { id: "u10", name: "Camille Fontaine", index: 11.3, color: "#b53d64", isPro: false, pseudo: "Cams", club: "", itinerant: true, birth: "1994-04-27", createdAt: daysAgo(30), featuredBadge: null },
+    { id: "me", name: "Alex Martin", index: 14.2, color: "#0b6e4f", isPro: false, pseudo: "Alex", club: "Golf Club de Genève", itinerant: false, birth: "1990-06-15", sexe: "H", createdAt: daysAgo(430), featuredBadge: null },
+    { id: "u2", name: "Léa Dubois", index: 9.8, color: "#3d51b5", isPro: false, pseudo: "Léa", club: "Golf Club de Lausanne", itinerant: false, birth: "1993-11-02", sexe: "F", createdAt: daysAgo(320), featuredBadge: null },
+    { id: "u3", name: "Maxime Renaud", index: 18.4, color: "#b05a2f", isPro: false, pseudo: "Max", club: "", itinerant: true, birth: "1988-03-21", sexe: "H", createdAt: daysAgo(210), featuredBadge: null },
+    { id: "u4", name: "Sophie Lambert", index: 24.0, color: "#8a3d8f", isPro: false, pseudo: "Soph", club: "Evian Resort", itinerant: false, birth: "1996-07-08", sexe: "F", createdAt: daysAgo(150), featuredBadge: null },
+    { id: "u5", name: "Thomas Bernard", index: 5.2, color: "#0e8a63", isPro: false, pseudo: "Tom", club: "Crans-sur-Sierre", itinerant: false, birth: "1985-01-30", sexe: "H", createdAt: daysAgo(500), featuredBadge: null },
+    { id: "u6", name: "Chloé Petit", index: 16.5, color: "#2f7fb5", isPro: false, pseudo: "Chloé", club: "", itinerant: true, birth: "1999-09-12", sexe: "F", createdAt: daysAgo(95), featuredBadge: null },
+    { id: "u7", name: "Emma Laurent", index: 2.4, color: "#d9a441", isPro: true, pseudo: "Emma", club: "Golf Club de Genève", itinerant: false, birth: "1992-05-19", sexe: "F", createdAt: daysAgo(600), featuredBadge: null },
+    { id: "u8", name: "Hugo Morel", index: 12.0, color: "#6d5ab5", isPro: false, pseudo: "Hugo", club: "Golf Club de Lyon", itinerant: false, birth: "1991-12-25", sexe: "H", createdAt: daysAgo(260), featuredBadge: null },
+    { id: "u9", name: "Julien Roche", index: 20.2, color: "#5b8a5e", isPro: false, pseudo: "Jules", club: "Golf de Bossey", itinerant: false, birth: "1987-08-04", sexe: "H", createdAt: daysAgo(60), featuredBadge: null },
+    { id: "u10", name: "Camille Fontaine", index: 11.3, color: "#b53d64", isPro: false, pseudo: "Cams", club: "", itinerant: true, birth: "1994-04-27", sexe: "F", createdAt: daysAgo(30), featuredBadge: null },
   ];
 
   var friendIds = ["u2", "u3", "u4", "u5", "u6", "u7", "u8"];
@@ -441,14 +441,17 @@ function loadState() {
       if (!s.champs) s.champs = [];
       if (!s.proVis) s.proVis = [];
       if (!s.proNotes) s.proNotes = [];
+      if (!s.objectives) s.objectives = [];
       if (!s.settings) s.settings = { notifsEnabled: true, defaultType: "amical" };
       if (!s.settings.defaultType) s.settings.defaultType = "amical";
       if (!s.settings.lastBirthdayCheck) s.settings.lastBirthdayCheck = null;
+      if (s.settings.socialNotifs === undefined) s.settings.socialNotifs = true;
       if (s.players) s.players.forEach(function (p) {
         if (p.pseudo === undefined) p.pseudo = p.name;
         if (p.club === undefined) p.club = "";
         if (p.itinerant === undefined) p.itinerant = false;
         if (p.featuredBadge === undefined) p.featuredBadge = null;
+        if (p.sexe === undefined) p.sexe = "";
       });
       return s;
     }

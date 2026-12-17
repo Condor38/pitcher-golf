@@ -838,51 +838,51 @@ function legendsEarnedKeys(allRounds) {
    43 badges pop culture : chaque condition reprend l'esprit du film ou du jeu. */
 var POP_BADGES = [
   /* ----- Cinéma international ----- */
-  { cat: "cine", key: "gandalf", film: "Gandalf — Le Magicien", name: "Vous ne passerez pas !", emoji: "🧙", cond: "Un eagle et au moins 3 birdies dans une même partie", test: function (f) { return f.gandalf; } },
-  { cat: "cine", key: "starwars", film: "Star Wars", name: "Que la Force du Par soit avec toi", emoji: "🌌", cond: "Au moins 5 pars dans une partie de 18 trous", test: function (f) { return f.pars5; } },
-  { cat: "cine", key: "indiana", film: "Indiana Jones", name: "L'Aventurier du Green", emoji: "🗺️", cond: "Jouer sur 20 parcours différents", test: function (f) { return f.courses.length >= 20; } },
-  { cat: "cine", key: "harrypotter", film: "Harry Potter", name: "Le Sorcier du Golf", emoji: "⚡", cond: "Au moins 3 birdies dans une même partie", test: function (f) { return f.birdie3; } },
-  { cat: "cine", key: "jurassic", film: "Jurassic Park", name: "Le T-Rex du Green", emoji: "🦖", cond: "Réaliser un eagle", test: function (f) { return f.eagles >= 1; } },
-  { cat: "cine", key: "pirates", film: "Pirates des Caraïbes", name: "Jack Sparrow", emoji: "🏴‍☠️", cond: "Par ou mieux sur un trou avec une pénalité enregistrée", test: function (f) { return f.sparrow; } },
-  { cat: "cine", key: "retromodo", film: "Retour vers le futur", name: "Retour vers le passé", emoji: "🕰️", cond: "Rejouer un parcours que tu n'avais pas joué depuis au moins 5 ans", test: function (f) { return f.gap5y; } },
-  { cat: "cine", key: "bond", film: "James Bond", name: "Agent 007", emoji: "🍸", cond: "Au moins 7 pars dans une partie de 18 trous", test: function (f) { return f.pars7; } },
-  { cat: "cine", key: "rocky", film: "Rocky Balboa", name: "Rocky Balbogey", emoji: "🥊", cond: "Améliorer ton score sur 3 parties consécutives", test: function (f) { return f.rocky; } },
-  { cat: "cine", key: "matrix", film: "Matrix", name: "The One", emoji: "🕶️", cond: "3 pars consécutifs", test: function (f) { return f.pars3cons; } },
-  { cat: "cine", key: "batman", film: "Batman", name: "La Double Vie", emoji: "🦇", cond: "20 parties sur une même saison (année civile)", test: function (f) { return f.maxYear >= 20; } },
-  { cat: "cine", key: "gump", film: "Forrest Gump", name: "Cours Forrest !", emoji: "🏃", cond: "Jouer 10 parties", test: function (f) { return f.count >= 10; } },
-  { cat: "cine", key: "terminator", film: "Terminator", name: "I'll Be Back", emoji: "🤖", cond: "Rejouer après 3 parties consécutives au-dessus de ta moyenne personnelle", test: function (f) { return f.terminator; } },
-  { cat: "cine", key: "toy", film: "Toy Story", name: "Vers l'infini et le Green", emoji: "🚀", cond: "Jouer 20 parties au total", test: function (f) { return f.count >= 20; } },
-  { cat: "cine", key: "spider", film: "Spider-Man", name: "L'Homme-araignée", emoji: "🕷️", cond: "Un birdie sans fairway ni green en régulation sur le trou", test: function (f) { return f.spider; } },
-  { cat: "cine", key: "ironman", film: "Iron Man", name: "L'Armure de Fer", emoji: "🦾", cond: "Terminer une partie de 18 trous sans double bogey ni pire", test: function (f) { return f.ironMan; } },
-  { cat: "cine", key: "lionking", film: "Le Roi Lion", name: "Le Roi du Fairway", emoji: "🦁", cond: "Au moins 9 pars dans une partie de 18 trous", test: function (f) { return f.pars9; } },
-  { cat: "cine", key: "shrek", film: "Shrek", name: "L'Ogre qui fait peur", emoji: "🧌", cond: "Voir 10 de tes invitations (parties ou défis) refusées", test: function (f) { return f.refusals >= 10; } },
-  { cat: "cine", key: "ghosts", film: "SOS Fantômes", name: "Chasseur de Bogeys", emoji: "👻", cond: "Terminer une partie sans triple bogey ni pire", test: function (f) { return f.noTriple; } },
-  { cat: "cine", key: "homealone", film: "Maman, j'ai raté l'avion", name: "Seul au Parcours", emoji: "🏠", cond: "100 parties jouées seul", test: function (f) { return f.soloCount >= 100; } },
-  { cat: "cine", key: "mask", film: "The Mask", name: "Le Masque du Par", emoji: "🎭", cond: "3 pars consécutifs après avoir commencé par un double bogey ou pire", test: function (f) { return f.mask; } },
-  { cat: "cine", key: "vendredi13", film: "Vendredi 13", name: "Le Cauchemar du Green", emoji: "🔪", cond: "Une partie avec au moins 3 doubles bogeys (condition proposée — dis-moi si tu veux l'ajuster)", test: function (f) { return f.dbl3; } },
+  { cat: "cine", key: "gandalf", film: "Le Sage au Grand Chapeau", name: "Vous ne passerez pas !", emoji: "🧙", cond: "Un eagle et au moins 3 birdies dans une même partie", test: function (f) { return f.gandalf; } },
+  { cat: "cine", key: "starwars", film: "La Galaxie Lointaine", name: "Que la Force du Par soit avec toi", emoji: "🌌", cond: "Au moins 5 pars dans une partie de 18 trous", test: function (f) { return f.pars5; } },
+  { cat: "cine", key: "indiana", film: "L\u2019Arch\u00e9ologue au Fouet", name: "L'Aventurier du Green", emoji: "🗺️", cond: "Jouer sur 20 parcours différents", test: function (f) { return f.courses.length >= 20; } },
+  { cat: "cine", key: "harrypotter", film: "L\u2019\u00c9cole des Sorciers", name: "Le Sorcier du Golf", emoji: "⚡", cond: "Au moins 3 birdies dans une même partie", test: function (f) { return f.birdie3; } },
+  { cat: "cine", key: "jurassic", film: "Le Parc aux G\u00e9ants", name: "Le T-Rex du Green", emoji: "🦖", cond: "Réaliser un eagle", test: function (f) { return f.eagles >= 1; } },
+  { cat: "cine", key: "pirates", film: "Les Pirates des Sept Mers", name: "Le Capitaine du Green", emoji: "🏴‍☠️", cond: "Par ou mieux sur un trou avec une pénalité enregistrée", test: function (f) { return f.sparrow; } },
+  { cat: "cine", key: "retromodo", film: "La Machine \u00e0 Remonter le Temps", name: "Retour vers le passé", emoji: "🕰️", cond: "Rejouer un parcours que tu n'avais pas joué depuis au moins 5 ans", test: function (f) { return f.gap5y; } },
+  { cat: "cine", key: "bond", film: "L\u2019Agent Secret au Martini", name: "Agent 00Par", emoji: "🍸", cond: "Au moins 7 pars dans une partie de 18 trous", test: function (f) { return f.pars7; } },
+  { cat: "cine", key: "rocky", film: "Le Boxeur qui Monte les Marches", name: "Le Come-Back du Balbogey", emoji: "🥊", cond: "Améliorer ton score sur 3 parties consécutives", test: function (f) { return f.rocky; } },
+  { cat: "cine", key: "matrix", film: "La R\u00e9alit\u00e9 Simul\u00e9e", name: "The One", emoji: "🕶️", cond: "3 pars consécutifs", test: function (f) { return f.pars3cons; } },
+  { cat: "cine", key: "batman", film: "Le Justicier Masqu\u00e9", name: "La Double Vie", emoji: "🦇", cond: "20 parties sur une même saison (année civile)", test: function (f) { return f.maxYear >= 20; } },
+  { cat: "cine", key: "gump", film: "Le Coureur au Chocolat", name: "Cours, Golfeur, cours !", emoji: "🏃", cond: "Jouer 10 parties", test: function (f) { return f.count >= 10; } },
+  { cat: "cine", key: "terminator", film: "Le Cyborg du Futur", name: "Je reviendrai", emoji: "🤖", cond: "Rejouer après 3 parties consécutives au-dessus de ta moyenne personnelle", test: function (f) { return f.terminator; } },
+  { cat: "cine", key: "toy", film: "Les Jouets qui Prennent Vie", name: "Vers l'infini et le Green", emoji: "🚀", cond: "Jouer 20 parties au total", test: function (f) { return f.count >= 20; } },
+  { cat: "cine", key: "spider", film: "L\u2019Araign\u00e9e du Quartier", name: "Le Tisseur de Toiles", emoji: "🕷️", cond: "Un birdie sans fairway ni green en régulation sur le trou", test: function (f) { return f.spider; } },
+  { cat: "cine", key: "ironman", film: "Le G\u00e9nie en Armure", name: "L'Armure de Fer", emoji: "🦾", cond: "Terminer une partie de 18 trous sans double bogey ni pire", test: function (f) { return f.ironMan; } },
+  { cat: "cine", key: "lionking", film: "La Savane Royale", name: "Le Roi du Fairway", emoji: "🦁", cond: "Au moins 9 pars dans une partie de 18 trous", test: function (f) { return f.pars9; } },
+  { cat: "cine", key: "shrek", film: "L\u2019Ogre des Marais", name: "L'Ogre qui fait peur", emoji: "🧌", cond: "Voir 10 de tes invitations (parties ou défis) refusées", test: function (f) { return f.refusals >= 10; } },
+  { cat: "cine", key: "ghosts", film: "Les Chasseurs de Fant\u00f4mes", name: "Chasseur de Bogeys", emoji: "👻", cond: "Terminer une partie sans triple bogey ni pire", test: function (f) { return f.noTriple; } },
+  { cat: "cine", key: "homealone", film: "Le Gar\u00e7on Oubli\u00e9 \u00e0 la Maison", name: "Seul au Parcours", emoji: "🏠", cond: "100 parties jouées seul", test: function (f) { return f.soloCount >= 100; } },
+  { cat: "cine", key: "mask", film: "Le Masque Vert", name: "Le Masque du Par", emoji: "🎭", cond: "3 pars consécutifs après avoir commencé par un double bogey ou pire", test: function (f) { return f.mask; } },
+  { cat: "cine", key: "vendredi13", film: "Le Vendredi des Superstitions", name: "Le Cauchemar du Green", emoji: "🔪", cond: "Une partie avec au moins 3 doubles bogeys (condition proposée — dis-moi si tu veux l'ajuster)", test: function (f) { return f.dbl3; } },
   /* ----- Cinéma français ----- */
-  { cat: "cinefr", key: "tontons", film: "Les Tontons flingueurs", name: "Les Tontons du Fairway", emoji: "🥂", cond: "Gagner des matchs en match-play contre 10 adversaires différents", test: function (f) { return f.beaten >= 10; } },
-  { cat: "cinefr", key: "visiteurs", film: "Les Visiteurs", name: "Jacquouille le Fairway", emoji: "🏰", cond: "Jouer sur un parcours pour la première fois", test: function (f) { return f.count >= 1; } },
-  { cat: "cinefr", key: "pignon", film: "Le Dîner de cons", name: "François Pignon", emoji: "🍽️", cond: "Une partie avec au moins 5 doubles bogeys", test: function (f) { return f.dbl5; } },
-  { cat: "cinefr", key: "bronzes", film: "Les Bronzés", name: "Sur un malentendu…", emoji: "☀️", cond: "Perdre 3 matchs en match-play après avoir mené", test: function (f) { return f.lostAfterLead >= 3; } },
-  { cat: "cinefr", key: "papanoel", film: "Le Père Noël est une ordure", name: "Le Dîner est servi", emoji: "🎅", cond: "Réaliser un eagle ou mieux", test: function (f) { return f.eagles >= 1; } },
-  { cat: "cinefr", key: "gendarme", film: "Le Gendarme de Saint-Tropez", name: "Le Gendarme du Green", emoji: "👮", cond: "5 parties dans une même semaine", test: function (f) { return f.maxWeek >= 5; } },
-  { cat: "cinefr", key: "oss", film: "OSS 117", name: "Comment est votre swing ?", emoji: "🕴️", cond: "Au moins 70 % de fairways touchés sur une partie", test: function (f) { return f.fir70; } },
+  { cat: "cinefr", key: "tontons", film: "Les Copains du Vendredi Soir", name: "Les Tontons du Fairway", emoji: "🥂", cond: "Gagner des matchs en match-play contre 10 adversaires différents", test: function (f) { return f.beaten >= 10; } },
+  { cat: "cinefr", key: "visiteurs", film: "Le Chevalier Perdu dans le Temps", name: "Le Trou du Temps", emoji: "🏰", cond: "Jouer sur un parcours pour la première fois", test: function (f) { return f.count >= 1; } },
+  { cat: "cinefr", key: "pignon", film: "Le Convive Maladroit", name: "Le Roi du Quiproquo", emoji: "🍽️", cond: "Une partie avec au moins 5 doubles bogeys", test: function (f) { return f.dbl5; } },
+  { cat: "cinefr", key: "bronzes", film: "Les Copains des Vacances", name: "Sur un malentendu…", emoji: "☀️", cond: "Perdre 3 matchs en match-play après avoir mené", test: function (f) { return f.lostAfterLead >= 3; } },
+  { cat: "cinefr", key: "papanoel", film: "La Soir\u00e9e de No\u00ebl Chaotique", name: "Le Dîner est servi", emoji: "🎅", cond: "Réaliser un eagle ou mieux", test: function (f) { return f.eagles >= 1; } },
+  { cat: "cinefr", key: "gendarme", film: "La Brigade de la Plage", name: "Le Gendarme du Green", emoji: "👮", cond: "5 parties dans une même semaine", test: function (f) { return f.maxWeek >= 5; } },
+  { cat: "cinefr", key: "oss", film: "L\u2019Agent Tr\u00e8s Secret", name: "Comment est votre swing ?", emoji: "🕴️", cond: "Au moins 70 % de fairways touchés sur une partie", test: function (f) { return f.fir70; } },
   /* ----- Jeux vidéo ----- */
-  { cat: "jeux", key: "zelda", film: "Zelda", name: "La Triforce du Par", emoji: "🗡️", cond: "3 birdies dans une partie de 18 trous", test: function (f) { return f.zelda; } },
-  { cat: "jeux", key: "mario", film: "Super Mario", name: "La Super Étoile", emoji: "⭐", cond: "3 birdies consécutifs", test: function (f) { return f.birdie3cons; } },
-  { cat: "jeux", key: "champignon", film: "Super Mario", name: "Le Champignon Vert", emoji: "🍄", cond: "Être 5 Up à n'importe quel moment d'un match-play (même si tu ne gagnes pas le match)", test: function (f) { return f.up5; } },
-  { cat: "jeux", key: "gta", film: "GTA", name: "Los Santos Golf Club", emoji: "🌴", cond: "Jouer sur 5 parcours différents", test: function (f) { return f.courses.length >= 5; } },
-  { cat: "jeux", key: "minecraft", film: "Minecraft", name: "Diamant du Green", emoji: "💎", cond: "10 birdies cumulés", test: function (f) { return f.birdies >= 10; } },
-  { cat: "jeux", key: "tomb", film: "Tomb Raider", name: "Explorateur du Green", emoji: "🔦", cond: "Jouer sur 10 parcours différents", test: function (f) { return f.courses.length >= 10; } },
-  { cat: "jeux", key: "resi", film: "Resident Evil", name: "Dernier Survivant", emoji: "🧟", cond: "Terminer une partie de 18 trous (aucun trou abandonné) avec au moins un triple bogey", test: function (f) { return f.resi; } },
-  { cat: "jeux", key: "cod", film: "Call of Duty", name: "Mission accomplie", emoji: "🪖", cond: "Terminer 5 parties de 18 trous", test: function (f) { return f.count18 >= 5; } },
-  { cat: "jeux", key: "streetfighter", film: "Street Fighter", name: "Hadouken du Green", emoji: "🥋", cond: "Jouer 50 matchs de match-play", test: function (f) { return f.mpCount >= 50; } },
-  { cat: "jeux", key: "mariokart", film: "Mario Kart", name: "Champignon Turbo", emoji: "🏎️", cond: "3 birdies sur les 3 derniers trous", test: function (f) { return f.champTurbo; } },
-  { cat: "jeux", key: "granTurismo", film: "Gran Turismo", name: "Pole Position", emoji: "🏁", cond: "Être n°1 d'un classement de l'application (classement entre amis ou l'une de ses 7 catégories)", test: function (f) { return f.pole; } },
-  { cat: "jeux", key: "tetris", film: "Tetris", name: "Tetris du Green", emoji: "🧱", cond: "4 pars consécutifs", test: function (f) { return f.pars4cons; } },
-  { cat: "jeux", key: "aoe", film: "Age of Empires", name: "Maître Stratège", emoji: "🛡️", cond: "Au moins 70 % de GIR sur une partie de 18 trous", test: function (f) { return f.gir70; } },
-  { cat: "jeux", key: "pokemon", film: "Pokémon", name: "Maître Pokémon", emoji: "🧢", cond: "Jouer avec au moins 30 personnes différentes", test: function (f) { return f.partners.length >= 30; } },
+  { cat: "jeux", key: "zelda", film: "Le H\u00e9ros en Tunique Verte", name: "La Relique du Par", emoji: "🗡️", cond: "3 birdies dans une partie de 18 trous", test: function (f) { return f.zelda; } },
+  { cat: "jeux", key: "mario", film: "Le Plombier Moustachu", name: "La Super Étoile", emoji: "⭐", cond: "3 birdies consécutifs", test: function (f) { return f.birdie3cons; } },
+  { cat: "jeux", key: "champignon", film: "Le Plombier Moustachu", name: "Le Champignon Vert", emoji: "🍄", cond: "Être 5 Up à n'importe quel moment d'un match-play (même si tu ne gagnes pas le match)", test: function (f) { return f.up5; } },
+  { cat: "jeux", key: "gta", film: "La Grande Ville Sans Loi", name: "Le Golf de la Grande Ville", emoji: "🌴", cond: "Jouer sur 5 parcours différents", test: function (f) { return f.courses.length >= 5; } },
+  { cat: "jeux", key: "minecraft", film: "Le Monde en Cubes", name: "Diamant du Green", emoji: "💎", cond: "10 birdies cumulés", test: function (f) { return f.birdies >= 10; } },
+  { cat: "jeux", key: "tomb", film: "L\u2019Aventuri\u00e8re des Tombeaux", name: "Explorateur du Green", emoji: "🔦", cond: "Jouer sur 10 parcours différents", test: function (f) { return f.courses.length >= 10; } },
+  { cat: "jeux", key: "resi", film: "Le Manoir aux Zombies", name: "Dernier Survivant", emoji: "🧟", cond: "Terminer une partie de 18 trous (aucun trou abandonné) avec au moins un triple bogey", test: function (f) { return f.resi; } },
+  { cat: "jeux", key: "cod", film: "La Mission du Sergent", name: "Mission accomplie", emoji: "🪖", cond: "Terminer 5 parties de 18 trous", test: function (f) { return f.count18 >= 5; } },
+  { cat: "jeux", key: "streetfighter", film: "Le Tournoi des Combattants", name: "Hadouken du Green", emoji: "🥋", cond: "Jouer 50 matchs de match-play", test: function (f) { return f.mpCount >= 50; } },
+  { cat: "jeux", key: "mariokart", film: "Le Circuit des Plombiers", name: "Champignon Turbo", emoji: "🏎️", cond: "3 birdies sur les 3 derniers trous", test: function (f) { return f.champTurbo; } },
+  { cat: "jeux", key: "granTurismo", film: "La Simulation de Course", name: "Pole Position", emoji: "🏁", cond: "Être n°1 d'un classement de l'application (classement entre amis ou l'une de ses 7 catégories)", test: function (f) { return f.pole; } },
+  { cat: "jeux", key: "tetris", film: "Les Briques qui Tombent", name: "L\u2019Empilement Parfait", emoji: "🧱", cond: "4 pars consécutifs", test: function (f) { return f.pars4cons; } },
+  { cat: "jeux", key: "aoe", film: "La Strat\u00e9gie \u00e0 Travers les \u00c2ges", name: "Maître Stratège", emoji: "🛡️", cond: "Au moins 70 % de GIR sur une partie de 18 trous", test: function (f) { return f.gir70; } },
+  { cat: "jeux", key: "pokemon", film: "Les Cr\u00e9atures de Poche", name: "Le Dresseur du Green", emoji: "🧢", cond: "Jouer avec au moins 30 personnes différentes", test: function (f) { return f.partners.length >= 30; } },
 ];
 
 /* Semaine ISO (clé année-semaine) pour le badge du Gendarme */
@@ -1029,6 +1029,343 @@ function popEarnedKeys(allRounds) {
   return keys;
 }
 
+/* ==================== COLLECTION GRANDES L\u00c9GENDES DU GOLF ====================
+   Prestige comp\u00e9titif : uniquement les championnats de groupes r\u00e9unissant
+   au moins 15 joueurs. Quatre raret\u00e9s : rare, \u00e9pique, l\u00e9gendaire, mythique. */
+var RARITY = {
+  rare: { label: "Rare", emoji: "\ud83d\udd37" },
+  epique: { label: "\u00c9pique", emoji: "\ud83d\udd34" },
+  legendaire: { label: "L\u00e9gendaire", emoji: "\ud83d\udc8e" },
+  mythique: { label: "Mythique", emoji: "\ud83d\udd31" },
+};
+var GREATS = [
+  { tier: "mythique", key: "nicklaus", name: "L'Ours d'Or", player: "Jack Nicklaus", emoji: "\ud83d\udc3b", bio: "Recordman de majeurs (18). Sang-froid et strat\u00e9gie d'orf\u00e8vre.", cond: "Gagner 3 championnats r\u00e9unissant au moins 15 joueurs", test: function (f) { return f.wins >= 3; } },
+  { tier: "mythique", key: "woods", name: "Le Tigre", player: "Tiger Woods", emoji: "\ud83d\udc2f", bio: "82 victoires PGA Tour, domination totale \u00e0 son apog\u00e9e.", cond: "Gagner 2 championnats (15+), dont un en \u00e9tant aussi 1er en brut", test: function (f) { return f.wins >= 2 && f.winsBrut >= 1; } },
+  { tier: "mythique", key: "jones", name: "Le Grand Chelem", player: "Bobby Jones", emoji: "\ud83c\udfc6", bio: "Grand Chelem calendaire 1930, cofondateur du Masters.", cond: "Finir 1er en brut ET en net du m\u00eame championnat (15+)", test: function (f) { return f.dblWin; } },
+  { tier: "legendaire", key: "palmer", name: "The King", player: "Arnold Palmer", emoji: "\ud83d\udc51", bio: "L'ic\u00f4ne populaire qui a fait aimer le golf (Arnie's Army).", cond: "Gagner un championnat r\u00e9unissant au moins 15 joueurs", test: function (f) { return f.wins >= 1; } },
+  { tier: "legendaire", key: "ballesteros", name: "Seve", player: "Seve Ballesteros", emoji: "\ud83c\uddea\ud83c\uddf8", bio: "L'inventif champion espagnol, h\u00e9ros de la Ryder Cup europ\u00e9enne.", cond: "3 podiums dans des championnats d'au moins 15 joueurs", test: function (f) { return f.podiums >= 3; } },
+  { tier: "legendaire", key: "mcilroy", name: "Rors", player: "Rory McIlroy", emoji: "\ud83d\ude80", bio: "Grand Chelem de carri\u00e8re, puissance et jeu offensif.", cond: "1 podium et 4 participations \u00e0 des championnats (15+)", test: function (f) { return f.podiums >= 1 && f.champs.length >= 4; } },
+  { tier: "legendaire", key: "player", name: "Le Chevalier Noir", player: "Gary Player", emoji: "\u26ab\ufe0f", bio: "Discipline, forme physique et sorties de bunker l\u00e9gendaires.", cond: "Disputer des championnats (15+) dans 2 groupes diff\u00e9rents", test: function (f) { return f.groups.length >= 2; } },
+  { tier: "legendaire", key: "watson", name: "Le Marin des Links", player: "Tom Watson", emoji: "\u2693", bio: "5 Open britannique, t\u00e9nacit\u00e9 sur les links balay\u00e9s par le vent.", cond: "Participer \u00e0 5 championnats d'au moins 15 joueurs", test: function (f) { return f.champs.length >= 5; } },
+  { tier: "legendaire", key: "oldtom", name: "Le Pionnier", player: "Old Tom Morris", emoji: "\ud83c\udfa9", bio: "Pionnier du golf victorien, 4 Open britannique et grand architecte.", cond: "Disputer un championnat (15+) apr\u00e8s 50 parties au compteur", test: function (f) { return f.champs.length >= 1 && f.totalRounds >= 50; } },
+  { tier: "legendaire", key: "youngtom", name: "Le Prodige", player: "Tom Morris Jr.", emoji: "\ud83c\udf1f", bio: "Plus jeune vainqueur de l'Open (1868), victoire \u00e9crasante en 1870.", cond: "Gagner un championnat (15+) avec au moins 6 birdies cumul\u00e9s", test: function (f) { return f.winsBirdies >= 6; } },
+  { tier: "epique", key: "faldo", name: "Le M\u00e9tronome", player: "Nick Faldo", emoji: "\u23f1\ufe0f", bio: "3 Masters, 3 Open britannique : m\u00e9thode et calme.", cond: "2 top 5 dans des championnats d'au moins 15 joueurs", test: function (f) { return f.top5s >= 2; } },
+  { tier: "epique", key: "norman", name: "Le Dauphin", player: "Greg Norman", emoji: "\ud83e\udd88", bio: "N\u00b01 mondial 331 semaines, ambitieux et agressif.", cond: "Finir 2e d'un championnat d'au moins 15 joueurs", test: function (f) { return f.seconds >= 1; } },
+  { tier: "epique", key: "koepka", name: "Le Sp\u00e9cialiste", player: "Brooks Koepka", emoji: "\ud83c\udfaf", bio: "Monte en puissance sur les grands tournois.", cond: "Podium dans 2 championnats (15+) diff\u00e9rents", test: function (f) { return f.podiumChamps >= 2; } },
+  { tier: "epique", key: "hogan", name: "The Hawk", player: "Ben Hogan", emoji: "\ud83e\udd85", bio: "Pr\u00e9cision mythique, meilleur technicien de l'histoire.", cond: "Une carte en championnat (15+) avec 60 % de fairways", test: function (f) { return f.fir60Champ; } },
+  { tier: "rare", key: "sarazen", name: "Le Premier Grand R\u00f4le", player: "Gene Sarazen", emoji: "\u26f3", bio: "Grand Chelem de carri\u00e8re, inventeur du sand wedge.", cond: "Participer \u00e0 un championnat r\u00e9unissant au moins 15 joueurs", test: function (f) { return f.champs.length >= 1; } },
+  { tier: "rare", key: "vardon", name: "Le V\u00e9t\u00e9ran", player: "Harry Vardon", emoji: "\ud83e\udd34", bio: "6 Open britannique (record), pionnier de la prise moderne.", cond: "Participer \u00e0 2 championnats d'au moins 15 joueurs", test: function (f) { return f.champs.length >= 2; } },
+  { tier: "rare", key: "middlecoff", name: "Le Top 5", player: "Cary Middlecoff", emoji: "\ud83d\udcc8", bio: "Dentiste devenu champion, plus de 40 victoires PGA Tour.", cond: "Finir dans le top 5 d'un championnat d'au moins 15 joueurs", test: function (f) { return f.top5s >= 1; } },
+];
+
+function greatsEarnedKeys(allRounds) {
+  var f = { champs: [], wins: 0, winsBrut: 0, podiums: 0, podiumChamps: 0, top5s: 0, seconds: 0, dblWin: false, groups: [], winsBirdies: 0, fir60Champ: false, totalRounds: 0 };
+  var mine = allRounds.filter(function (r) { return r.userId === state.me && r.champId && r.scores && !r.planned && r.type === "competition"; });
+  f.totalRounds = allRounds.filter(function (r) { return r.userId === state.me && r.scores && !r.planned; }).length;
+  var byChamp = {};
+  mine.forEach(function (r) { byChamp[r.champId] = (byChamp[r.champId] || []).concat([r]); });
+  Object.keys(byChamp).forEach(function (cid) {
+    var champ = (state.champs || []).filter(function (c) { return c.id === cid; })[0];
+    var g = champ ? (state.groups || []).filter(function (x) { return x.id === champ.groupId; })[0] : null;
+    var all = (state.rounds || []).filter(function (r) { return r.champId === cid && r.scores && !r.planned && r.type === "competition"; });
+    var parts = {};
+    all.forEach(function (r) { parts[r.userId] = 1; });
+    var nParts = Object.keys(parts).length;
+    if (nParts < 15) return; /* palier de prestige : 15 joueurs minimum */
+    var myNet = 0, myBrut = 0, myBirdies = 0, firE = 0, firH = 0;
+    byChamp[cid].forEach(function (r) {
+      var v = cardChampVals(r);
+      if (!v) return;
+      myNet += v.net; myBrut += v.brut;
+      var d = roundDetail(r);
+      myBirdies += d.dist.birdie;
+      if (d.firEligible) { firE += d.firHit + d.firLeft + d.firRight; firH += d.firHit; }
+    });
+    var byUser = {};
+    all.forEach(function (r) {
+      var v = cardChampVals(r);
+      if (!v) return;
+      var u = byUser[r.userId] = byUser[r.userId] || { net: 0, brut: 0 };
+      u.net += v.net; u.brut += v.brut;
+    });
+    var rkNet = 1, rkBrut = 1;
+    Object.keys(byUser).forEach(function (u) {
+      if (u === state.me) return;
+      if (byUser[u].net < myNet) rkNet++;
+      if (byUser[u].brut < myBrut) rkBrut++;
+    });
+    if (rkNet === 1) { f.wins++; if (myBirdies > f.winsBirdies) f.winsBirdies = myBirdies; }
+    if (rkBrut === 1) f.winsBrut++;
+    if (rkNet <= 3 || rkBrut <= 3) { f.podiums++; f.podiumChamps++; }
+    if (rkNet <= 5) f.top5s++;
+    if (rkNet === 2) f.seconds++;
+    if (rkNet === 1 && rkBrut === 1) f.dblWin = true;
+    if (firE >= 9 && 100 * firH / firE >= 60) f.fir60Champ = true;
+    var gid = g ? g.id : cid;
+    if (f.groups.indexOf(gid) === -1) f.groups.push(gid);
+    f.champs.push({ id: cid, name: champ ? champ.name : cid, parts: nParts, rkNet: rkNet, rkBrut: rkBrut });
+  });
+  var keys = [];
+  GREATS.forEach(function (b) { var ok = false; try { ok = !!b.test(f); } catch (e) { ok = false; } if (ok) keys.push(b.key); });
+  return keys;
+}
+
+/* ==================== COLLECTION SOCIALE ====================
+   R\u00e9compense les joueurs qui font vivre la communaut\u00e9. */
+var SOCIAL_BADGES = [
+  { key: "potes10", name: "Le Copain Universel", emoji: "\ud83e\udd1d", desc: "Jouer avec 10 partenaires diff\u00e9rents", test: function (f) { return f.partners.length >= 10; } },
+  { key: "potes30", name: "L'Annuaire du Green", emoji: "\ud83d\udcd2", desc: "Jouer avec 30 partenaires diff\u00e9rents", test: function (f) { return f.partners.length >= 30; } },
+  { key: "potes50", name: "Le Charmeur de Foule", emoji: "\ud83c\udfaa", desc: "Jouer avec 50 partenaires diff\u00e9rents", test: function (f) { return f.partners.length >= 50; } },
+  { key: "gentleman", name: "Le Gentilhomme", emoji: "\ud83c\udfa9", desc: "Jouer avec 10 partenaires f\u00e9minines diff\u00e9rentes", test: function (f) { return f.sexe === "H" && f.fem >= 10; } },
+  { key: "ambassadrice", name: "L'Ambassadrice", emoji: "\ud83c\udf1a", desc: "Jouer avec 10 partenaires masculins diff\u00e9rents", test: function (f) { return f.sexe === "F" && f.masc >= 10; } },
+  { key: "pont", name: "Le Pont entre les Clubs", emoji: "\ud83c\udf09", desc: "Jouer avec des membres d'au moins 2 groupes diff\u00e9rents", test: function (f) { return f.groupMates.length >= 2; } },
+  { key: "orga10", name: "L'Organisateur en Chef", emoji: "\ud83d\udce3", desc: "R\u00e9unir les amis sur 10 parties multijoueur", test: function (f) { return f.organized >= 10; } },
+  { key: "gang", name: "Le Rassembleur", emoji: "\ud83d\udc65", desc: "Une partie avec au moins 3 partenaires d'un coup", test: function (f) { return f.maxGang >= 3; } },
+  { key: "nouveaux", name: "Les Nouveaux Visages", emoji: "\ud83d\udcab", desc: "Jouer avec 5 nouveaux partenaires dans un m\u00eame mois", test: function (f) { return f.maxNewMonth >= 5; } },
+  { key: "tablee", name: "La Grande Tabl\u00e9e", emoji: "\ud83c\udf7d\ufe0f", desc: "Avoir 25 amis dans l'application", test: function (f) { return f.friends >= 25; } },
+];
+
+function socialEarnedKeys(allRounds) {
+  var me = playerById(state.me);
+  var f = { sexe: me ? me.sexe : "", partners: [], fem: 0, masc: 0, groupMates: [], organized: 0, maxGang: 0, maxNewMonth: 0, friends: (state.friendIds || []).length };
+  allRounds.filter(function (r) { return r.userId === state.me && !r.planned; }).forEach(function (r) {
+    var ids = [];
+    if (r.oppId) ids.push(r.oppId);
+    if (r.partnerId) ids.push(r.partnerId);
+    if (r.opp2Id) ids.push(r.opp2Id);
+    if (r.p3Id) ids.push(r.p3Id);
+    if (r.players && r.players.length) r.players.forEach(function (p) { ids.push(p); });
+    ids = ids.filter(function (p, i) { return p && p !== state.me && ids.indexOf(p) === i; });
+    if (!ids.length) return;
+    f.organized++;
+    if (ids.length > f.maxGang) f.maxGang = ids.length;
+    var isNew = false;
+    ids.forEach(function (p) {
+      if (f.partners.indexOf(p) === -1) { f.partners.push(p); isNew = true; }
+    });
+    if (isNew) {
+      var mk = new Date(r.date).getFullYear() + "-" + new Date(r.date).getMonth();
+      f["new_" + mk] = (f["new_" + mk] || 0) + ids.filter(function (p) { return f.partners.indexOf(p) !== -1; }).length;
+      if (f["new_" + mk] > f.maxNewMonth) f.maxNewMonth = f["new_" + mk];
+    }
+  });
+  f.partners.forEach(function (p) {
+    var pp = playerById(p);
+    if (!pp) return;
+    if (pp.sexe === "F") f.fem++;
+    if (pp.sexe === "H") f.masc++;
+  });
+  (state.groups || []).forEach(function (g) {
+    var has = g.members.some(function (m) { return m === state.me ? false : f.partners.indexOf(m) !== -1; });
+    if (has) f.groupMates.push(g.id);
+  });
+  var keys = [];
+  SOCIAL_BADGES.forEach(function (b) { var ok = false; try { ok = !!b.test(f); } catch (e) { ok = false; } if (ok) keys.push(b.key); });
+  return keys;
+}
+
+/* ==================== COLLECTION DATES SP\u00c9CIALES ==================== */
+function mothersDay(y) { var d = new Date(y, 4, 31); return new Date(y, 4, 31 - d.getDay()); }
+function fathersDay(y) { var d = new Date(y, 5, 1); return new Date(y, 5, 1 + ((7 - d.getDay()) % 7) + 14); }
+var DATE_BADGES = [
+  { key: "noel", name: "Le Golf sous le Sapin", emoji: "\ud83c\udf84", desc: "Jouer une partie le 25 d\u00e9cembre", test: function (d) { return d.getMonth() === 11 && d.getDate() === 25; } },
+  { key: "nouvelan", name: "La R\u00e9solution du 1er", emoji: "\ud83c\udf89", desc: "Jouer le 1er janvier", test: function (d) { return d.getMonth() === 0 && d.getDate() === 1; } },
+  { key: "anniv", name: "Birdie d'Anniversaire", emoji: "\ud83c\udf82", desc: "Jouer le jour de ton anniversaire", test: function (d, me) { if (!me || !me.birth) return false; var b = new Date(me.birth); return b.getMonth() === d.getMonth() && b.getDate() === d.getDate(); } },
+  { key: "valentin", name: "L'Amour du Green", emoji: "\ud83d\udc9d", desc: "Jouer le 14 f\u00e9vrier", test: function (d) { return d.getMonth() === 1 && d.getDate() === 14; } },
+  { key: "meres", name: "Le Bouquet de Fairways", emoji: "\ud83d\udc90", desc: "Jouer le jour de la f\u00eate des M\u00e8res (dernier dimanche de mai)", test: function (d) { var m = mothersDay(d.getFullYear()); return d.getMonth() === m.getMonth() && d.getDate() === m.getDate(); } },
+  { key: "peres", name: "Le Swing de Papa", emoji: "\ud83d\udc55", desc: "Jouer le jour de la f\u00eate des P\u00e8res (3e dimanche de juin)", test: function (d) { var p = fathersDay(d.getFullYear()); return d.getMonth() === p.getMonth() && d.getDate() === p.getDate(); } },
+  { key: "vendredi13", name: "Vendredi 13", emoji: "\ud83d\udd6f\ufe0f", desc: "Jouer un vendredi 13", test: function (d) { return d.getDay() === 5 && d.getDate() === 13; } },
+  { key: "poisson", name: "Poisson d'Avril", emoji: "\ud83d\udc1f", desc: "Jouer le 1er avril", test: function (d) { return d.getMonth() === 3 && d.getDate() === 1; } },
+];
+
+function datesEarnedKeys(allRounds) {
+  var me = playerById(state.me);
+  var rs = allRounds.filter(function (r) { return r.userId === state.me && !r.planned; });
+  var keys = [];
+  DATE_BADGES.forEach(function (b) {
+    var ok = false;
+    for (var i = 0; i < rs.length; i++) {
+      try { if (b.test(new Date(rs[i].date), me)) { ok = true; break; } } catch (e) {}
+    }
+    if (ok) keys.push(b.key);
+  });
+  return keys;
+}
+
+/* ==================== COLLECTION GRANDS VOLUMES (trous) ==================== */
+var VOLUME_BADGES = [
+  { key: "trous180", name: "Le Semi-Marathon", emoji: "\ud83c\udfc3", desc: "180 trous jou\u00e9s dans un m\u00eame mois", test: function (f) { return f.maxMonthHoles >= 180; } },
+  { key: "trous250", name: "Le Marathonien", emoji: "\ud83e\udd47", desc: "250 trous jou\u00e9s dans un m\u00eame mois", test: function (f) { return f.maxMonthHoles >= 250; } },
+  { key: "trous500", name: "La Saison Sans Fin", emoji: "\u267e\ufe0f", desc: "500 trous jou\u00e9s sur une m\u00eame saison", test: function (f) { return f.maxSeasonHoles >= 500; } },
+  { key: "trous1000", name: "Le Centurion", emoji: "\ud83d\udcaf", desc: "1 000 trous jou\u00e9s dans une m\u00eame ann\u00e9e", test: function (f) { return f.maxYearHoles >= 1000; } },
+  { key: "trous2000", name: "Le Grand Traverse", emoji: "\ud83d\udea4", desc: "2 000 trous jou\u00e9s dans une m\u00eame ann\u00e9e", test: function (f) { return f.maxYearHoles >= 2000; } },
+];
+
+function volumeEarnedKeys(allRounds) {
+  var rs = allRounds.filter(function (r) { return r.userId === state.me && r.scores && !r.planned; });
+  var f = { byMonth: {}, byYear: {}, bySeason: {} };
+  rs.forEach(function (r) {
+    var d = new Date(r.date);
+    var holes = r.scores.length;
+    f.byMonth[d.getFullYear() + "-" + d.getMonth()] = (f.byMonth[d.getFullYear() + "-" + d.getMonth()] || 0) + holes;
+    f.byYear[d.getFullYear()] = (f.byYear[d.getFullYear()] || 0) + holes;
+    var sk = seasonKeyOf(r.date);
+    f.bySeason[sk] = (f.bySeason[sk] || 0) + holes;
+  });
+  f.maxMonthHoles = 0; Object.keys(f.byMonth).forEach(function (k) { if (f.byMonth[k] > f.maxMonthHoles) f.maxMonthHoles = f.byMonth[k]; });
+  f.maxYearHoles = 0; Object.keys(f.byYear).forEach(function (k) { if (f.byYear[k] > f.maxYearHoles) f.maxYearHoles = f.byYear[k]; });
+  f.maxSeasonHoles = 0; Object.keys(f.bySeason).forEach(function (k) { if (f.bySeason[k] > f.maxSeasonHoles) f.maxSeasonHoles = f.bySeason[k]; });
+  var keys = [];
+  VOLUME_BADGES.forEach(function (b) { var ok = false; try { ok = !!b.test(f); } catch (e) { ok = false; } if (ok) keys.push(b.key); });
+  return keys;
+}
+
+/* ==================== COLLECTION FORMULAS AMICALES ==================== */
+var FORMAT_BADGES = [
+  { key: "chouette1", name: "Premi\u00e8re Chouette", emoji: "\ud83e\udd89", desc: "Disputer ta premi\u00e8re chouette", test: function (f) { return f.played.chouette; } },
+  { key: "chouetteW", name: "La Chouette Royale", emoji: "\ud83d\udc51", desc: "Gagner une chouette", test: function (f) { return f.won.chouette; } },
+  { key: "loup1", name: "Premier Pas du Loup", emoji: "\ud83d\udc3a", desc: "Disputer ta premi\u00e8re partie au Loup", test: function (f) { return f.played.leloup; } },
+  { key: "loupW", name: "Le Loup Alpha", emoji: "\ud83e\udd8a", desc: "Gagner une partie au Loup", test: function (f) { return f.won.leloup; } },
+  { key: "foursome1", name: "L'Initiation Foursome", emoji: "\u26f3", desc: "Disputer ton premier foursome (coups altern\u00e9s)", test: function (f) { return f.played.foursome; } },
+  { key: "foursomeW", name: "Le Duo d'Or", emoji: "\ud83e\udd47", desc: "Gagner un foursome", test: function (f) { return f.won.foursome; } },
+  { key: "fourball1", name: "Quatre Balles D\u00e9couvertes", emoji: "\u26bd", desc: "Disputer ta premi\u00e8re partie \u00e0 quatre balles", test: function (f) { return f.played.fourball; } },
+  { key: "fourballW", name: "La Meilleure Balle", emoji: "\ud83d\udcab", desc: "Gagner une partie \u00e0 quatre balles", test: function (f) { return f.won.fourball; } },
+];
+
+function formatsEarnedKeys(allRounds) {
+  var f = { played: {}, won: {} };
+  allRounds.filter(function (r) { return r.userId === state.me && !r.planned; }).forEach(function (r) {
+    var tm = r.team;
+    if (!tm || tm === "solo") return;
+    f.played[tm] = true;
+    var win = false;
+    try {
+      if (tm === "chouette" || tm === "leloup") {
+        if (r.scores && r.partnerScores && r.opp2Scores) {
+          var res = chouettePoints(r.scores, r.partnerScores, r.opp2Scores);
+          if (res && res.tot) {
+            var best = 0, bestI = 0, tie = false;
+            res.tot.forEach(function (v, i) { if (v > best) { best = v; bestI = i; tie = false; } else if (v === best && v > 0) tie = true; });
+            win = !tie && bestI === 0 && best > 0;
+          }
+        }
+      } else if (tm === "foursome" || tm === "fourball") {
+        var course = courseById(r.courseId);
+        var mp = matchPlayHoles({ team: tm, scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: !!r.net, course: course });
+        if (mp && mp.win === true) win = true;
+      }
+    } catch (e) { win = false; }
+    if (win) f.won[tm] = true;
+  });
+  var keys = [];
+  FORMAT_BADGES.forEach(function (b) { var ok = false; try { ok = !!b.test(f); } catch (e) { ok = false; } if (ok) keys.push(b.key); });
+  return keys;
+}
+
+/* ==================== COLLECTION GRAND VOYAGEUR ==================== */
+function courseCountry(c) {
+  if (!c) return null;
+  if (c.country) return c.country;
+  var city = c.city || "";
+  if (city.indexOf("\ud83c\udde8\ud83c\udded") !== -1) return "Suisse";
+  if (city.indexOf("\ud83c\uddeb\ud83c\uddf7") !== -1) return "France";
+  return null;
+}
+var VOYAGE_BADGES = [
+  { key: "pays3", name: "Le Globe-Trotteur", emoji: "\ud83e\uddf3", desc: "Jouer sur des parcours dans 3 pays diff\u00e9rents", test: function (f) { return f.countries.length >= 3; } },
+  { key: "pays5", name: "Le Passeport Vert", emoji: "\ud83d\udec2", desc: "Jouer sur des parcours dans 5 pays diff\u00e9rents", test: function (f) { return f.countries.length >= 5; } },
+  { key: "pays10", name: "Le Grand Voyageur", emoji: "\u2708\ufe0f", desc: "Jouer sur des parcours dans 10 pays diff\u00e9rents", test: function (f) { return f.countries.length >= 10; } },
+  { key: "pays20", name: "Le Tour du Monde en 18 Trous", emoji: "\ud83c\udf0d", desc: "Jouer sur des parcours dans 20 pays diff\u00e9rents", test: function (f) { return f.countries.length >= 20; } },
+];
+
+function voyageEarnedKeys(allRounds) {
+  var f = { countries: [] };
+  allRounds.filter(function (r) { return r.userId === state.me && r.scores && !r.planned; }).forEach(function (r) {
+    var co = courseCountry(courseById(r.courseId));
+    if (co && f.countries.indexOf(co) === -1) f.countries.push(co);
+  });
+  var keys = [];
+  VOYAGE_BADGES.forEach(function (b) { var ok = false; try { ok = !!b.test(f); } catch (e) { ok = false; } if (ok) keys.push(b.key); });
+  return keys;
+}
+
+/* ==================== MES OBJECTIFS ==================== */
+var OBJ_METRICS = {
+  rounds: { label: "Parties jou\u00e9es", unit: "partie" },
+  holes: { label: "Trous jou\u00e9s", unit: "trou" },
+  comps: { label: "Comp\u00e9titions jou\u00e9es", unit: "comp\u00e9tition" },
+  birdies: { label: "Birdies r\u00e9alis\u00e9s", unit: "birdie" },
+  partners: { label: "Partenaires diff\u00e9rents", unit: "partenaire" },
+  newcourses: { label: "Nouveaux parcours d\u00e9couverts", unit: "parcours" },
+  countries: { label: "Pays visit\u00e9s", unit: "pays" },
+  matchs: { label: "Parties multijoueur", unit: "partie" },
+  manual: { label: "Comptage manuel (+1)", unit: "s\u00e9ance" },
+};
+var OBJ_FREQ = { week: "Hebdomadaire", month: "Mensuel", year: "Annuel" };
+
+function objectivePeriod(freq, now) {
+  var d = new Date(now.getTime());
+  var start, end;
+  if (freq === "week") {
+    var day = (d.getDay() + 6) % 7;
+    start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day).getTime();
+    end = start + 7 * 864e5;
+  } else if (freq === "month") {
+    start = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+    end = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+  } else {
+    start = new Date(d.getFullYear(), 0, 1).getTime();
+    end = new Date(d.getFullYear() + 1, 0, 1).getTime();
+  }
+  return { start: start, end: end };
+}
+
+function objectiveProgress(obj, allRounds, now) {
+  var per = objectivePeriod(obj.freq, now || new Date());
+  var start = obj.start ? Math.max(per.start, obj.start) : per.start;
+  var end = obj.end ? Math.min(per.end, obj.end) : per.end;
+  var expired = (now || new Date()).getTime() >= end;
+  var cur = 0;
+  if (obj.metric === "manual") {
+    cur = obj.manual || 0;
+  } else {
+    var rs = allRounds.filter(function (r) { return r.userId === state.me && !r.planned && r.date >= start && r.date < end; });
+    var scored = rs.filter(function (r) { return r.scores; });
+    if (obj.metric === "rounds") cur = scored.length;
+    else if (obj.metric === "holes") { scored.forEach(function (r) { cur += r.scores.length; }); }
+    else if (obj.metric === "comps") cur = scored.filter(function (r) { return r.type === "competition"; }).length;
+    else if (obj.metric === "matchs") cur = rs.filter(function (r) { return r.oppId || r.partnerId || r.opp2Id || r.p3Id || (r.players && r.players.length); }).length;
+    else if (obj.metric === "birdies") { scored.forEach(function (r) { cur += roundDetail(r).dist.birdie; }); }
+    else if (obj.metric === "partners") {
+      var ps = [];
+      rs.forEach(function (r) {
+        [r.oppId, r.partnerId, r.opp2Id, r.p3Id].concat(r.players || []).forEach(function (p) {
+          if (p && p !== state.me && ps.indexOf(p) === -1) ps.push(p);
+        });
+      });
+      cur = ps.length;
+    } else if (obj.metric === "newcourses") {
+      var seen = {};
+      allRounds.filter(function (r) { return r.userId === state.me && r.scores && !r.planned && r.date < start; }).forEach(function (r) { seen[r.courseId] = 1; });
+      var nc = [];
+      scored.forEach(function (r) { if (!seen[r.courseId] && nc.indexOf(r.courseId) === -1) nc.push(r.courseId); });
+      cur = nc.length;
+    } else if (obj.metric === "countries") {
+      var co = [];
+      scored.forEach(function (r) { var x = courseCountry(courseById(r.courseId)); if (x && co.indexOf(x) === -1) co.push(x); });
+      cur = co.length;
+    }
+  }
+  var target = Math.max(1, obj.target || 1);
+  return {
+    cur: cur, target: target,
+    pct: Math.min(100, Math.round(100 * cur / target)),
+    done: cur >= target,
+    expired: expired && cur < target,
+    start: start, end: end,
+  };
+}
+
 function progressEarnedKeys(allRounds) {
   var keys = [];
   var fw = collectionEarned(allRounds, FAIRWAY_LADDER, "fir");
@@ -1050,6 +1387,12 @@ function progressEarnedKeys(allRounds) {
   clubEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "club-" + k, collection: "club" }); });
   legendsEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "legende-" + k, collection: "legende" }); });
   popEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "pop-" + k, collection: "pop" }); });
+  greatsEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "greats-" + k, collection: "greats" }); });
+  socialEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "social-" + k, collection: "social" }); });
+  datesEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "dates-" + k, collection: "dates" }); });
+  volumeEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "volume-" + k, collection: "volume" }); });
+  formatsEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "formats-" + k, collection: "formats" }); });
+  voyageEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "voyage-" + k, collection: "voyage" }); });
   return keys;
 }
 /* Nom lisible d'un badge de progression (clé) */
@@ -1065,5 +1408,11 @@ function progressBadgeInfo(k) {
   if (p[0] === "club") { var cb = CLUB_BADGES.filter(function (x) { return x.key === p[1]; })[0]; return cb ? { emoji: cb.emoji, name: cb.name, sub: "Collection Ambiance Club · " + cb.desc } : { emoji: "🎉", name: k, sub: "" }; }
   if (p[0] === "legende") { var lg = LEGENDS.filter(function (x) { return x.key === k.slice(8); })[0]; return lg ? { emoji: lg.emoji, name: lg.name, sub: lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond } : { emoji: "", name: k, sub: "" }; }
   if (p[0] === "pop") { var pb2 = POP_BADGES.filter(function (x) { return x.key === k.slice(4); })[0]; return pb2 ? { emoji: pb2.emoji, name: pb2.name, sub: pb2.film + " \u00b7 " + pb2.cond } : { emoji: "🎬", name: k, sub: "" }; }
+  if (p[0] === "greats") { var gb = GREATS.filter(function (x) { return x.key === k.slice(7); })[0]; return gb ? { emoji: gb.emoji, name: gb.name, sub: gb.player + " \u00b7 " + RARITY[gb.tier].label + " \u2014 " + gb.cond } : { emoji: "\ud83c\udfc6", name: k, sub: "" }; }
+  if (p[0] === "social") { var sb = SOCIAL_BADGES.filter(function (x) { return x.key === k.slice(7); })[0]; return sb ? { emoji: sb.emoji, name: sb.name, sub: "Collection sociale \u00b7 " + sb.desc } : { emoji: "\ud83e\udd1d", name: k, sub: "" }; }
+  if (p[0] === "dates") { var db = DATE_BADGES.filter(function (x) { return x.key === k.slice(6); })[0]; return db ? { emoji: db.emoji, name: db.name, sub: "Dates sp\u00e9ciales \u00b7 " + db.desc } : { emoji: "\ud83d\udcc5", name: k, sub: "" }; }
+  if (p[0] === "volume") { var vb = VOLUME_BADGES.filter(function (x) { return x.key === k.slice(7); })[0]; return vb ? { emoji: vb.emoji, name: vb.name, sub: "Grands volumes \u00b7 " + vb.desc } : { emoji: "\ud83c\udfc1", name: k, sub: "" }; }
+  if (p[0] === "formats") { var fb = FORMAT_BADGES.filter(function (x) { return x.key === k.slice(8); })[0]; return fb ? { emoji: fb.emoji, name: fb.name, sub: "Formules amicales \u00b7 " + fb.desc } : { emoji: "\u26f3", name: k, sub: "" }; }
+  if (p[0] === "voyage") { var vy = VOYAGE_BADGES.filter(function (x) { return x.key === k.slice(7); })[0]; return vy ? { emoji: vy.emoji, name: vy.name, sub: "Grand voyageur \u00b7 " + vy.desc } : { emoji: "\u2708\ufe0f", name: k, sub: "" }; }
   return { emoji: "🏅", name: k, sub: "" };
 }

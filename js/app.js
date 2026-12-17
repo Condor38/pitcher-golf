@@ -57,7 +57,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null, objForm: false, objFreq: "week", objMetric: "rounds", objTarget: 1, acCountry: "" };
 var wizard = null;
 
 /* ---------- Utilitaires ---------- */
@@ -303,6 +303,7 @@ function acFormHtml() {
     '<div class="sheet-title">Ajouter un parcours</div><div class="form-grid">' +
     '<div class="field"><label>Nom du golf</label><input id="acName" type="text" placeholder="Ex : Golf de Grenoble-Chambers" value="' + esc(uiState.acName) + '"></div>' +
     '<div class="field"><label>Ville / région</label><input id="acCity" type="text" placeholder="Ex : Isère — Auvergne-Rhône-Alpes" value="' + esc(uiState.acCity) + '"></div>' +
+    '<div class="field"><label>Pays (pour les badges Grand voyageur)</label><input id="acCountry" type="text" placeholder="Ex : France, Suisse, Espagne\u2026" value="' + esc(uiState.acCountry) + '"></div>' +
     '<div class="field"><label>Nombre de trous</label><div class="segments" style="margin:0">' +
     '<button class="segment ' + (n === 9 ? "active" : "") + '" data-action="ac-holes" data-id="9">9 trous</button>' +
     '<button class="segment ' + (n === 18 ? "active" : "") + '" data-action="ac-holes" data-id="18">18 trous</button></div></div>' +
@@ -320,14 +321,16 @@ function openAddCourse() {
 function saveCustomCourse() {
   var name = val("acName") || uiState.acName;
   var city = val("acCity") || uiState.acCity;
+  var country = (document.getElementById("acCountry") ? document.getElementById("acCountry").value.trim() : uiState.acCountry);
   if (!name) { toast("Donne un nom à ton parcours"); return; }
   var pars = [];
   for (var i = 0; i < uiState.acHoles; i++) {
     pars.push(Number(document.getElementById("ac-par-" + i).value));
   }
-  state.courses.push({ id: uid("c"), name: name, city: city, pars: pars, custom: true });
+  state.courses.push({ id: uid("c"), name: name, city: city, country: country || null, pars: pars, custom: true });
   uiState.acName = "";
   uiState.acCity = "";
+  uiState.acCountry = "";
   saveState();
   closeModal();
   render();
@@ -748,23 +751,68 @@ function cardChampVals(r) {
   return { brut: sc, net: sc - cr };
 }
 
+var CHAMP_CATS = [
+  { key: "net", label: "Net", note: "Classement Net : coups re\u00e7us d\u00e9duits (index + parcours), le plus bas total gagne." },
+  { key: "brut", label: "Brut", note: "Classement Brut : total de coups sans ajustement, le plus bas gagne." },
+  { key: "birdies", label: "Birdies", note: "Plus grand nombre de birdies cumul\u00e9s sur les cartes compt\u00e9es." },
+  { key: "pars", label: "Pars", note: "Plus grand nombre de pars cumul\u00e9s sur les cartes compt\u00e9es." },
+  { key: "eagles", label: "Eagles", note: "Plus grand nombre d\u2019eagles (et mieux) cumul\u00e9s." },
+  { key: "regul", label: "R\u00e9gularit\u00e9", note: "R\u00e9gularit\u00e9 : \u00e9cart-type des scores vs par \u2014 plus c\u2019est bas, plus c\u2019est r\u00e9gulier (2 cartes minimum)." },
+  { key: "fir", label: "Fairways", note: "Meilleur taux de fairways touch\u00e9s (FIR) cumul\u00e9 sur le championnat." },
+  { key: "gir", label: "GIR", note: "Meilleur taux de greens en r\u00e9gulation (GIR) cumul\u00e9." },
+  { key: "parts", label: "Cartes", note: "Le plus grand nombre de cartes termin\u00e9es compt\u00e9es dans le championnat." },
+  { key: "progress", label: "Progression", note: "Meilleure progression : moyenne vs par du championnat compar\u00e9e \u00e0 la moyenne habituelle du joueur avant le championnat." },
+];
+function champCatTxt(row, cat) {
+  if (cat === "regul") return row.regul === null ? "\u2014" : "\u00b1" + String(Math.round(row.regul * 10) / 10).replace(".", ",");
+  if (cat === "fir" || cat === "gir") return row[cat] === null ? "\u2014" : Math.round(row[cat]) + "%";
+  var v = row[cat];
+  return (v === null || v === undefined) ? "\u2014" : v;
+}
 function champStandings(c) {
   var g = state.groups.filter(function (x) { return x.id === c.groupId; })[0];
   var rows = (g ? g.members : []).map(function (id) {
     var rs = state.rounds.filter(function (r) {
       return r.userId === id && r.champId === c.id && r.scores && !r.planned && r.type === "competition";
     });
-    var brut = 0, net = 0, n = 0;
+    var brut = 0, net = 0, n = 0, birdies = 0, pars = 0, eagles = 0;
+    var vsPars = [], firE = 0, firH = 0, girE = 0, girH = 0;
     rs.forEach(function (r) {
       var v = cardChampVals(r);
       if (!v) return;
       brut += v.brut; net += v.net; n++;
+      var d = roundDetail(r);
+      birdies += d.dist.birdie; pars += d.dist.par; eagles += d.dist.eagle + d.dist.albatros;
+      vsPars.push(d.vsPar);
+      if (d.firEligible) { firE += d.firHit + d.firLeft + d.firRight; firH += d.firHit; }
+      if (d.girHoles) { girE += d.girHoles; girH += d.gir; }
     });
-    return { player: playerById(id), n: n, brut: brut, net: net };
+    var regul = null;
+    if (vsPars.length >= 2) {
+      var mean = vsPars.reduce(function (x, y) { return x + y; }, 0) / vsPars.length;
+      var vv = 0;
+      vsPars.forEach(function (x) { vv += (x - mean) * (x - mean); });
+      regul = Math.sqrt(vv / vsPars.length);
+    }
+    /* progression : moyenne vs par habituelle (cartes avant le championnat) vs championnat */
+    var before = state.rounds.filter(function (r) {
+      return r.userId === id && r.scores && !r.planned && r.date < c.start && (!c.end || r.date < c.start);
+    }).map(function (r) { return roundDetail(r).vsPar; });
+    var champMean = vsPars.length ? vsPars.reduce(function (x, y) { return x + y; }, 0) / vsPars.length : null;
+    var beforeMean = before.length ? before.reduce(function (x, y) { return x + y; }, 0) / before.length : null;
+    var progress = (beforeMean !== null && champMean !== null) ? beforeMean - champMean : null;
+    return { player: playerById(id), n: n, brut: brut, net: net, birdies: birdies, pars: pars, eagles: eagles,
+      regul: regul, fir: firE ? 100 * firH / firE : null, gir: girE ? 100 * girH / girE : null, progress: progress };
   }).filter(function (row) { return row.player && row.n > 0; });
-  var sortKey = uiState.champSort === "brut" ? "brut" : "net";
-  var tieKey = sortKey === "net" ? "brut" : "net";
-  rows.sort(function (a, b) { return a[sortKey] - b[sortKey] || a[tieKey] - b[tieKey]; });
+  var cat = CHAMP_CATS.some(function (x) { return x.key === uiState.champSort; }) ? uiState.champSort : "net";
+  var asc = cat === "net" || cat === "brut" || cat === "regul";
+  rows.sort(function (a, b) {
+    var va = a[cat], vb = b[cat];
+    if (va === null && vb === null) return b.n - a.n;
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    return asc ? va - vb : vb - va;
+  });
   return rows;
 }
 
@@ -777,9 +825,18 @@ function viewChampDetail() {
     "<h2>" + esc(c.name) + "</h2></div>";
   html += '<p class="player-sub" style="margin:0 4px 10px">' + new Date(c.start).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + " → " + new Date(c.end).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) +
     (g ? " · " + esc(g.name) : "") + " · cartes en compétition des membres</p>";
-  html += '<div class="chips" style="margin:0 2px 12px">' +
-    '<button class="chip' + (uiState.champSort !== "brut" ? " active" : "") + '" data-action="champ-sort" data-v="net">Classement Net</button>' +
-    '<button class="chip' + (uiState.champSort === "brut" ? " active" : "") + '" data-action="champ-sort" data-v="brut">Classement Brut</button></div>';
+  var cat = CHAMP_CATS.some(function (x) { return x.key === uiState.champSort; }) ? uiState.champSort : "net";
+  var catDef = CHAMP_CATS.filter(function (x) { return x.key === cat; })[0];
+  html += '<div class="chips" style="margin:0 2px 12px">';
+  CHAMP_CATS.forEach(function (cc) {
+    html += '<button class="chip' + (cat === cc.key ? " active" : "") + '" data-action="champ-sort" data-v="' + cc.key + '">' + cc.label + "</button>";
+  });
+  html += "</div>";
+  html += '<p style="font-size:11.5px;color:var(--ink-faint);margin:0 4px 10px;line-height:1.5">' + esc(catDef.note) + " R\u00e8gles identiques pour tous : seules les cartes en comp\u00e9tition compt\u00e9es dans ce championnat entrent dans les calculs.</p>";
+  var parts2 = {};
+  state.rounds.filter(function (r) { return r.champId === c.id && r.scores && !r.planned && r.type === "competition"; }).forEach(function (r) { parts2[r.userId] = 1; });
+  var nParts2 = Object.keys(parts2).length;
+  html += '<p class="player-sub" style="margin:0 4px 10px">\ud83d\udc65 ' + nParts2 + " participant" + (nParts2 > 1 ? "s" : "") + " \u00b7 " + (nParts2 >= 15 ? "palier Grandes L\u00e9gendes atteint \ud83d\udc8e" : "15 participants requis pour les badges Grandes L\u00e9gendes") + "</p>";
   var rows = champStandings(c);
   var isOwner = g && g.ownerId === state.me;
   if (!rows.length) {
@@ -793,7 +850,7 @@ function viewChampDetail() {
       avatarHtml(row.player, "sm") +
       '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + "</div>" +
       '<div class="player-sub">' + row.n + " carte" + (row.n > 1 ? "s" : "") + "</div></div>" +
-      '<div class="champ-vals"><div class="cv"><b>' + row.net + '</b><small>net</small></div><div class="cv"><b>' + row.brut + "</b><small>brut</small></div></div></div>";
+      '<div class="champ-vals"><div class="cv"><b>' + champCatTxt(row, cat) + "</b><small>" + esc(catDef.label.toLowerCase()) + "</small></div></div></div>";
   });
   html += "</div>";
   html += '<p style="font-size:11.5px;color:var(--ink-faint);margin:10px 4px;line-height:1.5">Brut = total de coups · Net = coups reçus déduits (index + parcours) · le meilleur total gagne.</p>';
@@ -1457,6 +1514,10 @@ function viewProfil() {
     '<div><div class="player-name">Notifications</div><div class="player-sub">Défis, demandes de partie et réactions</div></div>' +
     '<div class="switch ' + (state.settings.notifsEnabled ? "on" : "") + '" data-action="toggle-notifs"></div></div>' +
     '<div class="divider" style="margin:8px 2px"></div>' +
+    '<div class="opp-toggle" style="border:none;padding:6px 2px;margin:0">' +
+    '<div><div class="player-name">Exploits des amis</div><div class="player-sub">Badges, objectifs et r\u00e9ussites de tes partenaires</div></div>' +
+    '<div class="switch ' + (state.settings.socialNotifs !== false ? "on" : "") + '" data-action="toggle-social"></div></div>' +
+    '<div class="divider" style="margin:8px 2px"></div>' +
     '<div style="padding:8px 2px 6px">' +
     '<div class="player-name" style="margin-bottom:2px">Format de partie par défaut</div>' +
     '<div class="player-sub" style="margin-bottom:8px">Préselectionné à chaque nouveau départ</div>' +
@@ -1641,6 +1702,15 @@ function viewTrophies() {
     html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="legende" data-key="' + lg.key + '" data-tip="' + esc(lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond) + '"><span class="tb-emoji">' + lg.emoji + '</span><span class="tb-name">' + esc(lg.name) + "</span></button>";
   });
   html += "</div>";
+  /* --- Grilles de collections (helper commun) --- */
+  var collectionGridHtml = function (badges, earned, kind, tipFn) {
+    var h = '<div class="trophy-grid">';
+    badges.forEach(function (b) {
+      var got = earned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys[kind + "-" + b.key]);
+      h += '<button class="t-badge' + (got ? "" : " locked") + (b.tier ? " g-" + b.tier : "") + '" data-action="badge-info" data-kind="' + kind + '" data-key="' + b.key + '" data-tip="' + esc(tipFn(b)) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+    });
+    return h + "</div>";
+  };
   var popEarned = popEarnedKeys(myRoundsAll);
   html += '<div class="tg-lbl">Cinéma & Jeux vidéo (' + popEarned.length + "/" + POP_BADGES.length + ')</div><div class="trophy-grid">';
   POP_BADGES.forEach(function (b) {
@@ -1648,6 +1718,24 @@ function viewTrophies() {
     html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="pop" data-key="' + b.key + '" data-tip="' + esc(b.film + " — " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
   });
   html += "</div>";
+  var greatsEarned = greatsEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">💎 Grandes Légendes du Golf (' + greatsEarned.length + "/" + GREATS.length + ')<span class="rar-legend">championnats de groupe à 15 joueurs et plus · ' + RARITY.rare.emoji + " rare · " + RARITY.epique.emoji + " épique · " + RARITY.legendaire.emoji + " légendaire · " + RARITY.mythique.emoji + " mythique</span></div>";
+  html += collectionGridHtml(GREATS, greatsEarned, "greats", function (b) { return RARITY[b.tier].label + " · " + b.player + " — " + b.cond; });
+  var socialEarned = socialEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">🤝 Esprit de communauté (' + socialEarned.length + "/" + SOCIAL_BADGES.length + ')</div>';
+  html += collectionGridHtml(SOCIAL_BADGES, socialEarned, "social", function (b) { return b.desc; });
+  var datesEarned = datesEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">📅 Dates spéciales (' + datesEarned.length + "/" + DATE_BADGES.length + ')</div>';
+  html += collectionGridHtml(DATE_BADGES, datesEarned, "dates", function (b) { return b.desc; });
+  var volumeEarned = volumeEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">🏁 Grands volumes (' + volumeEarned.length + "/" + VOLUME_BADGES.length + ')</div>';
+  html += collectionGridHtml(VOLUME_BADGES, volumeEarned, "volume", function (b) { return b.desc; });
+  var formatsEarned = formatsEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">⛳ Formules amicales (' + formatsEarned.length + "/" + FORMAT_BADGES.length + ')</div>';
+  html += collectionGridHtml(FORMAT_BADGES, formatsEarned, "formats", function (b) { return b.desc; });
+  var voyageEarned = voyageEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">✈️ Grand voyageur (' + voyageEarned.length + "/" + VOYAGE_BADGES.length + ')</div>';
+  html += collectionGridHtml(VOYAGE_BADGES, voyageEarned, "voyage", function (b) { return b.desc; });
 html += "</div>";
   return html;
 }
@@ -2935,6 +3023,10 @@ function openEditProfile() {
     '<div class="field"><label>Index de jeu</label><input id="editIndex" type="number" step="0.1" min="-5" max="54" value="' + me.index + '"></div>' +
     '<div class="field"><label>Club résident (vide = itinérant)</label><input id="editClub" type="text" value="' + esc(me.club || "") + '" placeholder="Ex. Golf Club de Genève"></div>' +
     '<label class="check-line"><input type="checkbox" id="editItin"' + (me.itinerant ? " checked" : "") + '> Golfeur itinérant (pas de club attitré)</label>' +
+    '<div class="field"><label>Genre (pour les badges sociaux)</label><select id="editSexe">' +
+    '<option value=""' + (!me.sexe ? " selected" : "") + ">Non pr\u00e9cis\u00e9</option>" +
+    '<option value="H"' + (me.sexe === "H" ? " selected" : "") + ">Homme</option>" +
+    '<option value="F"' + (me.sexe === "F" ? " selected" : "") + ">Femme</option></select></div>" +
     '<div class="field"><label>Date de naissance</label><input id="editBirth" type="date" value="' + (me.birth || "") + '"></div>' +
     '<button class="btn btn-primary btn-lg btn-block" data-action="profile-save">Enregistrer</button></div>';
   openModal(html);
@@ -2991,7 +3083,7 @@ document.addEventListener("click", function (e) {
 
   /* Ajout de parcours */
   else if (action === "add-course") openAddCourse();
-  else if (action === "ac-holes") { uiState.acHoles = Number(id); uiState.acName = val("acName") || uiState.acName; uiState.acCity = val("acCity") || uiState.acCity; openModal(acFormHtml()); }
+  else if (action === "ac-holes") { uiState.acHoles = Number(id); uiState.acName = val("acName") || uiState.acName; uiState.acCity = val("acCity") || uiState.acCity; uiState.acCountry = document.getElementById("acCountry") ? document.getElementById("acCountry").value : uiState.acCountry; openModal(acFormHtml()); }
   else if (action === "ac-save") saveCustomCourse();
   else if (action === "course-delete") {
     var used = state.rounds.some(function (r) { return r.courseId === id; });
@@ -3377,6 +3469,11 @@ document.addEventListener("click", function (e) {
     saveState(); render();
     toast(state.settings.notifsEnabled ? "Notifications activées" : "Notifications désactivées");
   }
+  else if (action === "toggle-social") {
+    state.settings.socialNotifs = state.settings.socialNotifs === false ? true : false;
+    saveState(); render();
+    toast(state.settings.socialNotifs !== false ? "Exploits des amis affichés" : "Exploits des amis masqués");
+  }
   else if (action === "reset-demo") { resetState(); uiState = { statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "" }; currentView = "accueil"; render(); closeModal(); toast("Données de démonstration réinitialisées"); }
   else if (action === "edit-profile") openEditProfile();
   else if (action === "profile-save") {
@@ -3386,11 +3483,13 @@ document.addEventListener("click", function (e) {
     var clubIn = document.getElementById("editClub");
     var itinIn = document.getElementById("editItin");
     var birthIn = document.getElementById("editBirth");
+    var sexeIn = document.getElementById("editSexe");
     state.players.forEach(function (p) {
       if (p.id === state.me) {
         if (nameIn && nameIn.value.trim()) p.name = nameIn.value.trim();
         if (pseudoIn && pseudoIn.value.trim()) p.pseudo = pseudoIn.value.trim();
         if (idxIn && idxIn.value !== "") p.index = Math.max(-5, Math.min(54, Number(idxIn.value)));
+        if (sexeIn) p.sexe = sexeIn.value;
         if (itinIn) {
           p.itinerant = itinIn.checked;
           p.club = itinIn.checked ? "" : (clubIn ? clubIn.value.trim() : "");
@@ -3406,7 +3505,7 @@ document.addEventListener("click", function (e) {
   else if (action === "badge-feature") {
     var meF = playerById(state.me);
     var bk = el.dataset.key;
-    var isProgKey = /^(fairway|gir|month|season|prog|machine|competiteur|club|legende|pop)-/.test(bk);
+    var isProgKey = /^(fairway|gir|month|season|prog|machine|competiteur|club|legende|pop|greats|social|dates|volume|formats|voyage)-/.test(bk);
     if (isProgKey && !(state.progressKeys && state.progressKeys[bk])) { toast("Ce badge n'est pas encore obtenu"); return; }
     meF.featuredBadge = meF.featuredBadge === bk ? null : bk;
     saveState(); render(); toast(meF.featuredBadge ? "Badge affiché à côté de ton pseudo ★" : "Badge retiré de ton pseudo");
@@ -3423,6 +3522,32 @@ document.addEventListener("click", function (e) {
     state.trophies.push({ id: uid("t"), name: trName, date: new Date(Number(tdp[0]), Number(tdp[1]) - 1, Number(tdp[2]), 12).getTime(), net: !!uiState.trNet });
     saveState(); uiState.trForm = false; toast("Trophée ajouté 🏆"); render();
   }
+  else if (action === "obj-form") { uiState.objForm = !uiState.objForm; render(); }
+  else if (action === "obj-freq") { uiState.objFreq = el.dataset.v; uiState.objName = val("objName") || uiState.objName; uiState.objTarget = Math.max(1, Number(val("objTarget")) || 1); uiState.objMetric = document.getElementById("objMetric") ? document.getElementById("objMetric").value : uiState.objMetric; render(); }
+  else if (action === "obj-create") {
+    var on2 = val("objName");
+    if (!on2) { toast("Donne un nom \u00e0 ton objectif"); return; }
+    var ot2 = Math.max(1, Number(val("objTarget")) || 1);
+    var om2 = document.getElementById("objMetric") ? document.getElementById("objMetric").value : (uiState.objMetric || "rounds");
+    state.objectives.unshift({ id: uid("o"), name: on2, freq: uiState.objFreq || "week", metric: om2, target: ot2, start: Date.now(), manual: 0, done: null });
+    uiState.objForm = false; uiState.objName = ""; saveState();
+    toast("Objectif cr\u00e9\u00e9 \ud83c\udfaf"); render();
+  }
+  else if (action === "obj-preset") {
+    var op2 = OBJ_PRESETS[Number(el.dataset.i)];
+    if (!op2) return;
+    state.objectives.unshift({ id: uid("o"), name: op2.name, freq: op2.freq, metric: op2.metric, target: op2.target, start: Date.now(), manual: 0, done: null });
+    saveState();
+    toast("Objectif activ\u00e9 \ud83c\udfaf"); render();
+  }
+  else if (action === "obj-del") {
+    state.objectives = (state.objectives || []).filter(function (o) { return o.id !== el.dataset.id; });
+    saveState(); toast("Objectif supprim\u00e9"); render();
+  }
+  else if (action === "obj-bump") {
+    var ob2 = (state.objectives || []).filter(function (o) { return o.id === el.dataset.id; })[0];
+    if (ob2) { ob2.manual = (ob2.manual || 0) + 1; saveState(); render(); }
+  }
   else if (action === "trophy-del") {
     state.trophies = (state.trophies || []).filter(function (t) { return t.id !== el.dataset.id; });
     saveState(); toast("Trophée retiré"); render();
@@ -3433,6 +3558,12 @@ document.addEventListener("click", function (e) {
     if (biKind === "merite") { var biB = BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biB) biInfo = { emoji: biB.emoji, name: biB.name, desc: biB.desc }; }
     else if (biKind === "legende") { var biL = LEGENDS.filter(function (x) { return x.key === biKey; })[0]; if (biL) biInfo = { emoji: biL.emoji, name: biL.name, desc: biL.player + " (" + biL.years + ") \u00b7 " + biL.country + " \u00b7 " + biL.majors + " majeurs. " + biL.bio + " Pour le d\u00e9crocher : " + biL.cond }; }
     else if (biKind === "pop") { var biC = POP_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biC) biInfo = { emoji: biC.emoji, name: biC.name, desc: biC.film + " — " + biC.cond }; }
+    else if (biKind === "greats") { var biG = GREATS.filter(function (x) { return x.key === biKey; })[0]; if (biG) biInfo = { emoji: biG.emoji, name: biG.name, desc: RARITY[biG.tier].label + " · " + biG.player + ". " + biG.bio + " Pour le décrocher : " + biG.cond + " (championnat de groupe réunissant au moins 15 joueurs, cartes en compétition comptées)." }; }
+    else if (biKind === "social") { var biS = SOCIAL_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biS) biInfo = { emoji: biS.emoji, name: biS.name, desc: "Collection sociale — " + biS.desc }; }
+    else if (biKind === "dates") { var biD = DATE_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biD) biInfo = { emoji: biD.emoji, name: biD.name, desc: "Dates spéciales — " + biD.desc }; }
+    else if (biKind === "volume") { var biV = VOLUME_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biV) biInfo = { emoji: biV.emoji, name: biV.name, desc: "Grands volumes — " + biV.desc + " (trous réellement joués, comptés une seule fois)." }; }
+    else if (biKind === "formats") { var biF = FORMAT_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biF) biInfo = { emoji: biF.emoji, name: biF.name, desc: "Formules amicales — " + biF.desc }; }
+    else if (biKind === "voyage") { var biY = VOYAGE_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biY) biInfo = { emoji: biY.emoji, name: biY.name, desc: "Grand voyageur — " + biY.desc }; }
     else { var biP = progressBadgeInfo(biKey); biInfo = { emoji: biP.emoji, name: biP.name, desc: biP.sub }; }
     if (biInfo) openModal('<div class="sheet-title">' + biInfo.emoji + " " + esc(biInfo.name) + '</div><p class="player-sub" style="margin:0 4px 14px;line-height:1.6">' + esc(biInfo.desc || "") + '</p><button class="btn btn-primary btn-block" data-action="close-modal">Fermer</button>');
   }
@@ -3572,6 +3703,7 @@ document.addEventListener("click", function (e) {
 document.addEventListener("input", function (e) {
   if (e.target.id === "acName") uiState.acName = e.target.value;
   else if (e.target.id === "acCity") uiState.acCity = e.target.value;
+  else if (e.target.id === "acCountry") uiState.acCountry = e.target.value;
   else if (e.target.id && e.target.id.indexOf("ac-par-") === 0) {
     var total = document.getElementById("acTotal");
     if (total) total.textContent = acComputeTotal();
@@ -3602,6 +3734,7 @@ document.addEventListener("change", function (e) {
   else if (e.target.id === "chou1" && wizard) { wizard.chou1 = e.target.value || null; if (wizard.chou2 === wizard.chou1) wizard.chou2 = null; if (wizard.renardKey === "p1" && !wizard.chou1) wizard.renardKey = "me"; render(); }
   else if (e.target.id === "chou2" && wizard) { wizard.chou2 = e.target.value || null; if (wizard.chou1 === wizard.chou2) wizard.chou1 = null; if (wizard.renardKey === "p2" && !wizard.chou2) wizard.renardKey = "me"; render(); }
   else if (e.target.id === "chou3" && wizard) { wizard.chou3 = e.target.value || null; render(); }
+  else if (e.target.id === "objMetric") { uiState.objMetric = e.target.value; }
 });
 
 /* Touche Entrée : valider les formulaires de connexion / inscription */
@@ -3654,6 +3787,108 @@ document.addEventListener("keydown", function (e) {
 /* ==================== GAMIFICATION : progression, collections, classements ==================== */
 
 /* Rattrapage + notification des nouveaux badges de progression (acquis définitifs) */
+/* Notifications humoristiques de badges (second degre, parametrables) */
+var BADGE_FUN = [
+  "Les fairways en parlent d\u00e9j\u00e0 au club-house : \u00ab {b} \u00bb {e} vient de tomber !",
+  "On a cherch\u00e9 la balle, on a trouv\u00e9 un badge : \u00ab {b} \u00bb {e} d\u00e9bloqu\u00e9 !",
+  "Le green-keeper demande des comptes : \u00ab {b} \u00bb {e} vient d\u2019\u00eatre d\u00e9bloqu\u00e9 !",
+  "Les birdies sortent la nuit pour pr\u00e9parer des badges comme \u00e7a : \u00ab {b} \u00bb {e} !",
+  "Stop au doped putting : \u00ab {b} \u00bb {e} vient d\u2019atterrir dans l\u2019Armoire !",
+  "M\u00eame le drapeau applaudit : \u00ab {b} \u00bb {e} d\u00e9bloqu\u00e9 !",
+];
+function notifyBadgeFun(key, info) {
+  try {
+    var me = playerById(state.me);
+    var tpl = BADGE_FUN[Math.floor(Math.random() * BADGE_FUN.length)];
+    var msg = tpl.replace("{b}", esc(info.name)).replace("{e}", info.emoji).replace("{p}", esc(me ? (me.pseudo || me.name) : ""));
+    notify("\ud83c\udf89", msg, "social");
+  } catch (e) {}
+}
+
+/* Objectifs pr\u00e9d\u00e9finis (un tap pour activer) */
+var OBJ_PRESETS = [
+  { name: "Jouer une fois par semaine", freq: "week", metric: "rounds", target: 1 },
+  { name: "36 trous par semaine", freq: "week", metric: "holes", target: 36 },
+  { name: "Une s\u00e9ance d'entra\u00eenement par semaine", freq: "week", metric: "manual", target: 1 },
+  { name: "Une partie amicale par semaine", freq: "week", metric: "matchs", target: 1 },
+  { name: "Un nouvel ami chaque semaine", freq: "week", metric: "partners", target: 1 },
+  { name: "Une comp\u00e9tition par mois", freq: "month", metric: "comps", target: 1 },
+  { name: "4 parties dans le mois", freq: "month", metric: "rounds", target: 4 },
+  { name: "100 trous dans le mois", freq: "month", metric: "holes", target: 100 },
+  { name: "D\u00e9couvrir un nouveau parcours ce mois", freq: "month", metric: "newcourses", target: 1 },
+  { name: "5 partenaires diff\u00e9rents ce mois", freq: "month", metric: "partners", target: 5 },
+  { name: "50 parties dans l'ann\u00e9e", freq: "year", metric: "rounds", target: 50 },
+  { name: "1 000 trous dans l'ann\u00e9e", freq: "year", metric: "holes", target: 1000 },
+  { name: "5 nouveaux parcours cette ann\u00e9e", freq: "year", metric: "newcourses", target: 5 },
+  { name: "3 pays diff\u00e9rents cette ann\u00e9e", freq: "year", metric: "countries", target: 3 },
+  { name: "12 comp\u00e9titions dans l'ann\u00e9e", freq: "year", metric: "comps", target: 12 },
+];
+
+function checkObjectives(myRounds) {
+  if (!state.objectives) state.objectives = [];
+  var changed = false;
+  state.objectives.forEach(function (obj) {
+    if (obj.done) return;
+    var pr = objectiveProgress(obj, myRounds);
+    if (pr.done) {
+      obj.done = Date.now();
+      changed = true;
+      if (state.settings && state.settings.socialNotifs !== false) {
+        var me = playerById(state.me);
+        notify("\ud83c\udfaf", "Bravo ! <b>" + esc(me ? (me.pseudo || me.name) : "") + "</b> vient de terminer son objectif : \u00ab " + esc(obj.name) + " \u00bb !", "social");
+      }
+    }
+  });
+  if (changed) saveState();
+}
+
+function objectivesHtml(myRoundsAll) {
+  if (!state.objectives) state.objectives = [];
+  var html = sectionTitle("\ud83c\udfaf Mes objectifs");
+  if (!state.objectives.length && !uiState.objForm) {
+    html += '<div class="card empty"><div class="e-ico">\ud83c\udfaf</div><div class="e-title">Aucun objectif pour le moment</div><div class="e-sub">Choisis un objectif pr\u00e9d\u00e9fini ou cr\u00e9e le tien : parties, trous, comp\u00e9titions, birdies, parcours d\u00e9couverts\u2026</div></div>';
+  } else {
+    html += '<div class="card list-card">';
+    state.objectives.forEach(function (obj) {
+      var pr = objectiveProgress(obj, myRoundsAll);
+      var st = obj.done ? '<span class="pill comp">r\u00e9ussi</span>' : pr.done ? '<span class="pill comp">r\u00e9ussi</span>' : pr.expired ? '<span class="pill">non atteint</span>' : '<span class="pill">en cours</span>';
+      var rest = "";
+      if (!obj.done && !pr.expired) {
+        var days = Math.max(0, Math.ceil((pr.end - Date.now()) / 864e5));
+        rest = " \u00b7 " + (days > 0 ? days + " j restant" + (days > 1 ? "s" : "") : "dernier jour");
+      }
+      html += '<div class="rank-row"><div class="rank-num">\ud83c\udfaf</div>' +
+        '<div class="player-who" style="flex:1"><div class="player-name">' + esc(obj.name) + " " + st + "</div>" +
+        '<div class="player-sub">' + OBJ_FREQ[obj.freq] + " \u00b7 " + OBJ_METRICS[obj.metric].label + rest + "</div>" +
+        pbarHtml(pr.pct) +
+        '<div class="player-sub" style="margin-top:4px">' + pr.cur + " / " + pr.target + " \u00b7 " + pr.pct + "%</div></div>" +
+        (obj.metric === "manual" && !obj.done ? '<button class="btn btn-ghost btn-sm" data-action="obj-bump" data-id="' + obj.id + '">+1</button>' : "") +
+        '<button class="tr-del" data-action="obj-del" data-id="' + obj.id + '" title="Supprimer">\u2715</button></div>';
+    });
+    html += "</div>";
+  }
+  if (uiState.objForm) {
+    var mf = uiState.objFreq || "week", mm = uiState.objMetric || "rounds";
+    html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Nouvel objectif</div>' +
+      '<div class="field"><label>Nom</label><input id="objName" placeholder="Ex. 2 parties amicales par semaine" value="' + esc(uiState.objName || "") + '"></div>' +
+      '<div class="field"><label>Fr\u00e9quence</label><div class="chips">' +
+      ["week", "month", "year"].map(function (f2) { return '<button class="chip' + (mf === f2 ? " active" : "") + '" data-action="obj-freq" data-v="' + f2 + '">' + OBJ_FREQ[f2] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="field"><label>Quantit\u00e9 \u00e0 atteindre</label><input id="objTarget" type="number" min="1" value="' + (uiState.objTarget || 1) + '"></div>' +
+      '<div class="field"><label>Cat\u00e9gorie (mesure suivie)</label><select id="objMetric">' +
+      Object.keys(OBJ_METRICS).map(function (m) { return '<option value="' + m + '"' + (mm === m ? " selected" : "") + ">" + OBJ_METRICS[m].label + "</option>"; }).join("") + "</select></div>" +
+      '<button class="btn btn-primary btn-block" data-action="obj-create">Cr\u00e9er l\u2019objectif</button>' +
+      '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="obj-form">Annuler</button></div>';
+  } else {
+    html += '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="obj-form">+ Cr\u00e9er un objectif personnalis\u00e9</button>';
+  }
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">Objectifs sugg\u00e9r\u00e9s<span class="card-hint">un tap pour activer</span></div><div class="chips">';
+  OBJ_PRESETS.forEach(function (p, i) {
+    html += '<button class="chip" data-action="obj-preset" data-i="' + i + '">' + esc(p.name) + "</button>";
+  });
+  html += "</div></div>";
+  return html;
+}
+
 function evaluateProgress(silent) {
   if (!state.progressKeys) state.progressKeys = {};
   var myRounds = state.rounds.filter(function (r) { return r.userId === state.me; });
@@ -3667,9 +3902,12 @@ function evaluateProgress(silent) {
       added.slice(0, 4).forEach(function (e) {
         var info = progressBadgeInfo(e.key);
         notify("🏅", "Nouveau badge : <b>" + esc(info.name) + "</b> " + info.emoji, "badge");
+        if (state.settings && state.settings.socialNotifs !== false) notifyBadgeFun(e.key, info);
       });
+      checkObjectives(myRounds);
     }
   }
+  checkObjectives(myRounds);
   return added;
 }
 
@@ -3869,6 +4107,44 @@ function clubCardHtml(roundsScope) {
 
 /* Carte Collection L\u00e9gendes du Golf : 30 badges honorant les plus grands champions */
 /* Carte Collection Cinéma & Jeux vidéo : badges pop culture */
+function greatsCardHtml(roundsScope) {
+  var earned = greatsEarnedKeys(roundsScope);
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">\ud83d\udc8e Grandes L\u00e9gendes du Golf<span class="card-hint">' + earned.length + " / " + GREATS.length + '</span></div>';
+  html += '<div class="player-sub">La collection la plus prestigieuse : r\u00e9serv\u00e9e aux performances en championnats de groupe r\u00e9unissant au moins 15 joueurs (cartes en comp\u00e9tition compt\u00e9es). Quatre raret\u00e9s, du plus accessible au quasi inaccessible.</div>';
+  ["rare", "epique", "legendaire", "mythique"].forEach(function (tier) {
+    html += '<div class="tg-lbl" style="margin-top:10px">' + RARITY[tier].emoji + " " + RARITY[tier].label + '</div><div class="trophy-grid">';
+    GREATS.filter(function (b) { return b.tier === tier; }).forEach(function (b) {
+      var got = earned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys["greats-" + b.key]);
+      html += '<button class="t-badge' + (got ? "" : " locked") + " g-" + b.tier + '" data-action="badge-info" data-kind="greats" data-key="' + b.key + '" data-tip="' + esc(b.player + " \u2014 " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+    });
+    html += "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+
+function communityCardHtml(roundsScope) {
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">\ud83e\udd1d Badges communautaires<span class="card-hint">social \u00b7 dates \u00b7 volumes \u00b7 formats \u00b7 voyage</span></div>';
+  html += '<div class="player-sub">Les r\u00e9compenses de la vie du club : partenaires rencontr\u00e9s, dates symboliques, gros volumes de trous, formules amicales et parcours \u00e0 l\u2019\u00e9tranger. Toutes accessibles en amical, seul ou entre amis.</div>';
+  var fams = [
+    { label: "\ud83e\udd1d Esprit de communaut\u00e9", badges: SOCIAL_BADGES, earned: socialEarnedKeys(roundsScope), kind: "social", tip: function (b) { return b.desc; } },
+    { label: "\ud83d\udcc5 Dates sp\u00e9ciales", badges: DATE_BADGES, earned: datesEarnedKeys(roundsScope), kind: "dates", tip: function (b) { return b.desc; } },
+    { label: "\ud83c\udfc1 Grands volumes (trous jou\u00e9s)", badges: VOLUME_BADGES, earned: volumeEarnedKeys(roundsScope), kind: "volume", tip: function (b) { return b.desc; } },
+    { label: "\u26F3 Formules amicales", badges: FORMAT_BADGES, earned: formatsEarnedKeys(roundsScope), kind: "formats", tip: function (b) { return b.desc; } },
+    { label: "\u2708\uFE0F Grand voyageur", badges: VOYAGE_BADGES, earned: voyageEarnedKeys(roundsScope), kind: "voyage", tip: function (b) { return b.desc; } },
+  ];
+  fams.forEach(function (fam) {
+    html += '<div class="tg-lbl" style="margin-top:10px">' + fam.label + " (" + fam.earned.length + "/" + fam.badges.length + ')</div><div class="trophy-grid">';
+    fam.badges.forEach(function (b) {
+      var got = fam.earned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys[fam.kind + "-" + b.key]);
+      html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="' + fam.kind + '" data-key="' + b.key + '" data-tip="' + esc(fam.tip(b)) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+    });
+    html += "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+
 function popCardHtml(roundsScope) {
   var earned = popEarnedKeys(roundsScope);
   var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">🎬 Cinéma &amp; Jeux vidéo<span class="card-hint">' + earned.length + " / " + POP_BADGES.length + "</span></div>";
@@ -4079,6 +4355,9 @@ function profilProgressionHtml(myRoundsAll) {
   html += clubCardHtml(myRoundsAll);
   html += legendsCardHtml(myRoundsAll);
   html += popCardHtml(myRoundsAll);
+  html += greatsCardHtml(myRoundsAll);
+  html += communityCardHtml(myRoundsAll);
+  html += objectivesHtml(myRoundsAll);
   return html;
 }
 

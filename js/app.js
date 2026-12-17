@@ -420,8 +420,8 @@ function postHtml(p) {
     state.rounds.forEach(function (r) { if (r.id === p.roundId) round = r; });
     if (round) {
       var s = roundSummary(round);
-      var typeLabel = round.team === "chouette" ? "Chouette" : round.team === "leloup" ? "Le Loup" : round.type === "competition" ? "Compétition" : round.type === "matchplay" ? "Match-play" : "Partie amicale";
-      var pill = (round.team === "chouette" || round.team === "leloup") ? "match" : round.type === "competition" ? "comp" : round.type === "matchplay" ? "match" : "";
+      var typeLabel = round.team === "chouette" ? "Chouette" : round.team === "leloup" ? "Le Loup" : round.team === "lapin" ? "Le Lapin" : round.team === "skins" ? "Skin Game" : round.team === "banquier" ? "Banquier" : round.team === "shamble" ? "Shamble" : round.type === "competition" ? "Compétition" : round.type === "matchplay" ? "Match-play" : "Partie amicale";
+      var pill = (round.team === "chouette" || round.team === "leloup" || ["lapin", "skins", "banquier", "shamble"].indexOf(round.team) !== -1) ? "match" : round.type === "competition" ? "comp" : round.type === "matchplay" ? "match" : "";
       meta = '<span class="pill ' + pill + '">' + typeLabel + "</span> · " + (round.name ? esc(round.name) + " · " : "") + esc(s.course.name);
       if (round.quick) {
         body = '<div class="score-strip"><div class="score-box"><div class="v">' + esc(quickLabelFor(round)) + '</div><div class="l">Résultat du match</div></div></div>';
@@ -432,6 +432,13 @@ function postHtml(p) {
         body = '<div class="score-strip">' +
           '<div class="score-box"><div class="v">' + (s.pickups ? s.adj : s.gross) + '</div><div class="l">' + (s.pickups ? "Brut ajusté" : "Brut") + "</div></div>" +
           '<div class="score-box"><div class="v">' + esc(matchLabelFor(round)) + '</div><div class="l">' + (round.team === "leloup" ? "Le Loup" : "La chouette") + "</div></div>" +
+          '<div class="score-box"><div class="v">' + s.points + '</div><div class="l">Points Stdf.</div></div>' +
+          "</div>";
+      } else if (["lapin", "skins", "banquier", "shamble"].indexOf(round.team) !== -1 && round.scores && !round.planned) {
+        var lblG = round.team === "lapin" ? "Le Lapin" : round.team === "skins" ? "Skin Game" : round.team === "banquier" ? "Banquier" : "Shamble";
+        body = '<div class="score-strip">' +
+          '<div class="score-box"><div class="v">' + (s.pickups ? s.adj : s.gross) + '</div><div class="l">' + (s.pickups ? "Brut ajusté" : "Brut") + "</div></div>" +
+          '<div class="score-box"><div class="v">' + esc(matchLabelFor(round)) + '</div><div class="l">' + lblG + "</div></div>" +
           '<div class="score-box"><div class="v">' + s.points + '</div><div class="l">Points Stdf.</div></div>' +
           "</div>";
       } else if (round.type === "matchplay" && round.oppScores) {
@@ -1589,6 +1596,52 @@ function quickLabelFor(r) {
 }
 
 /* Libellé général d'un match enregistré : « Hervy gagne 5&4 », « Pierre gagne 2 up », « Égalité (net) »… */
+/* Formules de groupe enregistrées : slots présents, ids et cartes */
+function grpPlayersOf(r) {
+  var ids = [r.userId, r.partnerId, r.opp2Id, r.p3Id];
+  var arrs = [r.scores, r.partnerScores, r.opp2Scores, r.p3Scores];
+  var out = { ids: [], arrs: [], slots: [] };
+  ["me", "p1", "p2", "p3"].forEach(function (sl, i) {
+    if (ids[i] && arrs[i]) { out.ids.push(ids[i]); out.arrs.push(arrs[i]); out.slots.push(sl); }
+  });
+  return out;
+}
+function grpRecvOf(r, course) {
+  if (r.grpNet === false) return null;
+  var g = grpPlayersOf(r);
+  var recs = {};
+  g.slots.forEach(function (sl, i) {
+    var p = playerById(g.ids[i]);
+    recs[sl] = p ? course.pars.map(function (_, h) { return strokesReceived(p.index, course, h); }) : null;
+  });
+  return recs;
+}
+/* Résultats recalculés d'une formule de groupe enregistrée */
+function grpComputeR(r, course) {
+  var g = grpPlayersOf(r);
+  var recs = grpRecvOf(r, course);
+  var res = { ids: g.ids, slots: g.slots, tot: null, kind: r.team };
+  if (r.team === "lapin") res.tot = lapinPoints(g.arrs, recs).tot;
+  else if (r.team === "skins") res.tot = skinsPoints(g.arrs, recs, r.skinsClose === "share" ? "share" : "none").tot;
+  else if (r.team === "shamble") {
+    var rk = ["me", "p1", "p2", "p3"], t = 0, per = [];
+    course.pars.forEach(function (par, h) {
+      t += shambleHole(g.arrs.map(function (a) { return a[h]; }),
+        g.arrs.map(function (_, i) { return recs && recs[rk[i]] ? recs[rk[i]][h] : 0; }),
+        Math.min(r.shamRetain || 2, g.arrs.length), par);
+      per.push(t);
+    });
+    res.tot = [t];
+    res.perHole = per;
+  }
+  else if (r.team === "banquier") {
+    var bq = banquierSimulate(g.arrs, recs, { reserve: r.banqReserve || 100, stake: r.banqStake || 1, banker0: r.banqBanker0 || "me", doubles: r.banqDoubles || {} });
+    res.tot = g.slots.map(function (sl) { return bq.balances[sl]; });
+    res.bq = bq;
+  }
+  return res;
+}
+
 function matchLabelFor(r) {
   if (r.quick) return quickLabelFor(r);
   var course = courseById(r.courseId);
@@ -1604,7 +1657,29 @@ function matchLabelFor(r) {
     var wNameC = playerById(idsC[winC]);
     if (tieTopC) return (isDolC ? "Le Loup" : "Chouette") + " : égalité à " + pResC.tot[winC] + " pts";
     return (wNameC ? wNameC.name.split(" ")[0] : "Vainqueur") + " gagne " + (isDolC ? "le Loup" : "la chouette") + " (" + pResC.tot[winC] + " pts)";
+  }  if (["lapin", "skins", "banquier", "shamble"].indexOf(r.team) !== -1 && r.scores) {
+    var nmM = r.team === "lapin" ? "Le Lapin" : r.team === "skins" ? "Skin Game" : r.team === "banquier" ? "Banquier" : "Shamble";
+    if (r.team === "shamble") {
+      var gSh = grpComputeR(r, course);
+      return nmM + " : total équipe " + (gSh.tot && gSh.tot.length ? gSh.tot[0] : "—");
+    }
+    var gResM = grpComputeR(r, course);
+    if (!gResM.tot || !gResM.tot.length) return nmM;
+    var winM = 0;
+    for (var wmi = 1; wmi < gResM.tot.length; wmi++) if (gResM.tot[wmi] > gResM.tot[winM]) winM = wmi;
+    var tieM = gResM.tot.filter(function (t) { return t === gResM.tot[winM]; }).length > 1;
+    var wNameM = playerById(gResM.ids[winM]);
+    var unitM = r.team === "banquier" ? " pts" : r.team === "skins" ? " skins" : " pts";
+    if (tieM) return nmM + " : égalité à " + gResM.tot[winM] + unitM;
+    return (wNameM ? wNameM.name.split(" ")[0] : "Vainqueur") + " gagne " + nmM + " (" + gResM.tot[winM] + unitM + ")";
   }
+  if (r.type === "doublebogey" && r.scores) {
+    var crsDb = courseById(r.courseId);
+    var recsDb = crsDb ? crsDb.pars.map(function (_, h) { return strokesReceived(playerById(r.userId).index, crsDb, h); }) : null;
+    var dbM = dblBogeyAdj(r.scores, crsDb.pars, recsDb);
+    return "Double Bogey Net : " + dbM.total + " (brut " + dbM.grossTotal + ")";
+  }
+
   var mp = matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: !!r.net, course: course });
   var m = matchScoreLabel(mp.a, mp.b);
   var me = playerById(r.userId);
@@ -1618,10 +1693,15 @@ function matchLabelFor(r) {
 function roundTypeLabel(r) {
   if (r.team === "chouette" || r.type === "chouette") return "Chouette";
   if (r.team === "leloup" || r.type === "leloup") return "Le Loup";
+  if (r.team === "lapin" || r.type === "lapin") return "Le Lapin";
+  if (r.team === "skins" || r.type === "skins") return "Skin Game";
+  if (r.team === "banquier" || r.type === "banquier") return "Banquier";
+  if (r.team === "shamble" || r.type === "shamble") return "Shamble";
+  if (r.type === "doublebogey") return "Double Bogey Net";
   if (r.type === "competition") return "Compétition";
   if (r.type === "matchplay") {
     if (r.team === "chouette") return "Chouette";
-    if (r.team === "foursome") return "Foursome";
+    if (r.team === "foursome") return "Foursome" + (r.foursomeMode === "stroke" ? " Stroke" : "");
     if (r.team === "fourball") return "4 Balles";
     return "Match-play";
   }
@@ -1632,9 +1712,10 @@ function roundItemHtml(r) {
   var s = roundSummary(r);
   var d = fmtDayMonth(r.date);
   var typeLabel = roundTypeLabel(r);
-  var sub = '<span class="pill ' + (r.type === "competition" ? "comp" : (r.type === "matchplay" || r.team === "chouette" || r.team === "leloup") ? "match" : "") + '">' + typeLabel + "</span>" + (r.planned ? ' <span class="pill">à venir</span>' : r.noCard ? " partie sans carte" : " " + s.points + " pts");
+  var isGrpR = ["chouette", "leloup", "lapin", "skins", "banquier", "shamble"].indexOf(r.team) !== -1;
+  var sub = '<span class="pill ' + (r.type === "competition" ? "comp" : (r.type === "matchplay" || isGrpR) ? "match" : "") + '">' + typeLabel + "</span>" + (r.planned ? ' <span class="pill">à venir</span>' : r.noCard ? " partie sans carte" : " " + s.points + " pts");
   if (r.name) sub = esc(s.course.name) + " · " + sub;
-  if ((r.type === "matchplay" && (r.quick || r.oppScores)) || ((r.team === "chouette" || r.team === "leloup") && r.opp2Scores)) {
+  if ((r.type === "matchplay" && (r.quick || r.oppScores)) || (isGrpR && r.scores && !r.planned)) {
     sub += " \u00b7 " + matchLabelFor(r);
   }
   if (r.mood !== null && r.mood !== undefined && MOOD_EMOJIS[r.mood]) sub += " " + MOOD_EMOJIS[r.mood];
@@ -1820,7 +1901,7 @@ function viewRound() {
       r.players.map(function (pid) { var pp = playerById(pid); return pp ? esc(pp.name) : ""; }).filter(Boolean).join(", ") + "</div>";
   }
 
-  if (r.team === "chouette" || r.team === "leloup" || (r.type === "matchplay" && r.oppScores)) {
+  if (["chouette", "leloup", "lapin", "skins", "banquier", "shamble"].indexOf(r.team) !== -1 || (r.type === "matchplay" && r.oppScores)) {
     var opp = r.oppId ? playerById(r.oppId) : null;
     html += '<div class="pill match" style="display:inline-block;margin:0 2px 12px">' +
       matchLabelFor(r) + (r.net ? " · " + r.netPct + "% de coups rendus" : "") + "</div>";
@@ -1828,7 +1909,19 @@ function viewRound() {
       html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">🦊 La chouette · 3 joueurs · 6 points par trou (4-2-0, 3-3-0 à deux, 2-2-2 si égalité)</div>';
     }
     else if (r.team === "leloup") {
-      html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">🐺 Le Loup · 4 joueurs · le loup tourne à chaque trou (1 pt chacun en 2 contre 2, 3 pts en solo, doublé s’il est annoncé avant les départs)</div>';
+      html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">🐺 Le Loup · 4 joueurs · le loup tourne à chaque trou (allié 2 pts chacun en 2 contre 2, solo 3 pts, aveugle 4 pts — 1 pt à chacun des 3 s’il perd)</div>';
+    }
+    else if (r.team === "lapin") {
+      html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">🐇 Le Lapin · 1 pt par adversaire strictement battu à chaque trou, lapin remis en jeu à chaque départ' + (r.grpNet !== false ? " · net" : " · brut") + "</div>";
+    }
+    else if (r.team === "skins") {
+      html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">🪙 Skin Game · un skin par trou, remporté seulement en solo meilleur ; égalité = report au trou suivant · clôture : ' + (r.skinsClose === "share" ? "skins restants partagés" : "skins restants non attribués") + "</div>";
+    }
+    else if (r.team === "banquier") {
+      html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">🏦 Banquier · réserve initiale ' + (r.banqReserve || 100) + " pts · mise de base " + (r.banqStake || 1) + " pt (doublage possible avant le trou) · solde final le plus élevé gagne</div>";
+    }
+    else if (r.team === "shamble") {
+      html += '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">⛳ Shamble · meilleur départ, chacun joue sa balle · ' + Math.min(r.shamRetain || 2, 4) + " meilleurs scores retenus par trou" + (r.grpNet !== false ? " · net" : " · brut") + "</div>";
     }
     else if (r.team && r.team !== "solo") {
       var partR = r.partnerId ? playerById(r.partnerId) : null;
@@ -1840,6 +1933,13 @@ function viewRound() {
     }
   }
 
+  if (r.type === "doublebogey" && r.scores && !r.planned) {
+    var recsDbV = course.pars.map(function (_, h) { return strokesReceived(player.index, course, h); });
+    var dbV = dblBogeyAdj(r.scores, course.pars, recsDbV);
+    html += '<div class="pill match" style="display:inline-block;margin:0 2px 12px">📏 Double Bogey Net · total ajusté ' + dbV.total + " (brut " + dbV.grossTotal + ")" + (dbV.capped ? " · " + dbV.capped + " trou" + (dbV.capped > 1 ? "s" : "") + " plafonné" + (dbV.capped > 1 ? "s" : "") : "") + "</div>" +
+      '<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 12px">📏 Score retenu par trou plafonné à par + 2 + coups reçus ; les croix (X) comptent au plafond. Le brut reste conservé.</div>';
+  }
+
   /* Grille trou par trou */
   var n = course.pars.length;
   var mpR = null;
@@ -1848,8 +1948,14 @@ function viewRound() {
     fPtsR = chouettePoints(r.scores, r.partnerScores, r.opp2Scores).pts.map(function (pp) { return pp[0]; });
   } else if ((r.type === "leloup" || r.team === "leloup") && r.partnerScores && r.opp2Scores) {
     fPtsR = wolfPoints({ me: r.scores, p1: r.partnerScores, p2: r.opp2Scores, p3: r.p3Scores || [] }, r.wolfTeams || [], roundWolfRecv(r, course)).pts.map(function (pp) { return pp[0]; });
+  } else if (["lapin", "skins", "banquier", "shamble"].indexOf(r.team) !== -1 && r.scores) {
+    var gArrsF = grpPlayersOf(r).arrs, gRecsF = grpRecvOf(r, course);
+    if (r.team === "lapin") fPtsR = lapinPoints(gArrsF, gRecsF).pts.map(function (pp) { return pp[0]; });
+    else if (r.team === "skins") fPtsR = skinsPoints(gArrsF, gRecsF, r.skinsClose === "share" ? "share" : "none").perHole.map(function (ph) { return ph.winner === 0 ? ph.value : 0; });
+    else if (r.team === "shamble") fPtsR = grpComputeR(r, course).perHole;
+    else fPtsR = course.pars.map(function (_, h) { var bqF = grpComputeR(r, course).bq; return bqF && bqF.balanceLog[h] ? bqF.balanceLog[h]["me"] : (r.banqReserve || 100); });
   }
-  if (fPtsR) {
+  if (fPtsR && (r.team === "chouette" || r.team === "leloup" || r.type === "chouette" || r.type === "leloup")) {
     var isDolR = r.team === "leloup";
     var pResR = isDolR
       ? wolfPoints({ me: r.scores, p1: r.partnerScores, p2: r.opp2Scores, p3: r.p3Scores || [] }, r.wolfTeams || [], roundWolfRecv(r, course))
@@ -1864,6 +1970,28 @@ function viewRound() {
     }
   } else if (r.type === "matchplay" && r.oppScores) {
     mpR = matchPlayHoles({ team: r.team || "solo", scores: r.scores, partnerScores: r.partnerScores, oppScores: r.oppScores, opp2Scores: r.opp2Scores, crs: roundCrsArr(r, course), pct: r.netPct, net: !!r.net, course: course });
+  }
+  if (["lapin", "skins", "banquier", "shamble"].indexOf(r.team) !== -1 && r.scores && !r.planned) {
+    var gSt = grpComputeR(r, course);
+    var gNamesSt = gSt.ids.map(function (id) { var pp = playerById(id); return pp ? pp.name.split(" ")[0] : "?"; });
+    if (r.team === "shamble") {
+      html += victoryBannerHtml({ txt: String(gSt.tot[0]), decidedHole: null },
+        "Total d’équipe retenu (" + Math.min(r.shamRetain || 2, gSt.slots.length) + " meilleurs/trou" + (r.grpNet !== false ? ", net" : ", brut") + ")", false);
+    } else {
+      var winSt = 0;
+      for (var wsi = 1; wsi < gSt.tot.length; wsi++) if (gSt.tot[wsi] > gSt.tot[winSt]) winSt = wsi;
+      var tieSt = gSt.tot.filter(function (t) { return t === gSt.tot[winSt]; }).length > 1;
+      var unitSt = r.team === "banquier" ? " pts" : r.team === "skins" ? " skins" : " pts";
+      var nmSt = r.team === "lapin" ? "le Lapin" : r.team === "skins" ? "le Skin Game" : r.team === "banquier" ? "la Banque" : "";
+      if (!tieSt) {
+        html += victoryBannerHtml({ txt: gSt.tot[winSt] + unitSt, decidedHole: null },
+          (winSt === 0 ? "Tu gagnes " : gNamesSt[winSt] + " gagne ") + nmSt + " · " +
+          gSt.tot.map(function (t, i) { return gNamesSt[i] + " " + t; }).join(" · "), winSt !== 0);
+      } else {
+        html += '<div class="pill match" style="display:inline-block;margin:0 2px 12px">Égalité en tête à ' + gSt.tot[winSt] + unitSt + " · " +
+          gSt.tot.map(function (t, i) { return gNamesSt[i] + " " + t; }).join(" · ") + "</div>";
+      }
+    }
   }
   if (mpR) {
     var mscR = matchScoreLabel(mpR.a, mpR.b);
@@ -2053,8 +2181,8 @@ function viewScorecard() {
       '</div></div>' +
       '<div class="field"><label>Format de jeu</label><div class="formats">';
     var wizFormats = isMulti
-      ? [["multi", "Partie amicale", "🤝"], ["matchplay", "Match-play", "⚔️"], ["chouette", "La chouette", "🦊"], ["leloup", "Le Loup", "🐺"]]
-      : [["amical", "Amical", "⛳"], ["competition", "Compétition", "🏆"]];
+      ? [["multi", "Partie amicale", "🤝"], ["matchplay", "Match-play", "⚔️"], ["chouette", "La chouette", "🦊"], ["leloup", "Le Loup", "🐺"], ["lapin", "Le Lapin", "🐇"], ["skins", "Skin Game", "🪙"], ["banquier", "Banquier", "🏦"], ["shamble", "Shamble", "⛳"]]
+      : [["amical", "Amical", "⛳"], ["competition", "Compétition", "🏆"], ["doublebogey", "Double Bogey Net", "📏"]]
     wizFormats.forEach(function (t) {
       html += '<button class="format-btn ' + (wizard.type === t[0] ? "selected" : "") + '" data-action="wiz-format" data-id="' + t[0] + '">' +
         '<div class="f-ico">' + t[2] + '</div><div class="f-name">' + t[1] + "</div></button>";
@@ -2115,6 +2243,12 @@ function viewScorecard() {
         '<button class="chip ' + (wizard.team === "foursome" ? "active" : "") + '" data-action="wiz-team" data-v="foursome">Foursome</button>' +
         '<button class="chip ' + (wizard.team === "fourball" ? "active" : "") + '" data-action="wiz-team" data-v="fourball">4 Balles</button></div>' +
         '<div class="net-hint">' + (wizard.team === "foursome" ? "Foursome : 2 contre 2, une seule balle par équipe, coups alternés." : wizard.team === "fourball" ? "Quatre balles meilleure balle : chacun joue sa balle, la meilleure balle nette de chaque équipe compte." : "Match-play simple, trou par trou contre l\u2019adversaire.") + '</div></div>';
+      if (wizard.team === "foursome") {
+        html += '<div class="field"><label>Mode du Foursome</label><div class="chips">' +
+          '<button class="chip ' + (wizard.foursomeMode !== "stroke" ? "active" : "") + '" data-action="wiz-fmode" data-v="match">Match-play</button>' +
+          '<button class="chip ' + (wizard.foursomeMode === "stroke" ? "active" : "") + '" data-action="wiz-fmode" data-v="stroke">Stroke Play</button></div>' +
+          '<div class="net-hint">' + (wizard.foursomeMode === "stroke" ? "Foursome Stroke Play : additionne les coups de ton équipe sur tous les trous ; le total le plus faible gagne." : "Foursome Match-play : compare les scores des équipes trou par trou ; l’équipe qui gagne le plus de trous remporte le match.") + "</div></div>";
+      }
       if (wizard.team !== "solo") {
         var friendOpts = function (excludeIds, cur) {
           var out = "";
@@ -2170,12 +2304,57 @@ function viewScorecard() {
         '<select id="chou1" style="margin-bottom:8px"><option value="">— Joueur 1 : choisir —</option>' + friendOptsAll(wizard.chou1) + "</select>" +
         '<select id="chou2" style="margin-bottom:8px"><option value="">— Joueur 2 : choisir —</option>' + friendOptsAll(wizard.chou2) + "</select>" +
         '<select id="chou3"><option value="">— Joueur 3 : choisir —</option>' + friendOptsAll(wizard.chou3) + "</select>" +
-        '<div class="net-hint">Le Loup 🐺 : 4 joueurs, le loup tourne à chaque trou (Moi → joueur 1 → joueur 2 → joueur 3). Il choisit un partenaire (1 pt chacun en 2 contre 2), joue seul (3 pts) ou annonce « seul doublé » avant les départs (4 pts, ou 2 pour chacun des 3 s’il perd).</div>' +
+        '<div class="net-hint">Le Loup 🐺 : 4 joueurs, le loup tourne à chaque trou (Moi → joueur 1 → joueur 2 → joueur 3). Il choisit un allié (2 pts chacun en 2 contre 2), joue seul (3 pts) ou annonce « aveugle » avant les départs (4 pts, ou 1 pt à chacun des 3 s’il perd).</div>' +
         '<div class="field" style="margin-top:10px"><label>Comptage</label><div class="chips">' +
         '<button class="chip ' + (wizard.wolfNet ? "active" : "") + '" data-action="wiz-wnet" data-v="net">Net · coups rendus</button>' +
         '<button class="chip ' + (!wizard.wolfNet ? "active" : "") + '" data-action="wiz-wnet" data-v="gross">Brut</button></div>' +
         '<div class="net-hint">' + (wizard.wolfNet ? "Les coups reçus de chaque joueur (selon son index et les boules de départ) sont appliqués à chaque trou pour équilibrer les niveaux." : "Les scores bruts sont comparés, sans coups reçus.") + "</div></div></div>";
     }
+    if (isMulti && (wizard.type === "lapin" || wizard.type === "skins" || wizard.type === "banquier" || wizard.type === "shamble")) {
+      var gk = wizard.type;
+      var need2 = gk !== "shamble";
+      var grpLbl = gk === "shamble" ? "Les membres de l’équipe" : "Les autres joueurs";
+      html += '<div class="field"><label>' + grpLbl + '</label>' +
+        '<select id="chou1" style="margin-bottom:8px"><option value="">— ' + (need2 ? "Joueur 1 : choisir" : "Partenaire (optionnel)") + ' —</option>' + friendOptsAll(wizard.chou1) + "</select>";
+      if (need2) html += '<select id="chou2" style="margin-bottom:8px"><option value="">— Joueur 2 : choisir —</option>' + friendOptsAll(wizard.chou2) + "</select>";
+      html += '<select id="chou3"><option value="">— Joueur 3 (optionnel) : choisir —</option>' + friendOptsAll(wizard.chou3) + "</select>" +
+        '<div class="net-hint">' + (gk === "lapin"
+          ? "Le Lapin 🐇 : à chaque trou, 1 point par adversaire strictement battu (score net). Le lapin repart de zéro à chaque trou : à 4 joueurs, seul en tête = 3 pts, deux ex æquo = 2 pts chacun, trois = 1 pt, quatre = 0."
+          : gk === "skins"
+          ? "Skin Game 🪙 : un skin en jeu à chaque trou, remporté seulement avec le meilleur score net en solo. En cas d’égalité, le skin se reporte et grossit au trou suivant."
+          : gk === "banquier"
+          ? "Banquier 🏦 : 3 ou 4 joueurs, la banque tourne. Chaque attaquant mise (il peut doubler avant le trou) ; le meilleur score net du duel emporte la mise. Le solde final le plus élevé gagne."
+          : "Shamble ⛳ : tous jouent leur départ, l’équipe garde le meilleur, puis chacun termine sa propre balle. Les N meilleurs scores de l’équipe sont retenus à chaque trou.") + '</div></div>';
+      if (gk !== "banquier") {
+        html += '<div class="field"><label>Comptage</label><div class="chips">' +
+          '<button class="chip ' + (wizard.grpNet === false ? "active" : "") + '" data-action="wiz-grp-net" data-v="gross">Brut</button>' +
+          '<button class="chip ' + (wizard.grpNet !== false ? "active" : "") + '" data-action="wiz-grp-net" data-v="net">Net · coups rendus</button></div>' +
+          '<div class="net-hint">' + (wizard.grpNet !== false ? "Les coups reçus de chaque joueur (selon son index et les boules de départ) sont appliqués à chaque trou." : "Les scores bruts sont comparés, sans coups reçus.") + "</div></div>";
+      }
+      if (gk === "skins") {
+        html += '<div class="field"><label>Clôture des skins non remportés</label><div class="chips">' +
+          '<button class="chip ' + (wizard.skinsClose !== "share" ? "active" : "") + '" data-action="wiz-skins-close" data-v="none">Non attribués</button>' +
+          '<button class="chip ' + (wizard.skinsClose === "share" ? "active" : "") + '" data-action="wiz-skins-close" data-v="share">Partagés</button></div>' +
+          '<div class="net-hint">' + (wizard.skinsClose === "share" ? "Les skins restants à la fin du parcours sont partagés entre tous les participants." : "Les skins non remportés à la fin du parcours ne sont attribués à personne.") + "</div></div>";
+      }
+      if (gk === "banquier") {
+        html += '<div class="field"><label>Réserve initiale de chaque joueur</label><input type="number" id="banqReserve" value="' + (wizard.banqReserve || 100) + '" min="10" step="10">' +
+          '<label style="margin-top:8px">Mise de base par duel</label><input type="number" id="banqStake" value="' + (wizard.banqStake || 1) + '" min="1" step="1">' +
+          '<label style="margin-top:8px">Premier banquier</label><select id="banqBanker">' +
+          '<option value="me"' + (wizard.banqBanker !== "p1" && wizard.banqBanker !== "p2" && wizard.banqBanker !== "p3" ? " selected" : "") + '>Toi</option>' +
+          '<option value="p1"' + (wizard.banqBanker === "p1" ? " selected" : "") + '>Joueur 1</option>' +
+          '<option value="p2"' + (wizard.banqBanker === "p2" ? " selected" : "") + '>Joueur 2</option>' +
+          '<option value="p3"' + (wizard.banqBanker === "p3" ? " selected" : "") + '>Joueur 3</option></select>' +
+          '<div class="net-hint">Réserve minimale : 10 points. Le banquier doit pouvoir couvrir les mises ; la banque change de main quand un attaquant la bat avec le meilleur score net du trou.</div></div>';
+      }
+      if (gk === "shamble") {
+        html += '<div class="field"><label>Scores retenus par trou</label><div class="chips">' +
+          [1, 2, 3, 4].map(function (nn) {
+            return '<button class="chip ' + ((wizard.shamRetain || 2) === nn ? "active" : "") + '" data-action="wiz-sham-retain" data-v="' + nn + '">' + nn + "</button>";
+          }).join("") + '</div><div class="net-hint">Nombre de meilleurs scores de l’équipe comptés à chaque trou (sans dépasser le nombre de joueurs).</div></div>';
+      }
+    }
+
 
     if (isMulti) {
       html += '<div class="net-hint">' + (wizard.cardLater
@@ -2221,43 +2400,81 @@ function viewScorecard() {
     return html;
   }
 
-  /* Chouette (3 joueurs, 6 pts/trou) et Le Loup (4 joueurs, loup tournant) */
-  if (isChou || isLoup) {
-    var cP1 = playerById(wizard.chou1), cP2 = playerById(wizard.chou2), cP3 = isLoup ? playerById(wizard.chou3) : null;
+  /* Formules de groupe : chouette, loup, lapin, skins, banquier, shamble */
+  var isGrp = isChou || isLoup || wizard.type === "lapin" || wizard.type === "skins" || wizard.type === "banquier" || wizard.type === "shamble";
+  if (isGrp) {
+    var isSham = wizard.type === "shamble";
+    var isBanq = wizard.type === "banquier";
+    var cP1 = playerById(wizard.chou1), cP2 = playerById(wizard.chou2), cP3 = playerById(wizard.chou3);
     chouLbl1 = cP1 ? cP1.name.split(" ")[0] : "Joueur 1";
     chouLbl2 = cP2 ? cP2.name.split(" ")[0] : "Joueur 2";
     chouLbl3 = cP3 ? cP3.name.split(" ")[0] : "Joueur 3";
-    var wRecC = isLoup && wizard.wolfNet
-      ? { me: course.pars.map(function (_, h) { return strokesReceived(me.index, course, h); }),
-          p1: course.pars.map(function (_, h) { var p = playerById(wizard.chou1); return p ? strokesReceived(p.index, course, h) : 0; }),
-          p2: course.pars.map(function (_, h) { var p = playerById(wizard.chou2); return p ? strokesReceived(p.index, course, h) : 0; }),
-          p3: course.pars.map(function (_, h) { var p = playerById(wizard.chou3); return p ? strokesReceived(p.index, course, h) : 0; }) }
-      : null;
-    var pResC = isLoup
-      ? wolfPoints({ me: wizard.scores, p1: wizard.partnerScores, p2: wizard.opp2Scores, p3: wizard.p3Scores }, wizard.wolfTeams || [], wRecC)
-      : chouettePoints(wizard.scores, wizard.partnerScores, wizard.opp2Scores);
-    var pNamesC = [me].concat(isLoup ? [cP1, cP2, cP3] : [cP1, cP2]).map(function (pp) { return pp ? pp.name.split(" ")[0] : "?"; });
+    var gArrsC = grpArrsOf(wizard);
+    var gRecsC = grpRecsOf(wizard, course);
+    var gSlotsC = ["me", "p1", "p2", "p3"].slice(0, gArrsC.length);
+    var gNamesC = gSlotsC.map(function (sl, i) { var pp = [me, cP1, cP2, cP3][i]; return pp ? pp.name.split(" ")[0] : "?"; });
+    var pResC;
+    if (isLoup) {
+      var wRecC = wizard.wolfNet
+        ? { me: course.pars.map(function (_, h) { return strokesReceived(me.index, course, h); }),
+            p1: course.pars.map(function (_, h) { var p = cP1; return p ? strokesReceived(p.index, course, h) : 0; }),
+            p2: course.pars.map(function (_, h) { var p = cP2; return p ? strokesReceived(p.index, course, h) : 0; }),
+            p3: course.pars.map(function (_, h) { var p = cP3; return p ? strokesReceived(p.index, course, h) : 0; }) }
+        : null;
+      pResC = wolfPoints({ me: wizard.scores, p1: wizard.partnerScores, p2: wizard.opp2Scores, p3: wizard.p3Scores }, wizard.wolfTeams || [], wRecC);
+    }
+    else if (isChou) pResC = chouettePoints(wizard.scores, wizard.partnerScores, wizard.opp2Scores);
+    else if (wizard.type === "lapin") pResC = lapinPoints(gArrsC, gRecsC);
+    else if (wizard.type === "skins") pResC = skinsPoints(gArrsC, gRecsC, wizard.skinsClose === "share" ? "share" : "none");
+    else if (isSham) {
+      var rkC = ["me", "p1", "p2", "p3"], shamTotC = 0;
+      course.pars.forEach(function (par, h) {
+        shamTotC += shambleHole(gArrsC.map(function (aa) { return aa[h]; }),
+          gArrsC.map(function (_, i) { return gRecsC && gRecsC[rkC[i]] ? gRecsC[rkC[i]][h] : 0; }),
+          Math.min(wizard.shamRetain || 2, gArrsC.length), par);
+      });
+      pResC = { tot: [shamTotC] };
+    }
+    else {
+      var bqC = banquierSimulate(gArrsC, gRecsC, { reserve: wizard.banqReserve || 100, stake: wizard.banqStake || 1, banker0: wizard.banqBanker || "me", doubles: wizard.banqDoubles || {} });
+      pResC = { tot: gSlotsC.map(function (s) { return bqC.balances[s]; }), bq: bqC };
+    }
     var winC = 0;
     for (var wci = 1; wci < pResC.tot.length; wci++) if (pResC.tot[wci] > pResC.tot[winC]) winC = wci;
     var tieTopC = pResC.tot.filter(function (t) { return t === pResC.tot[winC]; }).length > 1;
     var myLeadC = winC === 0 && !tieTopC;
     var completeC = true;
-    [wizard.scores, wizard.partnerScores, wizard.opp2Scores].concat(isLoup ? [wizard.p3Scores] : []).forEach(function (a) {
-      a.forEach(function (v) { if (!v || v < 1) completeC = false; });
-    });
-    var liveTxtC = (tieTopC ? "Égalité en tête à " + pResC.tot[winC] + " pts" : (winC === 0 ? "Tu mènes " : pNamesC[winC] + " mène ") + pResC.tot[winC] + " pts") +
-      " · " + pNamesC.map(function (nm, i) { return nm + " " + pResC.tot[i]; }).join(" · ");
-    html += '<div class="match-live ' + (tieTopC ? "even" : myLeadC ? "up" : "down") + '"><span class="ml-val">' + esc(liveTxtC) + "</span>" +
-      '<span class="ml-sub">' + (isLoup ? "🐺 Le Loup · 1 pt chacun en 2 contre 2, 3 pts en solo, doublé si annoncé avant les départs" + (wizard.wolfNet ? " · net (coups rendus)" : "") : "🦊 chouette · 6 points par trou : 4-2-0, 3-3-0 à deux, 2-2-2 si égalité") + (completeC ? " · partie terminée" : " · provisoire") + "</span></div>";
-    if (completeC && !tieTopC) {
-      html += victoryBannerHtml({ txt: pResC.tot[winC] + " pts", decidedHole: null },
-        (winC === 0 ? "Tu gagnes " : pNamesC[winC] + " gagne ") + (isLoup ? "le Loup" : "la chouette"), !myLeadC);
+    gArrsC.forEach(function (aa) { aa.forEach(function (v) { if (!v || v < 1) completeC = false; }); });
+    var gRuleC = isLoup ? "🐺 Le Loup · allié 2 pts chacun, solo 3 pts, aveugle 4 pts (1 pt à chacun des 3 s’il perd)" + (wizard.wolfNet ? " · net (coups rendus)" : "")
+      : isChou ? "🦊 chouette · 6 points par trou : 4-2-0, 3-3-0 à deux, 2-2-2 si égalité"
+      : wizard.type === "lapin" ? "🐇 Le Lapin · 1 pt par adversaire battu à chaque trou, lapin remis en jeu à chaque départ" + (wizard.grpNet !== false ? " · net" : " · brut")
+      : wizard.type === "skins" ? "🪙 Skin Game · 1 skin par trou, reporté en cas d’égalité" + (wizard.skinsClose === "share" ? " · restants partagés" : " · restants non attribués")
+      : isBanq ? "🏦 Banquier · mises et duels contre la banque, solde final le plus élevé gagne"
+      : "⛳ Shamble · " + Math.min(wizard.shamRetain || 2, gArrsC.length) + " meilleurs scores retenus par trou" + (wizard.grpNet !== false ? " · net" : " · brut");
+    var liveTxtC = isSham
+      ? "Total d’équipe retenu : " + pResC.tot[0] + " · " + gNamesC.join(" · ")
+      : (tieTopC ? "Égalité en tête à " + pResC.tot[winC] : (winC === 0 ? "Tu mènes " : gNamesC[winC] + " mène ") + pResC.tot[winC] + (isBanq ? " pts" : "")) +
+        " · " + pResC.tot.map(function (t, i) { return gNamesC[i] + " " + t; }).join(" · ");
+    html += '<div class="match-live ' + (tieTopC && !isSham ? "even" : myLeadC ? "up" : "down") + '"><span class="ml-val">' + esc(liveTxtC) + "</span>" +
+      '<span class="ml-sub">' + gRuleC + (completeC ? " · partie terminée" : " · provisoire") + "</span></div>";
+    if (completeC && !tieTopC && !isSham) {
+      html += victoryBannerHtml({ txt: pResC.tot[winC] + (isBanq ? " pts" : ""), decidedHole: null },
+        (winC === 0 ? "Tu gagnes " : gNamesC[winC] + " gagne ") + (isChou ? "la chouette" : isLoup ? "le Loup" : wizard.type === "lapin" ? "le Lapin" : wizard.type === "skins" ? "le Skin Game" : "la partie"), !myLeadC);
+    }
+    if (isBanq) {
+      var bH = pResC.bq.bankers[wizard.selHole] || "me";
+      var bDbl = (wizard.banqDoubles && wizard.banqDoubles[wizard.selHole]) || {};
+      html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🏦 Banquier du trou ' + (wizard.selHole + 1) + " : " + esc(gNamesC[gSlotsC.indexOf(bH)] || "?") + "</div>" +
+        '<div class="net-hint">Chaque attaquant peut doubler sa mise avant de jouer le trou (mise ×2, plafonnée au solde disponible).</div><div class="chips">' +
+        gSlotsC.filter(function (s) { return s !== bH; }).map(function (s) {
+          return '<button class="chip ' + (bDbl[s] ? "active" : "") + '" data-action="banq-double" data-slot="' + s + '">×2 ' + esc(gNamesC[gSlotsC.indexOf(s)]) + "</button>";
+        }).join("") + "</div></div>";
     }
     html += '<div class="card-tabs">' +
       '<button class="ctab ' + (wizard.cardView === "me" ? "active" : "") + '" data-action="wiz-card" data-v="me">Ma carte</button>' +
       '<button class="ctab ' + (wizard.cardView === "p1" ? "active" : "") + '" data-action="wiz-card" data-v="p1">' + esc(chouLbl1) + '</button>' +
       '<button class="ctab ' + (wizard.cardView === "p2" ? "active" : "") + '" data-action="wiz-card" data-v="p2">' + esc(chouLbl2) + "</button>" +
-      (isLoup ? '<button class="ctab ' + (wizard.cardView === "p3" ? "active" : "") + '" data-action="wiz-card" data-v="p3">' + esc(chouLbl3) + "</button>" : "") +
+      (gArrsC.length > 3 ? '<button class="ctab ' + (wizard.cardView === "p3" ? "active" : "") + '" data-action="wiz-card" data-v="p3">' + esc(chouLbl3) + "</button>" : "") +
       "</div>";
     if (isLoup) {
       var wH = wizard.wolfTeams[wizard.selHole] || { mode: "solo", partner: null };
@@ -2268,14 +2485,14 @@ function viewScorecard() {
       html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🐺 Loup du trou ' + (wizard.selHole + 1) + " : " + esc(wolfName) + "</div>" +
         '<div class="field"><label>' + (wolfSlot === "me" ? "Ta décision" : "Décision de " + esc(wolfName)) + '</label><div class="chips">' +
         wSlots.filter(function (s) { return s !== wolfSlot; }).map(function (s) {
-          return '<button class="chip ' + (wH.mode === "pair" && wH.partner === s ? "active" : "") + '" data-action="wolf-mode" data-mode="pair" data-partner="' + s + '">' + esc(slotName(s)) + " partenaire</button>";
+          return '<button class="chip ' + (wH.mode === "pair" && wH.partner === s ? "active" : "") + '" data-action="wolf-mode" data-mode="pair" data-partner="' + s + '">' + esc(slotName(s)) + " allié</button>";
         }).join("") +
         '<button class="chip ' + (wH.mode === "solo" ? "active" : "") + '" data-action="wolf-mode" data-mode="solo">Seul (3 pts)</button>' +
-        '<button class="chip ' + (wH.mode === "double" ? "active" : "") + '" data-action="wolf-mode" data-mode="double">Seul doublé (4 pts)</button></div></div>';
+        '<button class="chip ' + (wH.mode === "double" ? "active" : "") + '" data-action="wolf-mode" data-mode="double">Aveugle (4 pts)</button></div></div>';
       var campA = wH.mode === "pair" ? [wolfSlot, wH.partner || "p1"] : [wolfSlot];
       var campB = wSlots.filter(function (s) { return campA.indexOf(s) === -1; });
       html += '<div class="net-hint">' + esc(campA.map(slotName).join(" + ")) + " contre " + esc(campB.map(slotName).join(" + ")) +
-        " · meilleure balle de chaque camp · " + (wH.mode === "pair" ? "1 point pour chaque joueur du camp gagnant" : wH.mode === "double" ? "4 pts s’il gagne, 2 pour chacun des 3 s’il perd (annoncé avant les départs)" : "3 pts s’il gagne, 1 pour chacun des 3 s’il perd") + ".</div></div>";
+        " · meilleure balle de chaque camp · " + (wH.mode === "pair" ? "2 pts pour chaque joueur du camp gagnant, 1 pt aux adversaires" : wH.mode === "double" ? "4 pts s’il gagne, 1 pt à chacun des 3 s’il perd (annoncé avant les départs)" : "3 pts s’il gagne, 1 pt à chacun des 3 s’il perd") + ".</div></div>";
     }
   }
 
@@ -2348,7 +2565,7 @@ function viewScorecard() {
         '<div class="pad-num sm">' + xLbl(wizard.opp2Scores[sh]) + "</div>" +
         '<button class="pad-btn sm" data-action="pad" data-dir="1" data-opp="2">+</button></div>'
       : "") +
-    ((isChou || isLoup)
+    (isGrp
       ? [["m", "Moi", wizard.scores], ["p", chouLbl1, wizard.partnerScores], ["2", chouLbl2, wizard.opp2Scores]]
         .concat(isLoup ? [["3", chouLbl3, wizard.p3Scores]] : [])
         .filter(function (cs) { return cs[0] !== (oppView ? ovKey : "m"); })
@@ -2412,6 +2629,31 @@ function keypadHtml(inPutts) {
 }
 
 /* Grille de saisie : lignes Score / GIR / Putts, pastel alterné thématique golf */
+/* Formules de groupe (lapin, skins, banquier, shamble) : joueurs présents,
+   cartes dans l'ordre des slots et coups reçus par trou si comptage net. */
+function grpNOf(w) {
+  return 1 + [w.chou1, w.chou2, w.chou3].filter(Boolean).length;
+}
+function grpArrsOf(w) {
+  var arrs = [w.scores];
+  [w.chou1, w.chou2, w.chou3].forEach(function (id, i) {
+    if (id) arrs.push([w.partnerScores, w.opp2Scores, w.p3Scores][i]);
+  });
+  return arrs;
+}
+function grpRecsOf(w, course) {
+  if (w.grpNet === false) return null;
+  var ids = [state.me, w.chou1, w.chou2, w.chou3];
+  var slots = ["me", "p1", "p2", "p3"];
+  var n = grpNOf(w);
+  var recs = {};
+  for (var i = 0; i < n; i++) {
+    var p = ids[i] ? playerById(ids[i]) : null;
+    recs[slots[i]] = p ? course.pars.map(function (_, h) { return strokesReceived(p.index, course, h); }) : null;
+  }
+  return recs;
+}
+
 function scoreGridHtml(course) {
   var n = course.pars.length;
   var ovKeyG = oppViewNow();
@@ -2433,6 +2675,26 @@ function scoreGridHtml(course) {
           p3: course.pars.map(function (_, h) { var p = playerById(wizard.chou3); return p ? strokesReceived(p.index, course, h) : 0; }) }
       : null;
     fPtsG = wolfPoints({ me: wizard.scores, p1: wizard.partnerScores, p2: wizard.opp2Scores, p3: wizard.p3Scores }, wizard.wolfTeams || [], wRecG).pts.map(function (pp) { return pp[0]; });
+  } else if (wizard.type === "lapin" || wizard.type === "skins" || wizard.type === "banquier" || wizard.type === "shamble") {
+    var gArrsG = grpArrsOf(wizard);
+    var gRecsG = grpRecsOf(wizard, course);
+    if (wizard.type === "lapin") {
+      fPtsG = lapinPoints(gArrsG, gRecsG).pts.map(function (pp) { return pp[0]; });
+    } else if (wizard.type === "skins") {
+      var skG = skinsPoints(gArrsG, gRecsG, wizard.skinsClose === "share" ? "share" : "none");
+      fPtsG = skG.perHole.map(function (ph) { return ph.winner === 0 ? ph.value : 0; });
+    } else if (wizard.type === "shamble") {
+      var rkG = ["me", "p1", "p2", "p3"], shamRunG = 0;
+      fPtsG = course.pars.map(function (par, h) {
+        shamRunG += shambleHole(gArrsG.map(function (aa) { return aa[h]; }),
+          gArrsG.map(function (_, i) { return gRecsG && gRecsG[rkG[i]] ? gRecsG[rkG[i]][h] : 0; }),
+          Math.min(wizard.shamRetain || 2, gArrsG.length), par);
+        return shamRunG;
+      });
+    } else {
+      var bqG = banquierSimulate(gArrsG, gRecsG, { reserve: wizard.banqReserve || 100, stake: wizard.banqStake || 1, banker0: wizard.banqBanker || "me", doubles: wizard.banqDoubles || {} });
+      fPtsG = course.pars.map(function (_, h) { return bqG.balanceLog[h] ? bqG.balanceLog[h]["me"] : (wizard.banqReserve || 100); });
+    }
   } else if (wizard.type === "matchplay" && wizard.includeOpp && wizard.oppScores) {
     mpG = matchPlayHoles({ team: wizard.team || "solo", scores: wizard.scores, partnerScores: wizard.partnerScores, oppScores: wizard.oppScores, opp2Scores: wizard.opp2Scores, crs: wizard.crs ? [wizard.crs.me, wizard.crs.part || 0, wizard.crs.opp, wizard.crs.opp2 || 0] : null, pct: wizard.netPct, net: wizard.net, course: course });
   }
@@ -2553,7 +2815,7 @@ function scoreGridHtml(course) {
 /* Vue carte d'un autre joueur active ? Renvoie "opp", "p1", "p2" ou false */
 function oppViewNow() {
   if (!wizard) return false;
-  if (wizard.type === "chouette" || wizard.type === "leloup") return wizard.cardView === "me" ? false : wizard.cardView;
+  if (wizard.type === "chouette" || wizard.type === "leloup" || wizard.type === "lapin" || wizard.type === "skins" || wizard.type === "banquier" || wizard.type === "shamble") return wizard.cardView === "me" ? false : wizard.cardView;
   if (wizard.type === "matchplay" && wizard.includeOpp && wizard.cardView === "opp") return "opp";
   return false;
 }
@@ -2592,6 +2854,14 @@ function startWizard() {
     p3Scores: null,
     wolfTeams: null,
     wolfNet: true,
+    grpNet: true,
+    skinsClose: "none",
+    shamRetain: 2,
+    foursomeMode: "match",
+    banqReserve: 100,
+    banqStake: 1,
+    banqBanker: "me",
+    banqDoubles: {},
     name: "",
     champId: null,
     mates: [],
@@ -2720,11 +2990,13 @@ function updateSavedRound() {
   r.p3Scores = wizard.type === "leloup" ? wizard.p3Scores.slice() : null;
   r.wolfTeams = wizard.type === "leloup" ? wizard.wolfTeams.map(function (t) { return { mode: t.mode, partner: t.partner || null }; }) : null;
   r.wolfNet = wizard.type === "leloup" ? (wizard.wolfNet ? true : false) : null;
+  r.foursomeMode = wizard.type === "matchplay" && wizard.team === "foursome" ? (wizard.foursomeMode === "stroke" ? "stroke" : "match") : null;
   r.crs = wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null;
   r.name = wizard.name || r.name || null;
   r.mood = (wizard.mood === undefined || wizard.mood === null) ? null : wizard.mood;
   r.planned = false;
   r.noCard = false;
+  applyGrpFields(r, wizard, true);
   recordAces(r);
   saveState();
   wizard = null;
@@ -2746,6 +3018,33 @@ function recordAces(r) {
     state.aces.push({ userId: r.userId, roundId: r.id, courseId: r.courseId, hole: h, date: r.date });
     notify("\ud83c\udfaf", "Trou en un au trou " + (h + 1) + " sur " + esc(course ? course.name : "le parcours") + " \u2014 la l\u00e9gende grandit !", "exploit");
   });
+}
+
+/* Champs des formules de groupe (lapin, skins, banquier, shamble) :
+   ids des joueurs, paramètres verrouillés au départ, cartes si saisies. */
+function applyGrpFields(r, w, withScores) {
+  if (["lapin", "skins", "banquier", "shamble"].indexOf(w.type) === -1) return r;
+  r.team = w.type;
+  r.partnerId = w.chou1 || null;
+  r.opp2Id = w.chou2 || null;
+  r.p3Id = w.chou3 || null;
+  if (withScores) {
+    r.partnerScores = w.chou1 ? w.partnerScores.slice() : null;
+    r.opp2Scores = w.chou2 ? w.opp2Scores.slice() : null;
+    r.p3Scores = w.chou3 ? w.p3Scores.slice() : null;
+  } else {
+    r.partnerScores = null;
+    r.opp2Scores = null;
+    r.p3Scores = null;
+  }
+  r.grpNet = w.type === "banquier" ? null : (w.grpNet !== false);
+  r.skinsClose = w.type === "skins" ? (w.skinsClose === "share" ? "share" : "none") : null;
+  r.shamRetain = w.type === "shamble" ? (w.shamRetain || 2) : null;
+  r.banqReserve = w.type === "banquier" ? Math.max(10, w.banqReserve || 100) : null;
+  r.banqStake = w.type === "banquier" ? (w.banqStake || 1) : null;
+  r.banqBanker0 = w.type === "banquier" ? (w.banqBanker || "me") : null;
+  r.banqDoubles = w.type === "banquier" && w.banqDoubles ? JSON.parse(JSON.stringify(w.banqDoubles)) : null;
+  return r;
 }
 
 function saveRound() {
@@ -2798,8 +3097,10 @@ function saveRound() {
     crs: wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null,
     name: wizard.name || null,
     mood: (wizard.mood === undefined || wizard.mood === null) ? null : wizard.mood,
+    foursomeMode: wizard.type === "matchplay" && wizard.team === "foursome" ? (wizard.foursomeMode === "stroke" ? "stroke" : "match") : null,
     players: wizard.type === "multi" ? wizard.mates.slice() : null,
   };
+  applyGrpFields(round, wizard, true);
   state.rounds.unshift(round);
   recordAces(round);
 
@@ -2843,6 +3144,7 @@ function saveRound() {
     var matesInv = wizard.type === "multi" ? wizard.mates
       : wizard.type === "chouette" ? [wizard.chou1, wizard.chou2]
       : wizard.type === "leloup" ? [wizard.chou1, wizard.chou2, wizard.chou3]
+      : (wizard.type === "lapin" || wizard.type === "skins" || wizard.type === "banquier" || wizard.type === "shamble") ? [wizard.chou1, wizard.chou2, wizard.chou3].filter(function (x) { return x; })
       : wizard.oppId ? [wizard.oppId] : [];
     createGameInvites(ts, round.courseId, matesInv);
   }
@@ -2912,6 +3214,7 @@ function savePlannedGame() {
     crs: wizard.type === "matchplay" && wizard.net ? { me: wizard.crs.me, part: wizard.crs.part, opp: wizard.crs.opp, opp2: wizard.crs.opp2 } : null,
     wolfNet: wizard.type === "leloup" ? (wizard.wolfNet ? true : false) : null,
   };
+  applyGrpFields(round, wizard, false);
   state.rounds.unshift(round);
   createGameInvites(ts, round.courseId, mates);
   var myName = playerById(state.me).pseudo || playerById(state.me).name.split(" ")[0];
@@ -3263,6 +3566,18 @@ document.addEventListener("click", function (e) {
   else if (action === "wiz-inv-toggle") { wizard.invite = !wizard.invite; render(); }
   else if (action === "wiz-renard") { wizard.renardKey = el.dataset.v; render(); }
   else if (action === "wiz-wnet") { wizard.wolfNet = el.dataset.v === "net"; render(); }
+  else if (action === "wiz-fmode") { wizard.foursomeMode = el.dataset.v === "stroke" ? "stroke" : "match"; render(); }
+  else if (action === "wiz-grp-net") { wizard.grpNet = el.dataset.v === "net"; render(); }
+  else if (action === "wiz-skins-close") { wizard.skinsClose = el.dataset.v === "share" ? "share" : "none"; render(); }
+  else if (action === "wiz-sham-retain") { wizard.shamRetain = Math.max(1, Math.min(4, Number(el.dataset.v) || 2)); render(); }
+  else if (action === "banq-double") {
+    var bdH = wizard.selHole, bdS = el.dataset.slot;
+    if (!wizard.banqDoubles) wizard.banqDoubles = {};
+    if (!wizard.banqDoubles[bdH]) wizard.banqDoubles[bdH] = {};
+    if (wizard.banqDoubles[bdH][bdS]) delete wizard.banqDoubles[bdH][bdS];
+    else wizard.banqDoubles[bdH][bdS] = true;
+    render();
+  }
   else if (action === "wolf-mode") { wizard.wolfTeams[wizard.selHole] = { mode: el.dataset.mode, partner: el.dataset.mode === "pair" ? (el.dataset.partner || null) : null }; render(); }
   else if (action === "quick-w") { wizard.quickWinner = el.dataset.v; render(); }
   else if (action === "round-rename") openRenameModal(id);
@@ -3298,6 +3613,23 @@ document.addEventListener("click", function (e) {
       if (wizard.category === "multi" && wizard.type === "leloup") {
         var dSel = [wizard.chou1, wizard.chou2, wizard.chou3];
         if (dSel.some(function (x) { return !x; }) || dSel[0] === dSel[1] || dSel[0] === dSel[2] || dSel[1] === dSel[2]) { toast("Choisis trois joueurs différents pour le Loup"); return; }
+      }
+      if (wizard.category === "multi" && (wizard.type === "lapin" || wizard.type === "skins" || wizard.type === "banquier")) {
+        var gSel = [wizard.chou1, wizard.chou2];
+        if (gSel.some(function (x) { return !x; }) || gSel[0] === gSel[1]) { toast("Choisis deux joueurs différents pour cette formule"); return; }
+        if (wizard.chou3 && (wizard.chou3 === wizard.chou1 || wizard.chou3 === wizard.chou2)) { toast("Choisis des joueurs différents"); return; }
+      }
+      if (wizard.category === "multi" && wizard.type === "shamble" && !wizard.chou1) { toast("Choisis au moins un partenaire d’équipe pour le shamble"); return; }
+      if (wizard.type === "shamble" && wizard.chou3 && (wizard.chou3 === wizard.chou1 || wizard.chou3 === wizard.chou2)) { toast("Choisis des joueurs différents"); return; }
+      var bRes = document.getElementById("banqReserve");
+      if (bRes) wizard.banqReserve = Math.max(10, Number(bRes.value) || 100);
+      var bStk = document.getElementById("banqStake");
+      if (bStk) wizard.banqStake = Math.max(1, Number(bStk.value) || 1);
+      var bBk = document.getElementById("banqBanker");
+      if (bBk) wizard.banqBanker = bBk.value || "me";
+      if (wizard.type === "banquier") {
+        if ((wizard.banqBanker === "p1" && !wizard.chou1) || (wizard.banqBanker === "p2" && !wizard.chou2) || (wizard.banqBanker === "p3" && !wizard.chou3)) wizard.banqBanker = "me";
+        if (!wizard.banqDoubles) wizard.banqDoubles = {};
       }
       if (wizard.type === "matchplay" && !wizard.oppId) { toast("Choisis un adversaire pour le match-play"); return; }
       if (wizard.category === "multi" && !wizard.cardLater) { savePlannedGame(); return; }

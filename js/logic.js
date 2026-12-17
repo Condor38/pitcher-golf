@@ -124,9 +124,9 @@ function chouettePoints(sA, sB, sC) {
 
 /* Le Loup : 4 joueurs, le loup tourne a chaque trou (h % 4 sur [moi, j1, j2, j3]).
    Meilleure balle de chaque camp :
-   - loup + partenaire (2 c. 2) : 1 pt pour chaque joueur du camp gagnant ;
+   - loup + allie (2 c. 2) : 2 pts pour chaque joueur du camp gagnant, 1 pt a chacun des 2 adversaires ;
    - loup solitaire : 3 pts s'il gagne, sinon 1 pt pour chacun des 3 ;
-   - loup solitaire annonce avant les departs : points doubles (4 / 2) ;
+   - loup aveugle (annonce avant les departs) : 4 pts s'il gagne, sinon 1 pt a chacun des 3 ;
    - egalite : personne ne marque.
    teams[h] = { mode: "pair"|"solo"|"double", partner: slot|"me"|"p1"|"p2"|"p3"|null } */
 function wolfPoints(sc, teams, rec) {
@@ -142,12 +142,152 @@ function wolfPoints(sc, teams, rec) {
     var bestA = Math.min.apply(null, campA.map(function (i) { return v[slots[i]]; }));
     var bestB = Math.min.apply(null, campB.map(function (i) { return v[slots[i]]; }));
     var p = [0, 0, 0, 0];
-    if (bestA < bestB) campA.forEach(function (i) { p[i] = t.mode === "double" ? 4 : t.mode === "solo" ? 3 : 1; });
-    else if (bestB < bestA) campB.forEach(function (i) { p[i] = t.mode === "double" ? 2 : 1; });
+    if (bestA < bestB) campA.forEach(function (i) { p[i] = t.mode === "double" ? 4 : t.mode === "solo" ? 3 : 2; });
+    else if (bestB < bestA) campB.forEach(function (i) { p[i] = 1; });
     pts.push(p);
     for (var k = 0; k < 4; k++) tot[k] += p[k];
   }
   return { pts: pts, tot: tot };
+}
+
+/* ---------- Formules de jeu supplémentaires ----------
+   Lapin, Skin Game, Shamble, Double Bogey Net, Banquier.
+   Toutes les comparaisons utilisent le score effectif (croix X = pire score). */
+
+/* Comparateurs effectifs d'un groupe de joueurs (0 = coups reçus nuls si recs absent).
+   sArrs : tableau des cartes (une par joueur) ; recs : { me, p1, p2, p3 } ou null. */
+function grpEffHole(sArrs, recs, h) {
+  var rk = ["me", "p1", "p2", "p3"];
+  return sArrs.map(function (s, i) {
+    var r = recs && recs[rk[i]] ? recs[rk[i]][h] : 0;
+    return matchEff(s[h], r);
+  });
+}
+
+/* Le Lapin : chaque trou, 1 pt par adversaire strictement battu (remis en jeu
+   à chaque trou). sArrs = 2 à 4 cartes. Renvoie { pts, tot }. */
+function lapinPoints(sArrs, recs) {
+  var n = sArrs.length, holes = sArrs[0].length;
+  var pts = [], tot = [];
+  for (var p = 0; p < n; p++) tot.push(0);
+  for (var h = 0; h < holes; h++) {
+    var eff = grpEffHole(sArrs, recs, h);
+    var ph = [];
+    for (var i = 0; i < n; i++) {
+      var c = 0;
+      for (var j = 0; j < n; j++) if (j !== i && eff[j] > eff[i]) c++;
+      ph.push(c);
+      tot[i] += c;
+    }
+    pts.push(ph);
+  }
+  return { pts: pts, tot: tot };
+}
+
+/* Skin Game : 1 skin par trou, remporté uniquement seul meilleur score ;
+   égalité = report au trou suivant. Clôture des skins non remportés fixée
+   avant le départ : "none" (non attribués) ou "share" (partage équitable). */
+function skinsPoints(sArrs, recs, closeRule) {
+  var n = sArrs.length, holes = sArrs[0].length;
+  var tot = [], perHole = [], carried = 0, shared = 0;
+  for (var p = 0; p < n; p++) tot.push(0);
+  for (var h = 0; h < holes; h++) {
+    var eff = grpEffHole(sArrs, recs, h);
+    var best = Math.min.apply(null, eff);
+    var winners = [];
+    for (var i = 0; i < n; i++) if (eff[i] === best) winners.push(i);
+    if (winners.length === 1) {
+      var val = carried + 1;
+      tot[winners[0]] += val;
+      perHole.push({ winner: winners[0], value: val, carryAfter: 0 });
+      carried = 0;
+    } else {
+      carried++;
+      perHole.push({ winner: null, value: 0, carryAfter: carried });
+    }
+  }
+  if (carried > 0 && closeRule === "share") {
+    shared = carried / n;
+    for (var p2 = 0; p2 < n; p2++) tot[p2] += carried / n;
+  }
+  return { tot: tot, perHole: perHole, carried: carried, shared: shared };
+}
+
+/* Double Bogey Net : score retenu plafonné à par + 2 + coups reçus du trou.
+   Un trou non terminé (X) est compté au plafond. Le brut reste conservé. */
+function dblBogeyAdj(scores, pars, recs) {
+  var adj = [], grossTotal = 0, total = 0, capped = 0;
+  for (var h = 0; h < pars.length; h++) {
+    var cap = pars[h] + 2 + (recs ? (recs[h] || 0) : 0);
+    var sc = scores[h];
+    var isX = !sc || sc < 1;
+    grossTotal += sc || 0;
+    var a = isX ? cap : Math.min(sc, cap);
+    if (isX || a !== sc) capped++;
+    adj.push(a);
+    total += a;
+  }
+  return { adj: adj, total: total, grossTotal: grossTotal, capped: capped };
+}
+
+/* Shamble : score d'équipe d'un trou = somme des N meilleurs scores (net si
+   coups reçus fournis). Un trou non terminé (X) compte par + 2 + reçus. */
+function shambleHole(scoresArr, recArr, retain, par) {
+  var eff = scoresArr.map(function (s, i) {
+    var r = recArr && recArr[i] ? recArr[i] : 0;
+    if (!s || s < 1) return (par ? par + 2 + r : 99);
+    return s - r;
+  });
+  eff.sort(function (a, b) { return a - b; });
+  var t = 0;
+  for (var i = 0; i < Math.min(retain, eff.length); i++) t += eff[i];
+  return t;
+}
+
+/* Banquier / Blackjack : un joueur tient la banque, les autres l'affrontent.
+   opts : { reserve (100 par défaut), stake (1), banker0 ("me"|"p1"...),
+   doubles : { holeIdx: { p1: true... } }, firstPutt : { holeIdx: slot } }.
+   Renvoie { bankers par trou, balances finales, balanceLog, transfers }.
+   Solde jamais négatif : le transfert est plafonné par les deux soldes. */
+function banquierSimulate(sArrs, recs, opts) {
+  var slots = ["me", "p1", "p2", "p3"].slice(0, sArrs.length);
+  var o = opts || {};
+  var stake = o.stake || 1;
+  var balances = {};
+  slots.forEach(function (s) { balances[s] = o.reserve === undefined ? 100 : o.reserve; });
+  var banker = o.banker0 || slots[0];
+  var bankers = [], transfers = [], balanceLog = [];
+  for (var h = 0; h < sArrs[0].length; h++) {
+    var eff = grpEffHole(sArrs, recs, h);
+    var dbl = (o.doubles && o.doubles[h]) || {};
+    var bEff = eff[slots.indexOf(banker)];
+    var winners = [];
+    slots.forEach(function (s, i) {
+      if (s === banker) return;
+      var stakeHere = stake * (dbl[s] ? 2 : 1);
+      if (eff[i] === bEff) { transfers.push({ hole: h, from: s, to: null, amount: 0 }); return; }
+      var attWins = eff[i] < bEff;
+      var amount = Math.min(stakeHere, balances[s], balances[banker]);
+      if (amount > 0) {
+        if (attWins) { balances[s] += amount; balances[banker] -= amount; }
+        else { balances[s] -= amount; balances[banker] += amount; }
+      }
+      transfers.push({ hole: h, from: attWins ? banker : s, to: attWins ? s : banker, amount: amount });
+      if (attWins) winners.push(s);
+    });
+    bankers.push(banker);
+    balanceLog.push({});
+    slots.forEach(function (s) { balanceLog[h][s] = balances[s]; });
+    /* Changement de banquier : le meilleur attaquant vainqueur prend la banque.
+       Égalité entre attaquants : celui qui a rentré son putt en premier (saisi). */
+    if (winners.length) {
+      var bestEff = Math.min.apply(null, winners.map(function (s) { return eff[slots.indexOf(s)]; }));
+      var tied = winners.filter(function (s) { return eff[slots.indexOf(s)] === bestEff; });
+      banker = (tied.length > 1 && o.firstPutt && o.firstPutt[h] && tied.indexOf(o.firstPutt[h]) !== -1)
+        ? o.firstPutt[h] : tied[0];
+    }
+  }
+  return { bankers: bankers, balances: balances, balanceLog: balanceLog, transfers: transfers };
 }
 
 function matchResult(scoresA, scoresB, course, recA, recB) {

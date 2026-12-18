@@ -468,6 +468,11 @@ function findChallenge(meId, otherId) {
 /* ---------- Notifications ---------- */
 function notify(emoji, text, type) {
   if (!state.settings.notifsEnabled && type !== "invite" && type !== "defi") return;
+  /* Préférences distinctes par type + limite anti-spam (événements regroupés) */
+  var prefs = state.settings.notifPrefs || {};
+  if (prefs[type] === false && type !== "invite" && type !== "defi") return;
+  var recentSame = state.notifications.filter(function (n) { return n.type === (type || "info") && Date.now() - n.date < 30000; }).length;
+  if (recentSame >= 3 && type !== "invite" && type !== "defi") return;
   state.notifications.unshift({
     id: uid("n"),
     type: type || "info",

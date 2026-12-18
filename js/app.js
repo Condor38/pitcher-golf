@@ -193,6 +193,122 @@ function val(id) {
   return el ? el.value.trim() : "";
 }
 
+/* ==================== XP — moteur centralisé, idempotent et journalisé ==================== */
+/* Les XP sont indépendants des autres systèmes de points (pronostics, match-play, formules de
+   jeu, championnats). Chaque attribution est journalisée et une même activité ne peut jamais
+   rapporter deux fois des XP (clé utilisateur + source + référence). Règles paramétrables. */
+var XP_RULES = {
+  round: 15,        /* partie enregistrée avec carte */
+  perf: 30,         /* bonne performance : 36 points Stableford ou plus */
+  birdies: 20,      /* 3 birdies ou mieux dans une même partie */
+  badge: 30,        /* badge ou mérite débloqué */
+  objectif: 100,    /* objectif personnel terminé */
+  defi: 20,         /* défi match-play terminé */
+  competition: 25,  /* participation à une compétition */
+  pronostic: 15,    /* pronostic gagnant */
+  parrainage: 50,   /* parrainage validé */
+  serie: 10,        /* bonus de série : 3 parties en 7 jours */
+  dailyCap: 150,    /* plafond de XP gagnables par jour */
+};
+var XP_LEVELS = [
+  { min: 0, name: "Débutant", emoji: "🌱" },
+  { min: 100, name: "Régulier", emoji: "⛳" },
+  { min: 250, name: "Confirmé", emoji: "🏌️" },
+  { min: 500, name: "Aguerri", emoji: "🏅" },
+  { min: 900, name: "Expert", emoji: "🥇" },
+  { min: 1400, name: "Maître", emoji: "🎖️" },
+  { min: 2000, name: "Légende", emoji: "👑" },
+];
+var XP_SOURCE_LABELS = {
+  round: "⛳ Partie", perf: "🔥 Performance", birdies: "🐦 Birdies", badge: "🏅 Badge",
+  objectif: "🎯 Objectif", defi: "⚔️ Défi", competition: "🏆 Compétition",
+  pronostic: "📊 Pronostic", parrainage: "🤝 Parrainage", serie: "⚡ Série",
+  correction: "↩️ Correction",
+};
+function xpEarnedOf(e) { return e.status === "annulé" ? 0 : e.delta; }
+function xpTotalOf(pid) {
+  return (state.xpLog || []).filter(function (e) { return e.uid === pid; })
+    .reduce(function (t, e) { return t + xpEarnedOf(e); }, 0);
+}
+function xpLevelOf(total) {
+  var lvl = XP_LEVELS[0];
+  XP_LEVELS.forEach(function (l) { if (total >= l.min) lvl = l; });
+  return lvl;
+}
+function xpNextLevel(total) {
+  for (var i = 0; i < XP_LEVELS.length; i++) if (XP_LEVELS[i].min > total) return XP_LEVELS[i];
+  return null;
+}
+function xpDaySum(pid, day) {
+  return (state.xpLog || []).filter(function (e) { return e.uid === pid && e.day === day; })
+    .reduce(function (t, e) { return t + xpEarnedOf(e); }, 0);
+}
+function xpMultActive() {
+  var m = state.xpMult;
+  return !!(m && m.until > Date.now() && m.uses > 0);
+}
+/* Attribution idempotente : si une entrée existe déjà pour (utilisateur, source, référence),
+   l'opération ne produit aucun effet, même répétée. Le plafond journalier et le multiplicateur
+   éventuel sont appliqués sans jamais pouvoir être contournés. */
+function grantXp(source, ref, delta, reason, pid) {
+  pid = pid || state.me;
+  if (!state.xpLog) state.xpLog = [];
+  delta = Math.round(delta);
+  if (delta <= 0) return null;
+  var dup = state.xpLog.some(function (e) { return e.uid === pid && e.source === source && e.ref === ref && e.status !== "annulé"; });
+  if (dup) return null;
+  var day = todayISO();
+  var granted = delta;
+  if (xpMultActive()) { granted = delta * 2; reason = (reason || "") + " · multiplicateur ×2"; }
+  var daySum = xpDaySum(pid, day);
+  var status = "ok";
+  if (daySum + granted > XP_RULES.dailyCap) {
+    granted = Math.max(0, XP_RULES.dailyCap - daySum);
+    status = "plafonné";
+  }
+  /* Traçabilité : une opération plafonnée à 0 reste journalisée (delta 0),
+     et compte comme déjà traitée (idempotence — pas de nouvelle tentative). */
+  var e = { id: uid("x"), uid: pid, source: source, ref: ref, delta: granted, date: Date.now(), day: day, reason: reason, status: status };
+  state.xpLog.push(e);
+  if (state.xpMult) {
+    state.xpMult.uses = Math.max(0, state.xpMult.uses - 1);
+    if (state.xpMult.uses <= 0 || state.xpMult.until <= Date.now()) state.xpMult = null;
+  }
+  return e;
+}
+/* Correction traçable : l'activité source est supprimée ou invalidée → les XP correspondants
+   sont annulés et une entrée négative explicite est ajoutée au journal. */
+function revokeXpFor(source, ref, pid) {
+  pid = pid || state.me;
+  var mine = (state.xpLog || []).filter(function (e) { return e.uid === pid && e.source === source && e.ref === ref && e.status !== "annulé"; });
+  if (!mine.length) return 0;
+  var sum = mine.reduce(function (t, e) { return t + e.delta; }, 0);
+  mine.forEach(function (e) { e.status = "annulé"; });
+  if (sum > 0) state.xpLog.push({ id: uid("x"), uid: pid, source: "correction", ref: ref, delta: -sum, date: Date.now(), day: todayISO(), reason: "Correction — activité supprimée ou invalidée", status: "correction" });
+  return sum;
+}
+/* Bonus de série : 3 parties avec carte en 7 jours (une seule fois par semaine) */
+function checkSerieXp() {
+  var d = new Date();
+  var jan = new Date(d.getFullYear(), 0, 1);
+  var wk = d.getFullYear() + "-S" + Math.ceil((((d - jan) / 864e5) + jan.getDay() + 1) / 7);
+  var recent = state.rounds.filter(function (r) { return r.userId === state.me && r.scores && !r.planned && r.date >= Date.now() - 7 * 864e5; });
+  if (recent.length >= 3) grantXp("serie", wk, XP_RULES.serie, "Bonus de série : 3 parties en 7 jours");
+}
+/* XP d'une partie enregistrée : base + performance + birdies + compétition (idempotent) */
+function grantRoundXp(r) {
+  if (!r.scores || r.planned) return;
+  grantXp("round", r.id, XP_RULES.round, "Partie enregistrée");
+  var sum = roundSummary(r);
+  if (sum.points >= 36) grantXp("perf", r.id, XP_RULES.perf, "Bonne performance : " + sum.points + " points Stableford");
+  var course = courseById(r.courseId);
+  if (course && r.scores.filter(function (s, h) { return s - course.pars[h] <= -1; }).length >= 3) {
+    grantXp("birdies", r.id, XP_RULES.birdies, "3 birdies ou mieux dans la même partie");
+  }
+  if (r.champId) grantXp("competition", r.id, XP_RULES.competition, "Participation à une compétition");
+  checkSerieXp();
+}
+
 function viewAuth() {
   var tab = uiState.authTab || (state.auth && state.auth.account ? "login" : "signup");
   var html =
@@ -215,6 +331,7 @@ function viewAuth() {
       '<div class="field"><label>Adresse e-mail</label><input id="su-email" type="email" placeholder="camille@exemple.fr" autocomplete="email"></div>' +
       '<div class="field"><label>Pseudo</label><input id="su-pseudo" type="text" placeholder="camille_golf" autocomplete="username"></div>' +
       '<div class="field"><label>Mot de passe</label><input id="su-pass" type="password" placeholder="Minimum 4 caractères" autocomplete="new-password"></div>' +
+      '<div class="field"><label>Code de parrain (optionnel)</label><input id="su-parrain" type="text" placeholder="Ex : PG-XXXX-X"></div>' +
       '<button class="btn btn-primary btn-lg btn-block" data-action="auth-signup">Créer mon compte</button>' +
       "</div>";
   } else {
@@ -262,6 +379,19 @@ function doSignup() {
   state.challenges = state.challenges.filter(function (c) { return c.fromId !== state.me && c.toId !== state.me; });
   state.notifications = [];
   notify("⛳", "Bienvenue sur Pitcher, <b>" + esc(pseudo) + "</b> ! Enregistre ta première partie et défie tes amis.", "info");
+  /* Parrainage : le code saisi à l'inscription lie le filleul à son parrain (auto-parrainage
+     et doublons bloqués) ; la validation n'interviendra qu'après la première partie. */
+  var parrainIn = document.getElementById("su-parrain");
+  if (parrainIn && parrainIn.value.trim()) {
+    var sponsorP = sponsorByCode(parrainIn.value);
+    if (!sponsorP) toast("Code de parrain inconnu — inscription sans parrainage");
+    else {
+      var spRes = createSponsorship(sponsorP.id, state.me);
+      if (spRes === "auto") toast("L'auto-parrainage n'est pas autorisé");
+      else if (spRes === "doublon") toast("Tu as déjà un parrain");
+      else notify("🤝", "Parrainage enregistré : enregistre ta première partie pour le valider !", "parrain");
+    }
+  }
 
   saveState();
   currentView = "accueil";
@@ -346,6 +476,275 @@ function saveCustomCourse() {
 }
 
 /* ---------- ACCUEIL ---------- */
+/* ==================== Pronostics — exclusivement ludiques ==================== */
+/* Points virtuels internes uniquement : aucun pari, dépôt, retrait ou échange contre de
+   l'argent ou un bien de valeur. Les points de pronostics sont un système distinct des XP.
+   Un seul pronostic par question et par personne, modifiable jusqu'au verrouillage
+   (début de la partie ou heure limite) ; le résultat est calculé depuis la carte validée
+   ou le classement officiel, jamais modifiable sans traçabilité. */
+var PRONO_WIN_PTS = 10; /* points de pronostics attribués à chaque choix gagnant */
+function pronoById(id) { return (state.pronos || []).filter(function (p) { return p.id === id; })[0]; }
+function pronoHash(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h; }
+function pronoAudienceIds(pr) {
+  var a = pr.audience || { mode: "public" };
+  if (a.mode === "amis") return [pr.by].concat(state.friendIds);
+  if (a.mode === "groupe") {
+    var g = (state.groups || []).filter(function (x) { return x.id === a.groupId; })[0];
+    return g ? g.members.slice() : [pr.by];
+  }
+  return null; /* public */
+}
+function pronoVisible(pr) { var aud = pronoAudienceIds(pr); return !aud || aud.indexOf(state.me) !== -1; }
+function pronoTargetLabel(pr) {
+  if (pr.targetType === "round") {
+    var r = state.rounds.filter(function (x) { return x.id === pr.targetId; })[0];
+    if (!r) return "Partie supprimée";
+    return (r.name || courseById(r.courseId).name) + " · " + fmtFuture(r.date);
+  }
+  var c = (state.champs || []).filter(function (x) { return x.id === pr.targetId; })[0];
+  var g = c ? (state.groups || []).filter(function (x) { return x.id === c.groupId; })[0] : null;
+  return c ? "Championnat · " + (c.name || (g ? g.name : "")) : "Compétition";
+}
+function pronoParticipants(pr) {
+  if (pr.targetType === "round") {
+    var r = state.rounds.filter(function (x) { return x.id === pr.targetId; })[0];
+    if (!r) return [];
+    var ids = [r.userId, r.oppId, r.partnerId, r.opp2Id, r.p3Id].concat(r.players || []);
+    return ids.filter(function (x, i) { return x && ids.indexOf(x) === i; });
+  }
+  var c = (state.champs || []).filter(function (x) { return x.id === pr.targetId; })[0];
+  var g = c ? (state.groups || []).filter(function (x) { return x.id === c.groupId; })[0] : null;
+  return g ? g.members.slice() : [];
+}
+function pronoTypeLabel(t) { return t === "winner" ? "Vainqueur" : "Performance"; }
+function pronoStatusInfo(pr) {
+  if (pr.status === "open") return { pill: "", label: "ouvert" };
+  if (pr.status === "locked") return { pill: "", label: "verrouillé · en attente de résultat" };
+  if (pr.status === "settled") return { pill: "comp", label: "validé" };
+  return { pill: "", label: "annulé" };
+}
+/* Choix proposés selon la cible : vainqueur (match-play, formules de groupe, championnat)
+   ou performance (points Stableford de la carte). */
+function pronoChoicesFor(targetType, targetId) {
+  if (targetType === "round") {
+    var r = state.rounds.filter(function (x) { return x.id === targetId; })[0];
+    if (!r) return [];
+    if (r.type === "matchplay") {
+      var c = [{ k: "me", label: "Tu gagnes" }];
+      if (r.oppId && playerById(r.oppId)) c.push({ k: r.oppId, label: playerById(r.oppId).name.split(" ")[0] + " gagne" });
+      c.push({ k: "egal", label: "Égalité" });
+      return c;
+    }
+    if (["chouette", "leloup", "lapin", "skins"].indexOf(r.team) !== -1) {
+      return grpPlayersOf(r).ids.map(function (id) {
+        var p = playerById(id);
+        return { k: id, label: p ? p.name.split(" ")[0] : "?" };
+      });
+    }
+    return [];
+  }
+  var c2 = (state.champs || []).filter(function (x) { return x.id === targetId; })[0];
+  var g = c2 ? (state.groups || []).filter(function (x) { return x.id === c2.groupId; })[0] : null;
+  return g ? g.members.map(function (id) { var p = playerById(id); return { k: id, label: p ? p.name.split(" ")[0] : "?" }; }) : [];
+}
+/* Verrouillage automatique à l'heure limite ou au début de la partie ; après clôture,
+   les amis spectateurs de l'audience prennent part au pronostic (démo locale). */
+function pronoLockTick() {
+  (state.pronos || []).forEach(function (pr) {
+    if (pr.status !== "open" || Date.now() < pr.deadline) return;
+    pr.status = "locked";
+    var aud = pronoAudienceIds(pr) || (state.players || []).map(function (p) { return p.id; });
+    var parts = pronoParticipants(pr);
+    aud.forEach(function (fid) {
+      if (pr.picks[fid] || fid === state.me || parts.indexOf(fid) !== -1) return;
+      var f = playerById(fid);
+      if (!f || pronoHash(pr.id + fid) % 100 >= 70) return;
+      pr.picks[fid] = pr.choices[pronoHash(pr.id + fid) % pr.choices.length].k;
+    });
+  });
+}
+/* Résultat calculé uniquement depuis la carte validée (ou le classement officiel) */
+function pronoRoundKey(pr, r) {
+  if (!r || !r.scores || r.planned) return null;
+  if (pr.type === "points") {
+    var pts = roundSummary(r).points;
+    return { key: pts < 30 ? "p-low" : pts <= 36 ? "p-mid" : "p-high", label: pts + " points Stableford" };
+  }
+  if (r.type === "matchplay") {
+    var course = courseById(r.courseId);
+    var recA = null, recB = null;
+    if (r.net) {
+      recA = r.crs && r.crs.me ? r.crs.me : course.pars.map(function (_, h) { return strokesReceived(playerById(r.userId).index, course, h); });
+      recB = r.crs && r.crs.opp ? r.crs.opp : (r.oppId && playerById(r.oppId) ? course.pars.map(function (_, h) { return strokesReceived(playerById(r.oppId).index, course, h); }) : null);
+    }
+    var res = matchResult(r.scores, r.oppScores || r.scores, course, recA, recB);
+    if (res.win === true) return { key: "me", label: res.label };
+    if (res.win === false && r.oppId) return { key: r.oppId, label: res.label };
+    return { key: "egal", label: "Égalité" };
+  }
+  if (["chouette", "leloup", "lapin", "skins"].indexOf(r.team) !== -1) {
+    var gc = grpComputeR(r, courseById(r.courseId));
+    if (!gc || !gc.tot || !gc.ids.length) return null;
+    var bi = 0;
+    gc.tot.forEach(function (t, i) { if (t > gc.tot[bi]) bi = i; });
+    var wp = playerById(gc.ids[bi]);
+    return { key: gc.ids[bi], label: "Victoire de " + (wp ? wp.name.split(" ")[0] : "?") };
+  }
+  return null;
+}
+/* Validation : chaque choix gagnant rapporte des points de pronostics (système séparé
+   des XP) et, pour le joueur courant, des XP journalisés. Statistiques conservées. */
+function pronoSettle(pr, key, label) {
+  pr.status = "settled";
+  pr.settled = { key: key, label: label, date: Date.now() };
+  Object.keys(pr.picks).forEach(function (pid) {
+    var p = playerById(pid);
+    if (p && p.progStats) {
+      p.progStats.played = (p.progStats.played || 0) + 1;
+      if (pr.picks[pid] === key) p.progStats.won = (p.progStats.won || 0) + 1;
+    }
+  });
+  Object.keys(pr.picks).forEach(function (pid) {
+    if (pr.picks[pid] !== key) return;
+    var p = playerById(pid);
+    if (!p) return;
+    p.progPts = (p.progPts || 0) + PRONO_WIN_PTS;
+    if (pid === state.me) {
+      grantXp("pronostic", pr.id, XP_RULES.pronostic, "Pronostic gagnant : " + label);
+      notify("📊", "Pronostic gagnant ! <b>" + esc(label) + "</b> · +" + PRONO_WIN_PTS + " points de pronostics.", "prono");
+    }
+  });
+}
+/* Validation des pronostics d'une partie dont la carte vient d'être enregistrée ;
+   partie annulée, supprimée ou sans carte valide → pronostics en attente ou annulés. */
+function settlePronosForRound(r) {
+  (state.pronos || []).forEach(function (pr) {
+    if (pr.targetType !== "round" || pr.targetId !== r.id) return;
+    if (pr.status !== "open" && pr.status !== "locked") return;
+    if (Date.now() < pr.deadline) { pr.status = "locked"; }
+    var out = pronoRoundKey(pr, r);
+    if (!out) { pr.status = "locked"; return; }
+    pronoSettle(pr, out.key, out.label);
+  });
+}
+function countPicks(pr, k) { var n = 0; Object.keys(pr.picks).forEach(function (pid) { if (pr.picks[pid] === k) n++; }); return n; }
+function pronoCardHtml(pr) {
+  var st = pronoStatusInfo(pr);
+  var mePick = pr.picks[state.me];
+  var involved = pronoParticipants(pr).indexOf(state.me) !== -1;
+  var nbPicks = Object.keys(pr.picks).length;
+  var creator = playerById(pr.by);
+  var html = '<div class="card"><div class="pending">' +
+    '<span class="chip-tag tag-defi">📊 ' + pronoTypeLabel(pr.type) + "</span>" +
+    '<div class="ptext"><div class="ptitle">' + esc(pronoTargetLabel(pr)) + "</div>" +
+    '<div class="psub">' + (creator ? esc(creator.name.split(" ")[0]) : "?") + " · " + st.label + " · clôture " + fmtFuture(pr.deadline) + " · " + (pr.hide && pr.status === "open" ? "choix masqués" : nbPicks + " pronostic(s)") + "</div></div></div>";
+  html += '<div class="chips" style="margin-top:8px">';
+  pr.choices.forEach(function (c) {
+    var sel = mePick === c.k;
+    var canPick = pr.status === "open" && !involved && pronoVisible(pr);
+    html += '<button class="chip' + (sel ? " active" : "") + '"' +
+      (canPick ? ' data-action="prono-pick" data-id="' + pr.id + '" data-k="' + c.k + '"' : "") + ">" + esc(c.label) +
+      (pr.hide && pr.status === "open" ? "" : " · " + countPicks(pr, c.k)) + "</button>";
+  });
+  html += "</div>";
+  if (involved && pr.status === "open") html += '<div class="player-sub" style="margin-top:6px">Tu participes à cette rencontre : le pronostic est réservé aux spectateurs.</div>';
+  else if (pr.status === "open" && !mePick && pronoVisible(pr)) html += '<div class="player-sub" style="margin-top:6px">Un seul pronostic par personne — modifiable jusqu’à la clôture.</div>';
+  if (pr.status === "settled") {
+    var win = mePick === pr.settled.key;
+    html += '<div class="player-sub" style="margin-top:6px">Résultat : <b>' + esc(pr.settled.label) + "</b>" + (mePick ? (win ? " · ✅ gagné (+" + PRONO_WIN_PTS + " pts)" : " · ❌ perdu") : "") + "</div>";
+  }
+  if (pr.by === state.me && pr.status !== "settled" && pr.status !== "cancelled") {
+    html += '<div style="margin-top:8px"><button class="btn btn-danger btn-sm" data-action="prono-cancel" data-id="' + pr.id + '">Annuler le pronostic</button></div>';
+  }
+  html += "</div>";
+  return html;
+}
+/* Formulaire de création (Club-House) : cible, type, heure limite, audience, confidentialité */
+function pronoFormHtml() {
+  var f = uiState.pronoForm || {};
+  var opts = [];
+  state.rounds.filter(function (r) { return r.planned && r.date > Date.now() - 3600e3; }).forEach(function (r) {
+    opts.push({ v: "round:" + r.id, label: "⛳ " + (r.name || courseById(r.courseId).name) + " · " + fmtFuture(r.date), date: r.date });
+  });
+  state.champs.forEach(function (c) {
+    var g = (state.groups || []).filter(function (x) { return x.id === c.groupId; })[0];
+    opts.push({ v: "champ:" + c.id, label: "🏆 " + (c.name || (g ? g.name : "Championnat")), date: c.end + 86400e3 });
+  });
+  if (!f.targetId && opts.length) f.targetId = opts[0].v;
+  var tv = (f.targetId || "").split(":");
+  var targetType = tv[0], targetId = tv[1];
+  var targetOpt = opts.filter(function (o) { return o.v === f.targetId; })[0];
+  var hasWinner = pronoChoicesFor(targetType, targetId).length > 0;
+  if (!f.type) f.type = hasWinner ? "winner" : "points";
+  if (f.type === "winner" && !hasWinner) f.type = "points";
+  var defDate = targetOpt ? new Date(targetOpt.date - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : todayISO();
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title">Nouveau pronostic</div>' +
+    '<div class="field"><label>Partie ou compétition</label><select id="pronoTarget">' +
+    opts.map(function (o) { return '<option value="' + o.v + '"' + (o.v === f.targetId ? " selected" : "") + ">" + esc(o.label) + "</option>"; }).join("") + "</select></div>" +
+    '<div class="field"><label>Type de pronostic</label><div class="chips">' +
+    (hasWinner ? '<button class="chip' + (f.type === "winner" ? " active" : "") + '" data-action="prono-ptype" data-v="winner">Vainqueur</button>' : "") +
+    '<button class="chip' + (f.type === "points" ? " active" : "") + '" data-action="prono-ptype" data-v="points">Performance (points Stableford)</button></div></div>' +
+    '<div class="field"><label>Clôture des pronostics (heure limite)</label><input type="date" id="pronoDate" value="' + (f.date || defDate) + '"></div>' +
+    '<div class="field"><label>Audience</label><div class="chips">' +
+    ["public", "amis", "groupe"].map(function (m) {
+      return '<button class="chip' + ((f.audience || "public") === m ? " active" : "") + '" data-action="prono-paud" data-v="' + m + '">' + (m === "public" ? "Public" : m === "amis" ? "Mes amis" : "Un groupe") + "</button>";
+    }).join("") + "</div></div>" +
+    ((f.audience || "public") === "groupe" ? '<div class="field"><label>Groupe</label><select id="pronoGroup">' +
+      state.groups.map(function (g) { return '<option value="' + g.id + '"' + (f.groupId === g.id ? " selected" : "") + ">" + esc(g.name) + "</option>"; }).join("") + "</select></div>" : "") +
+    '<div class="chips" style="margin-bottom:10px"><button class="chip' + (f.hide ? " active" : "") + '" data-action="prono-phide">🙈 Masquer les choix jusqu’à la clôture</button></div>' +
+    '<button class="btn btn-primary btn-block" data-action="prono-create">📊 Publier le pronostic (points virtuels)</button>' +
+    '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="prono-form">Annuler</button></div>';
+  return html;
+}
+
+/* ==================== Parrainage — croissance réelle et vérifiée ==================== */
+/* Un parrainage n'est définitif que lorsque le filleul a créé son compte, validé son
+   inscription et réalisé les premières actions (première partie enregistrée) dans les
+   90 jours. Auto-parrainage et doublons sont bloqués ; historique complet conservé. */
+var PARRAIN_PALIERS = [
+  { n: 1, key: "parrain-1", name: "Premier parrainage", emoji: "🕊️" },
+  { n: 5, key: "parrain-5", name: "Parrain confirmé", emoji: "🎖️" },
+  { n: 25, key: "parrain-25", name: "Ambassadeur", emoji: "🌟" },
+  { n: 50, key: "parrain-50", name: "Grand ambassadeur", emoji: "👑" },
+];
+function ensureSponsorCode(p) {
+  if (!p) return null;
+  if (!p.sponsorCode) p.sponsorCode = ("PG-" + pronoHash(p.id + p.name).toString(36).toUpperCase().slice(0, 4) + "-" + (p.name.length % 10)).toUpperCase();
+  return p.sponsorCode;
+}
+function sponsorByCode(code) {
+  var c = (code || "").trim().toUpperCase();
+  if (!c) return null;
+  return (state.players || []).filter(function (p) { return (p.sponsorCode || "").toUpperCase() === c; })[0] || null;
+}
+function createSponsorship(sponsorId, filleulId) {
+  if (!state.sponsorships) state.sponsorships = [];
+  if (sponsorId === filleulId) return "auto";
+  if ((state.sponsorships || []).some(function (sp) { return sp.filleulId === filleulId; })) return "doublon";
+  state.sponsorships.push({ id: uid("s"), sponsorId: sponsorId, filleulId: filleulId, date: Date.now(), status: "pending", validated: null });
+  return "ok";
+}
+function validatedSponsorCount(sponsorId) {
+  return (state.sponsorships || []).filter(function (sp) { return sp.sponsorId === sponsorId && sp.status === "validated"; }).length;
+}
+function validateSponsorshipsFor(pid) {
+  (state.sponsorships || []).forEach(function (sp) {
+    if (sp.status !== "pending" || sp.filleulId !== pid) return;
+    if (Date.now() - sp.date > 90 * 864e5) { sp.status = "expiré"; return; }
+    sp.status = "validated";
+    sp.validated = Date.now();
+    var filleul = playerById(pid);
+    grantXp("parrainage", sp.id, XP_RULES.parrainage, "Parrainage validé : " + (filleul ? filleul.name : "filleul"), sp.sponsorId);
+    PARRAIN_PALIERS.forEach(function (pal) {
+      if (validatedSponsorCount(sp.sponsorId) >= pal.n && !state.progressKeys[pal.key]) {
+        state.progressKeys[pal.key] = true;
+        if (sp.sponsorId === state.me) notify(pal.emoji, "Distinction de parrainage : <b>" + pal.name + "</b> !", "parrain");
+      }
+    });
+    if (sp.sponsorId === state.me) notify("🤝", "Parrainage validé : <b>" + esc(filleul ? filleul.name : "") + "</b> a enregistré sa première partie ! +50 XP", "parrain");
+  });
+}
+
 function viewHome() {
   var me = playerById(state.me);
   var stats = statsFor(state.me);
@@ -401,6 +800,20 @@ function viewHome() {
   if (pending) {
     html += sectionTitle("En attente");
     html += pending;
+  }
+
+  /* Pronostics — points virtuels exclusivement */
+  pronoLockTick();
+  var pronosVis = (state.pronos || []).filter(function (pr) { return pr.status !== "cancelled" && pronoVisible(pr); })
+    .sort(function (a, b) { return b.created - a.created; }).slice(0, 6);
+  html += sectionTitle("Pronostics", '<span style="font-size:11.5px;color:var(--ink-faint)">points virtuels</span>');
+  if (uiState.pronoForm !== null && uiState.pronoForm !== undefined) html += pronoFormHtml();
+  if (!pronosVis.length && (uiState.pronoForm === null || uiState.pronoForm === undefined)) {
+    html += '<div class="card empty"><div class="e-ico">📊</div><div class="e-title">Aucun pronostic pour le moment</div><div class="e-sub">Pronostique sur tes prochaines parties avec des points virtuels : aucun argent, que du fun !</div></div>';
+  }
+  pronosVis.forEach(function (pr) { html += pronoCardHtml(pr); });
+  if (uiState.pronoForm === null || uiState.pronoForm === undefined) {
+    html += '<button class="btn btn-ghost btn-block" style="margin-bottom:6px" data-action="prono-form">📊 Créer un pronostic</button>';
   }
 
   /* Fil d'actualité */
@@ -982,6 +1395,16 @@ function viewStats() {
 
   if (uiState.statsTab === "cartes") {
     var myCards = state.rounds.filter(function (r) { return r.userId === state.me; });
+    if (!state.folders) state.folders = [];
+    if (uiState.folderFilter === undefined) uiState.folderFilter = "all";
+    if (uiState.folderFilter !== "all") {
+      myCards = myCards.filter(function (r) { return uiState.folderFilter === "none" ? !r.folderId : r.folderId === uiState.folderFilter; });
+    }
+    html += '<div class="chips" style="margin:0 4px 12px"><button class="chip' + (uiState.folderFilter === "all" ? " active" : "") + '" data-action="folder-filter" data-v="all">Toutes</button>' +
+      state.folders.map(function (fd) {
+        return '<button class="chip' + (uiState.folderFilter === fd.id ? " active" : "") + '" data-action="folder-filter" data-v="' + fd.id + '">📁 ' + esc(fd.name) + "</button>";
+      }).join("") +
+      '<button class="chip' + (uiState.folderFilter === "none" ? " active" : "") + '" data-action="folder-filter" data-v="none">Sans dossier</button></div>';
     html += '<p style="font-size:12.5px;color:var(--ink-faint);margin:2px 4px 12px">Toutes tes cartes de score, de la plus récente à la plus ancienne.</p>';
     if (!myCards.length) {
       html += '<div class="card empty"><div class="e-ico">⛳</div><div class="e-title">Aucune carte enregistrée</div><div class="e-sub">Tes parties apparaîtront ici après ton premier départ.</div></div>';
@@ -1461,7 +1884,8 @@ function viewProfil() {
   html += '<div class="profile-head">' + avatarHtml(me, "lg") +
     '<div><div class="ph-name">' + esc(me.pseudo || me.name) + featuredBadgeHtml(me) + (me.isPro ? ' <span class="pro-badge">PRO</span>' : "") + "</div>" +
     '<div class="ph-sub">' + esc(me.name) + " · Index " + me.index.toFixed(1) + " · " + stats.count + " partie" + (stats.count > 1 ? "s" : "") + " enregistrée" + (stats.count > 1 ? "s" : "") + "</div>" +
-    '<div class="ph-sub">' + (me.itinerant || !me.club ? "🚐 Golfeur itinérant" : "⛳ " + esc(me.club)) + (me.birth ? " · 🎂 " + new Date(me.birth).toLocaleDateString("fr-FR") : "") + "</div></div></div>";
+    '<div class="ph-sub">' + (me.itinerant || !me.club ? "🚐 Golfeur itinérant" : "⛳ " + esc(me.club)) +
+    (me.birth && ageCatOf(me) === "junior" ? " · 🛡️ Profil protégé (mineur) — confidentialité renforcée" : "") + "</div></div></div>";
 
   html += '<div class="actions-row" style="margin:0 0 14px">' +
     '<button class="btn btn-ghost btn-block" data-action="edit-profile">' + ico("user") + " Modifier le profil</button></div>";
@@ -1503,6 +1927,68 @@ function viewProfil() {
     html += "</div>";
   }
 
+  /* XP & niveau — progression centrale du joueur */
+  var xpT = xpTotalOf(state.me);
+  var lvl = xpLevelOf(xpT);
+  var nx = xpNextLevel(xpT);
+  var xpPct = nx ? Math.round(((xpT - lvl.min) / (nx.min - lvl.min)) * 100) : 100;
+  var xpLogAll = (state.xpLog || []).slice().reverse();
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">⭐ Niveau & XP<span class="card-hint">' + lvl.emoji + " " + lvl.name + '</span></div>' +
+    '<div class="player-sub" style="margin-bottom:6px"><b>' + xpT + " XP</b>" + (nx ? " · prochain niveau : " + nx.emoji + " " + nx.name + " à " + nx.min + " XP" : " · niveau maximum atteint !") + "</div>" +
+    pbarHtml(xpPct) +
+    (xpMultActive()
+      ? '<div class="player-sub" style="margin-top:6px">✨ Multiplicateur ×2 actif · ' + state.xpMult.uses + " utilisation(s) restante(s)</div>"
+      : (xpTotalOf(state.me) >= XP_LEVELS[2].min
+        ? '<button class="btn btn-ghost btn-sm" style="margin-top:8px" data-action="xp-mult">✨ Activer un multiplicateur ×2 (24 h, 10 attributions)</button>'
+        : '<div class="player-sub" style="margin-top:6px">✨ Multiplicateur ×2 débloquable au niveau ' + XP_LEVELS[2].name + "</div>")) +
+    '<div style="margin-top:10px"><button class="btn btn-ghost btn-sm" data-action="toggle-xp-journal">' + (uiState.xpJournal ? "Masquer le journal" : "📜 Journal des XP") + "</button></div></div>";
+  if (uiState.xpJournal) {
+    html += '<div class="card" style="margin-bottom:12px"><div class="card-title">📜 Journal des XP<span class="card-hint">' + xpLogAll.length + " opération(s)</span></div>";
+    if (!xpLogAll.length) html += '<div class="player-sub">Aucune opération pour le moment — enregistre une partie pour lancer ta progression !</div>';
+    xpLogAll.slice(0, 30).forEach(function (e) {
+      html += '<div class="rank-row"><div class="rank-num">' + (e.delta > 0 ? "+" : "") + e.delta + '</div><div class="player-who"><div class="player-name">' + (XP_SOURCE_LABELS[e.source] || e.source) + '</div><div class="player-sub">' + esc(e.reason || "") + " · " + new Date(e.date).toLocaleDateString("fr-FR") + (e.status !== "ok" ? " · <b>" + e.status + "</b>" : "") + "</div></div></div>";
+    });
+    html += "</div>";
+  }
+
+  /* Parrainage : code à partager, filleuls et distinctions */
+  ensureSponsorCode(me);
+  var myFilleuls = (state.sponsorships || []).filter(function (sp) { return sp.sponsorId === state.me; });
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🤝 Parrainage<span class="card-hint">' + validatedSponsorCount(state.me) + " validé(s)</span></div>" +
+    '<div class="player-sub">Partage ton code : ton ami le saisit à l\u2019inscription ; le parrainage est validé quand il enregistre sa première partie (dans les 90 jours). +50 XP par filleul validé, et des distinctions à 1, 5, 25 et 50 filleuls.</div>' +
+    '<div style="margin:8px 0"><b style="font-size:16px;letter-spacing:1px">' + me.sponsorCode + "</b> <button class=\"btn btn-ghost btn-sm\" data-action=\"parrain-copy\">Copier</button></div>";
+  if (myFilleuls.length) {
+    html += '<div class="divider"></div>';
+    myFilleuls.forEach(function (sp) {
+      var fl = playerById(sp.filleulId);
+      html += '<div class="rank-row"><div class="rank-num">🤝</div><div class="player-who"><div class="player-name">' + esc(fl ? fl.name : "Joueur") + '</div><div class="player-sub">' +
+        (sp.status === "validated" ? "validé ✓" : sp.status === "pending" ? "en attente de sa première partie" : sp.status) + "</div></div></div>";
+    });
+  }
+  PARRAIN_PALIERS.forEach(function (pal) {
+    if (state.progressKeys[pal.key]) html += '<div class="player-sub">' + pal.emoji + " <b>" + pal.name + "</b></div>";
+  });
+  html += "</div>";
+
+  /* Mon sac de golf */
+  if (!state.sac) state.sac = [];
+  var SAC_PRESETS = ["Driver 🚀", "Bois 3 🌳", "Bois 5 🌳", "Hybride 🔀", "Fer 4", "Fer 5", "Fer 6", "Fer 7", "Fer 8", "Fer 9", "PW", "GW", "SW 🏖️", "LW", "Putter 🎯"];
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🎒 Mon sac de golf<span class="card-hint">' + state.sac.length + " club(s)</span></div>";
+  if (state.sac.length) {
+    html += '<div class="chips" style="margin-bottom:8px">';
+    state.sac.forEach(function (cl) {
+      html += '<span class="chip active">' + esc(cl.name) + ' <b data-action="sac-del" data-id="' + cl.id + '" style="cursor:pointer">✕</b></span>';
+    });
+    html += "</div>";
+  } else html += '<div class="player-sub" style="margin-bottom:8px">Ton sac est vide — ajoute tes clubs pour personnaliser ton vestiaire.</div>';
+  html += '<div class="chips" style="margin-bottom:8px">';
+  SAC_PRESETS.forEach(function (n) {
+    var already = state.sac.some(function (cl) { return cl.name === n; });
+    if (!already) html += '<button class="chip" data-action="sac-add" data-v="' + esc(n) + '">+ ' + esc(n) + "</button>";
+  });
+  html += "</div>";
+  html += '<div style="display:flex;gap:8px"><input id="sacName" type="text" placeholder="Club personnalisé (ex : Wedge 60°)" style="flex:1"><button class="btn btn-ghost btn-sm" data-action="sac-addcustom">Ajouter</button></div></div>';
+
   html += sectionTitle("Mes parcours", '<span style="font-size:11.5px;color:var(--ink-faint)">' + coursesSorted().length + " parcours</span>");
   html += '<div class="card list-card">';
   coursesSorted().forEach(function (c, i) {
@@ -1542,6 +2028,16 @@ function viewProfil() {
     '<div class="opp-toggle" style="border:none;padding:6px 2px;margin:0">' +
     '<div><div class="player-name">Exploits des amis</div><div class="player-sub">Badges, objectifs et r\u00e9ussites de tes partenaires</div></div>' +
     '<div class="switch ' + (state.settings.socialNotifs !== false ? "on" : "") + '" data-action="toggle-social"></div></div>' +
+    '<div class="divider" style="margin:8px 2px"></div>' +
+    '<div class="opp-toggle" style="border:none;padding:6px 2px;margin:0">' +
+    '<div><div class="player-name">Badges &amp; niveau</div><div class="player-sub">Nouveaux badges, distinctions et XP</div></div>' +
+    '<div class="switch ' + (!(state.settings.notifPrefs && state.settings.notifPrefs.badge === false) ? "on" : "") + '" data-action="notif-pref" data-t="badge"></div></div>' +
+    '<div class="opp-toggle" style="border:none;padding:6px 2px;margin:0">' +
+    '<div><div class="player-name">Pronostics</div><div class="player-sub">Résultats et rappels de pronostics</div></div>' +
+    '<div class="switch ' + (!(state.settings.notifPrefs && state.settings.notifPrefs.prono === false) ? "on" : "") + '" data-action="notif-pref" data-t="prono"></div></div>' +
+    '<div class="opp-toggle" style="border:none;padding:6px 2px;margin:0">' +
+    '<div><div class="player-name">Parrainage</div><div class="player-sub">Validations et distinctions de parrain</div></div>' +
+    '<div class="switch ' + (!(state.settings.notifPrefs && state.settings.notifPrefs.parrain === false) ? "on" : "") + '" data-action="notif-pref" data-t="parrain"></div></div>' +
     '<div class="divider" style="margin:8px 2px"></div>' +
     '<div style="padding:8px 2px 6px">' +
     '<div class="player-name" style="margin-bottom:2px">Format de partie par défaut</div>' +
@@ -1853,6 +2349,18 @@ function viewRound() {
 
   var html = '<div class="backbar"><button class="btn-back" data-action="round-back">' + ico("back") + "</button>" +
     '<div><h2>' + esc(r.name || course.name) + '</h2><div class="sub">' + typeLabel + " · " + when + (r.name ? " · " + esc(course.name) : "") + "</div></div></div>";
+
+  /* Dossier personnalisé de la carte (organisation du carnet) */
+  if (!state.folders) state.folders = [];
+  if (r.folderId === undefined) r.folderId = null;
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">📁 Dossier<span class="card-hint">organise ton carnet</span></div><div class="chips">' +
+    '<button class="chip' + (!r.folderId ? " active" : "") + '" data-action="round-folder" data-id="' + r.id + '" data-v="">Aucun</button>' +
+    state.folders.map(function (fd) {
+      return '<button class="chip' + (r.folderId === fd.id ? " active" : "") + '" data-action="round-folder" data-id="' + r.id + '" data-v="' + fd.id + '">📁 ' + esc(fd.name) + "</button>";
+    }).join("") +
+    '<button class="chip" data-action="folder-form">＋ Nouveau dossier</button></div>' +
+    (uiState.folderForm ? '<div style="display:flex;gap:8px;margin-top:8px"><input id="folderName" type="text" placeholder="Nom du dossier" style="flex:1"><button class="btn btn-ghost btn-sm" data-action="folder-create">Créer</button></div>' : "") +
+    "</div>";
   proNotesFor(r.userId, r.id).forEach(function (n) {
     var au = playerById(n.byId);
     html += '<div class="card" style="margin-bottom:12px;border-left:3px solid var(--gold)"><div class="card-title"> Note de mon pro</div><div class="player-sub" style="line-height:1.6">' + esc(au ? au.name : "Pro") + " \u00b7 " + new Date(n.date).toLocaleDateString("fr-FR") + "<br>" + esc(n.text) + "</div></div>";
@@ -3024,6 +3532,8 @@ function updateSavedRound() {
   r.noCard = false;
   applyGrpFields(r, wizard, true);
   recordAces(r);
+  grantRoundXp(r);
+  settlePronosForRound(r);
   saveState();
   wizard = null;
   uiState.roundId = r.id;
@@ -3147,13 +3657,24 @@ function saveRound() {
     });
   });
 
+  /* XP de la partie en premier (idempotent — mettre la carte à jour ne rapporte pas
+     deux fois) : la base et la performance ne doivent jamais être privées par le
+     plafond journalier à cause des XP de badges attribués dans la foulée. */
+  grantRoundXp(round);
+
   /* Nouveaux mérites (badges) */
   evaluateBadges(aggregateStats(state.rounds.filter(function (r) { return r.userId === state.me; }))).forEach(function (b) {
-    if (b.earned && !prevBadgeKeys[b.key]) notify("🏅", "Nouveau mérite : <b>" + esc(b.name) + "</b> " + b.emoji, "badge");
+    if (b.earned && !prevBadgeKeys[b.key]) {
+      notify("🏅", "Nouveau mérite : <b>" + esc(b.name) + "</b> " + b.emoji, "badge");
+      grantXp("badge", "merite-" + b.key, XP_RULES.badge, "Mérite débloqué : " + b.name);
+    }
   });
 
   /* Nouveaux badges de progression (gamification) */
   evaluateProgress(false);
+
+  /* Parrainage : la première partie enregistrée par le filleul valide le parrainage */
+  validateSponsorshipsFor(state.me);
 
   /* Publication dans le fil */
   state.posts.unshift({
@@ -3184,6 +3705,7 @@ function saveRound() {
       var res = matchResult(round.scores, round.oppScores || round.scores.map(function (s) { return s; }), course, nrC ? nrC.a : null, nrC ? nrC.b : null);
       if (res.win !== null) {
         notify("⚔️", "Défi vs <b>" + esc(playerById(round.oppId).name) + "</b> terminé : " + res.label + (round.net ? " (net)" : "") + ".", "defi");
+        grantXp("defi", round.id, XP_RULES.defi, "Défi match-play terminé : " + res.label);
       }
     }
   }
@@ -3872,6 +4394,12 @@ document.addEventListener("click", function (e) {
   else if (action === "round-back") { currentView = "stats"; uiState.statsTab = "cartes"; render(); }
   else if (action === "round-delete") {
     var rId = id;
+    /* Correction traçable : les XP liés à la partie supprimée sont annulés au journal */
+    ["round", "perf", "birdies", "competition", "defi"].forEach(function (src) { revokeXpFor(src, rId); });
+    /* Les pronostics liés à une partie supprimée ou invalidée sont annulés (règle prédéfinie) */
+    (state.pronos || []).forEach(function (pr) {
+      if (pr.targetType === "round" && pr.targetId === rId && pr.status !== "settled") pr.status = "cancelled";
+    });
     state.rounds = state.rounds.filter(function (r) { return r.id !== rId; });
     state.posts = state.posts.filter(function (p) { return p.roundId !== rId; });
     saveState(); render(); toast("Partie supprimée");
@@ -3890,6 +4418,106 @@ document.addEventListener("click", function (e) {
     state.settings.socialNotifs = state.settings.socialNotifs === false ? true : false;
     saveState(); render();
     toast(state.settings.socialNotifs !== false ? "Exploits des amis affichés" : "Exploits des amis masqués");
+  }
+  else if (action === "toggle-xp-journal") { uiState.xpJournal = !uiState.xpJournal; render(); }
+  else if (action === "xp-mult") {
+    if (xpMultActive()) { toast("Multiplicateur déjà actif"); }
+    else if (xpTotalOf(state.me) < XP_LEVELS[2].min) { toast("Multiplicateur débloquable au niveau " + XP_LEVELS[2].name); }
+    else { state.xpMult = { until: Date.now() + 86400e3, uses: 10 }; saveState(); render(); toast("✨ Multiplicateur ×2 activé pour 24 h !"); }
+  }
+  else if (action === "prono-form") {
+    uiState.pronoForm = (uiState.pronoForm === null || uiState.pronoForm === undefined) ? {} : null;
+    render();
+  }
+  else if (action === "prono-ptype") { if (uiState.pronoForm) { uiState.pronoForm.type = el.dataset.v; render(); } }
+  else if (action === "prono-paud") { if (uiState.pronoForm) { uiState.pronoForm.audience = el.dataset.v; render(); } }
+  else if (action === "prono-phide") { if (uiState.pronoForm) { uiState.pronoForm.hide = !uiState.pronoForm.hide; render(); } }
+  else if (action === "prono-pick") {
+    var pr = pronoById(id);
+    if (!pr || pr.status !== "open") { toast("Pronostic verrouillé — plus aucun choix possible"); return; }
+    if (pronoParticipants(pr).indexOf(state.me) !== -1) { toast("Tu participes à cette rencontre : pronostic réservé aux spectateurs"); return; }
+    pr.picks[state.me] = el.dataset.k;
+    saveState(); render();
+    toast("📊 Ton pronostic est enregistré — modifiable jusqu’à la clôture");
+  }
+  else if (action === "prono-cancel") {
+    var prC = pronoById(id);
+    if (!prC || prC.by !== state.me || prC.status === "settled") { toast("Pronostic déjà validé — annulation impossible"); return; }
+    prC.status = "cancelled";
+    saveState(); render(); toast("Pronostic annulé");
+  }
+  else if (action === "prono-create") {
+    var pf = uiState.pronoForm || {};
+    var tv = (pf.targetId || "").split(":");
+    var targetType = tv[0], targetId = tv[1];
+    var choices = pronoChoicesFor(targetType, targetId);
+    if (targetType === "round" && !state.rounds.filter(function (x) { return x.id === targetId; })[0]) { toast("Choisis une partie ou une compétition"); return; }
+    var dl = null;
+    var dlIn = document.getElementById("pronoDate");
+    if (dlIn && dlIn.value) { var dp = dlIn.value.split("-"); dl = new Date(Number(dp[0]), Number(dp[1]) - 1, Number(dp[2]), 12).getTime(); }
+    var targetR = targetType === "round" ? state.rounds.filter(function (x) { return x.id === targetId; })[0] : null;
+    if (targetR && targetR.date) dl = Math.min(dl || targetR.date, targetR.date);
+    if (!dl) dl = Date.now() + 86400e3;
+    var grIn = document.getElementById("pronoGroup");
+    state.pronos.unshift({
+      id: uid("pr"), by: state.me, targetType: targetType, targetId: targetId, type: pf.type,
+      choices: pf.type === "winner" ? choices : [
+        { k: "p-low", label: "Moins de 30 pts" },
+        { k: "p-mid", label: "Entre 30 et 36 pts" },
+        { k: "p-high", label: "Plus de 36 pts" },
+      ],
+      deadline: dl, audience: { mode: pf.audience || "public", groupId: grIn ? grIn.value : (pf.groupId || null) },
+      hide: !!pf.hide, status: "open", picks: {}, created: Date.now(), settled: null,
+    });
+    uiState.pronoForm = null;
+    saveState(); render();
+    toast("📊 Pronostic publié — les choix seront verrouillés à l’heure limite");
+  }
+  else if (action === "parrain-copy") {
+    var meP = playerById(state.me);
+    ensureSponsorCode(meP);
+    var codeTxt = meP.sponsorCode;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(codeTxt).then(function () { toast("Code copié : " + codeTxt); }, function () { toast("Ton code : " + codeTxt); });
+    } else toast("Ton code : " + codeTxt);
+  }
+  else if (action === "sac-add") {
+    if (!state.sac) state.sac = [];
+    state.sac.push({ id: uid("cl"), name: el.dataset.v });
+    saveState(); render();
+  }
+  else if (action === "sac-del") {
+    state.sac = (state.sac || []).filter(function (cl) { return cl.id !== id; });
+    saveState(); render();
+  }
+  else if (action === "sac-addcustom") {
+    var sacIn = document.getElementById("sacName");
+    var sacN = sacIn ? sacIn.value.trim() : "";
+    if (!sacN) { toast("Donne un nom à ton club"); return; }
+    if (!state.sac) state.sac = [];
+    state.sac.push({ id: uid("cl"), name: sacN });
+    saveState(); render(); toast("🎒 " + sacN + " ajouté à ton sac");
+  }
+  else if (action === "round-folder") {
+    var rF = state.rounds.filter(function (x) { return x.id === id; })[0];
+    if (rF) { rF.folderId = el.dataset.v || null; saveState(); render(); }
+  }
+  else if (action === "folder-form") { uiState.folderForm = !uiState.folderForm; render(); }
+  else if (action === "folder-create") {
+    var fdIn = document.getElementById("folderName");
+    var fdN = fdIn ? fdIn.value.trim() : "";
+    if (!fdN) { toast("Donne un nom à ton dossier"); return; }
+    if (!state.folders) state.folders = [];
+    var fdNew = { id: uid("fd"), name: fdN };
+    state.folders.push(fdNew);
+    uiState.folderForm = false;
+    saveState(); render(); toast("📁 Dossier « " + fdN + " » créé");
+  }
+  else if (action === "folder-filter") { uiState.folderFilter = el.dataset.v; render(); }
+  else if (action === "notif-pref") {
+    if (!state.settings.notifPrefs) state.settings.notifPrefs = {};
+    state.settings.notifPrefs[el.dataset.t] = state.settings.notifPrefs[el.dataset.t] === false ? true : false;
+    saveState(); render();
   }
   else if (action === "reset-demo") { resetState(); uiState = { statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "" }; currentView = "accueil"; render(); closeModal(); toast("Données de démonstration réinitialisées"); }
   else if (action === "edit-profile") openEditProfile();
@@ -4262,6 +4890,7 @@ function checkObjectives(myRounds) {
     if (pr.done) {
       obj.done = Date.now();
       changed = true;
+      grantXp("objectif", obj.id, XP_RULES.objectif, "Objectif terminé : " + obj.name);
       if (state.settings && state.settings.socialNotifs !== false) {
         var me = playerById(state.me);
         notify("\ud83c\udfaf", "Bravo ! <b>" + esc(me ? (me.pseudo || me.name) : "") + "</b> vient de terminer son objectif : \u00ab " + esc(obj.name) + " \u00bb !", "social");
@@ -4327,6 +4956,7 @@ function evaluateProgress(silent) {
   });
   if (added.length) {
     saveState();
+    added.forEach(function (e) { grantXp("badge", e.key, XP_RULES.badge, "Badge débloqué"); });
     if (!silent) {
       added.slice(0, 4).forEach(function (e) {
         var info = progressBadgeInfo(e.key);
@@ -4561,6 +5191,7 @@ function communityCardHtml(roundsScope) {
     { label: "\ud83c\udfc1 Grands volumes (trous jou\u00e9s)", badges: VOLUME_BADGES, earned: volumeEarnedKeys(roundsScope), kind: "volume", tip: function (b) { return b.desc; } },
     { label: "\u26F3 Formules amicales", badges: FORMAT_BADGES, earned: formatsEarnedKeys(roundsScope), kind: "formats", tip: function (b) { return b.desc; } },
     { label: "\u2708\uFE0F Grand voyageur", badges: VOYAGE_BADGES, earned: voyageEarnedKeys(roundsScope), kind: "voyage", tip: function (b) { return b.desc; } },
+    { label: "\U0001F468\u200D\U0001F469\u200D\U0001F467 Générations", badges: GEN_BADGES, earned: genEarnedKeys(roundsScope), kind: "gen", tip: function (b) { return b.desc; } },
   ];
   fams.forEach(function (fam) {
     html += '<div class="tg-lbl" style="margin-top:10px">' + fam.label + " (" + fam.earned.length + "/" + fam.badges.length + ')</div><div class="trophy-grid">';

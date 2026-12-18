@@ -1385,6 +1385,53 @@ function objectiveProgress(obj, allRounds, now) {
   };
 }
 
+/* ==================== COLLECTION GÉNÉRATIONS (inclusion & intergénérationnel) ==================== */
+/* La catégorie d'âge est calculée en interne à partir de la date de naissance : elle n'est
+   jamais affichée publiquement (ni l'âge exact, ni la date). On valorise la transmission,
+   le jeu entre générations et la progression de chacun, sans comparaison entre catégories. */
+function ageCatOf(p) {
+  if (!p || !p.birth) return null;
+  var b = new Date(p.birth);
+  if (isNaN(b.getTime())) return null;
+  var age = (Date.now() - b.getTime()) / (365.25 * 864e5);
+  if (age < 18) return "junior";
+  if (age >= 50) return "senior";
+  return "adulte";
+}
+var GEN_BADGES = [
+  { key: "mix", name: "Le Lien des générations", emoji: "🤝", desc: "Jouer une partie avec un golfeur d'une autre génération que la tienne" },
+  { key: "troisg", name: "Trois générations", emoji: "👨‍👩‍👧", desc: "Jouer une partie où trois générations sont représentées" },
+  { key: "trans", name: "La Transmission", emoji: "🎓", desc: "Parrainer un nouveau golfeur jusqu'à sa première partie enregistrée" },
+  { key: "fidele", name: "Fidélité au parcours", emoji: "⛳", desc: "Jouer 5 parties sur le même parcours" },
+  { key: "pratique", name: "Années de pratique", emoji: "📅", desc: "Trois années de pratique dans l'application" },
+];
+function genEarnedKeys(allRounds) {
+  var out = [];
+  var me = (typeof playerById === "function" && typeof state !== "undefined") ? playerById(state.me) : null;
+  var myCat = ageCatOf(me);
+  var cats = {}, courses = {};
+  allRounds.forEach(function (r) {
+    if (!r.scores || r.planned) return;
+    var seen = {};
+    [r.oppId, r.partnerId, r.opp2Id, r.p3Id].concat(r.players || []).forEach(function (id) {
+      if (!id || seen[id]) return;
+      seen[id] = true;
+      var c = ageCatOf(playerById(id));
+      if (c) cats[c] = true;
+    });
+    if (r.courseId) courses[r.courseId] = (courses[r.courseId] || 0) + 1;
+  });
+  var partnerCats = Object.keys(cats);
+  if (myCat && partnerCats.some(function (c) { return c !== myCat; })) out.push("mix");
+  var allCats = {};
+  if (myCat) allCats[myCat] = true;
+  partnerCats.forEach(function (c) { allCats[c] = true; });
+  if (Object.keys(allCats).length >= 3) out.push("troisg");
+  if (typeof state !== "undefined" && (state.sponsorships || []).some(function (sp) { return sp.sponsorId === state.me && sp.status === "validated"; })) out.push("trans");
+  Object.keys(courses).forEach(function (cid) { if (courses[cid] >= 5) out.push("fidele"); });
+  if (me && me.createdAt && Date.now() - me.createdAt >= 3 * 365.25 * 864e5) out.push("pratique");
+  return out;
+}
 function progressEarnedKeys(allRounds) {
   var keys = [];
   var fw = collectionEarned(allRounds, FAIRWAY_LADDER, "fir");
@@ -1412,11 +1459,16 @@ function progressEarnedKeys(allRounds) {
   volumeEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "volume-" + k, collection: "volume" }); });
   formatsEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "formats-" + k, collection: "formats" }); });
   voyageEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "voyage-" + k, collection: "voyage" }); });
+  genEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "gen-" + k, collection: "gen" }); });
   return keys;
 }
 /* Nom lisible d'un badge de progression (clé) */
 function progressBadgeInfo(k) {
   var p = k.split("-");
+  if (p[0] === "gen") {
+    var gb = GEN_BADGES.filter(function (b) { return b.key === k.slice(4); })[0];
+    if (gb) return { emoji: gb.emoji, name: gb.name, sub: gb.desc };
+  }
   if (p[0] === "fairway") return { emoji: TIERS[p[1]].emoji, name: FAIRWAY_LADDER[Number(p[1])].name, sub: "Fairways \u00b7 " + TIERS[p[1]].name + " (" + FAIRWAY_LADDER[p[1]].pct + " %)" };
   if (p[0] === "gir") return { emoji: TIERS[p[1]].emoji, name: GIR_LADDER[Number(p[1])].name, sub: "Greens \u00b7 " + TIERS[p[1]].name + " (" + GIR_LADDER[p[1]].pct + " %)" };
   if (p[0] === "month") { var isF = p[p.length - 1] === "f"; var lv = Number(p[3]); return { emoji: TIERS[lv].emoji, name: isF ? FAIRWAY_LADDER[lv].name : GIR_LADDER[lv].name, sub: "Régularité du mois \u00b7 " + TIERS[lv].name }; }

@@ -413,6 +413,11 @@ function seedState() {
     favCourses: [],
     progressKeys: {},
     trophies: [],
+    xpLog: [],
+    pronos: [],
+    sponsorships: [],
+    sac: [],
+    folders: [],
     groups: [],
     champs: [],
     wizard: null,
@@ -443,16 +448,25 @@ function loadState() {
       if (!s.proNotes) s.proNotes = [];
       if (!s.objectives) s.objectives = [];
   if (!s.aces) s.aces = [];  /* historique des trous en un */
+      if (!s.xpLog) s.xpLog = [];  /* journal centralisé des XP */
+      if (!s.pronos) s.pronos = [];
+      if (!s.sponsorships) s.sponsorships = [];
+      if (!s.sac) s.sac = [];
+      if (!s.folders) s.folders = [];
       if (!s.settings) s.settings = { notifsEnabled: true, defaultType: "amical" };
       if (!s.settings.defaultType) s.settings.defaultType = "amical";
       if (!s.settings.lastBirthdayCheck) s.settings.lastBirthdayCheck = null;
       if (s.settings.socialNotifs === undefined) s.settings.socialNotifs = true;
+      if (!s.settings.notifPrefs) s.settings.notifPrefs = {};  /* préférences distinctes par type */
       if (s.players) s.players.forEach(function (p) {
         if (p.pseudo === undefined) p.pseudo = p.name;
         if (p.club === undefined) p.club = "";
         if (p.itinerant === undefined) p.itinerant = false;
         if (p.featuredBadge === undefined) p.featuredBadge = null;
         if (p.sexe === undefined) p.sexe = "";
+        if (p.progPts === undefined) p.progPts = 0;  /* points de pronostics (système séparé des XP) */
+        if (p.progStats === undefined) p.progStats = { played: 0, won: 0 };
+        if (p.sponsorCode === undefined) p.sponsorCode = null;
       });
       return s;
     }

@@ -210,6 +210,52 @@ La section « Progression » du Vestiaire est organisée en **onglets par saison
 
 **📉 Comparer mes saisons** — graphique superposable : choisis la métrique (Fairways %, GIR % ou Score vs par) et deux années (Courbe A verte, Courbe B or) pour visualiser tes courbes partie après partie sur un même repère, avec la moyenne de chaque année en légende.
 
+## 🎮 Gamification : XP, pronostics, parrainage & générations
+
+### ⚡ XP : progression centralisée et journalisée
+
+Chaque joueur possède un **compte XP unique** alimenté par toutes les activités éligibles : partie enregistrée (+15), bonne performance 36 pts Stableford et plus (+30), 3 birdies ou mieux dans une même partie (+20), badge débloqué (+30), objectif personnel terminé (+100), défi match-play terminé (+20), participation à une compétition (+25), pronostic gagnant (+15), parrainage validé (+50), bonus de série 3 parties en 7 jours (+10) — valeurs regroupées dans `XP_RULES`, paramétrables.
+
+- **Niveaux** : Débutant 🌱 → Régulier ⛳ → Confirmé 🏌 → Aguerri 🏅 → Expert 🥇 → Maître 🎖 → Légende 👑 (visibles dans le Vestiaire avec jauge de progression).
+- **Journal des XP** : historique centralisé consultable — chaque opération trace l'utilisateur, le montant, la source, la référence (carte, badge…), la date, le motif et le statut (`ok`, `plafonné`, `annulé`, `correction`).
+- **Plafond journalier** (150 XP/jour) et **multiplicateur ×2** débloquable au niveau Confirmé (24 h, 10 utilisations, activable volontairement) protègent l'équilibrage ; les opérations plafonnées restent tracées au journal. Les XP de la partie (base + performance) sont attribuées avant celles des badges débloqués dans la foulée.
+- **Idempotence garantie** : un même (utilisateur, source, référence) ne rapporte jamais deux fois — modifier ou réenregistrer une carte ne rapporte rien, déplacer une carte dans un dossier ne rapporte rien.
+- **Correction traçable** : supprimer ou invalider une partie annule ses XP et ajoute une entrée négative explicite au journal.
+- Les **points de pronostics**, les **points des formules de jeu**, les **points match-play** et les **points de championnat** restent des systèmes séparés : l'XP peut récompenser leurs résultats, mais aucun solde n'est confondu.
+
+### 📊 Pronostics : 100 % ludique, aucun argent
+
+Créés depuis le Club-House sur une **partie planifiée** ou un **championnat de groupe** :
+
+- Audience choisie par le créateur : **public, amis ou groupe** ; les pronostics privés sont invisibles pour les non-membres.
+- Option **« choix masqués »** : les sélections des autres participants ne sont pas affichées avant la clôture.
+- **Un seul pronostic par personne**, modifiable tant que le pronostic est ouvert ; verrouillage dès l'heure limite ou le début de la rencontre.
+- **Conflit d'intérêts** : les participants de la rencontre ne peuvent pas parier (pronostic réservé aux spectateurs).
+- **Validation automatique** à l'enregistrement de la carte (ex. tranches de points Stableford « moins de 30 » / « 30 à 36 » / « plus de 36 ») ou à la clôture d'un championnat, avec traçabilité (clé + date de validation).
+- **Annulation de règle prédéfinie** : partie supprimée, annulée ou invalidée → pronostics concernés annulés.
+- Récompenses : **+10 points de pronostics** par choix gagnant (statistique de pronostiqueur du profil) et **+15 XP** ; aucun dépôt, retrait ou échange contre de l'argent ou un bien de valeur.
+
+### 🤝 Parrainage : de vrais golfeurs, pas des inscriptions
+
+- Chaque joueur dispose d'un **code de parrain** (« PG-XXXX-X », Vestiaire) à partager ; le nouveau venu le saisit à l'inscription.
+- Le parrainage n'est **validé que lorsque le filleul enregistre sa première carte** : une inscription seule ne suffit pas.
+- À la validation : **+50 XP** au parrain et le badge **🎓 La Transmission** ; chaque opération est journalisée.
+
+### 👨‍👩‍👧 Générations : inclusion et protection des mineurs
+
+- Catégories d'âge (junior / adulte / senior) calculées **en interne** ; ni l'âge ni la date de naissance ne sont jamais affichés publiquement.
+- **Collection « Générations » (5 badges)** : Le Lien des générations 🤝 (partie avec une autre génération), Trois générations 👨‍👩‍👧 (trois catégories réunies), La Transmission 🎓 (parrainage validé), Fidélité au parcours ⛳ (5 parties sur le même parcours), Années de pratique 📅 (trois ans dans l'app).
+- Valorisation de la **progression personnelle** autant que de la performance, sans comparer directement les catégories d'âge.
+
+### 🎒 Mon sac de golf & dossiers de cartes
+
+- **Mon sac** (Vestiaire) : compose ton sac — clubs standard à cocher + **clubs personnalisés** (nom libre, ex. Wedge 60°) ; retrait d'un geste.
+- **Dossiers de cartes** (Carnet) : range tes cartes dans des dossiers personnels ; le classement reste intact et rien n'influence les statistiques.
+
+### 🔔 Notifications maîtrisées
+
+Cloche avec **badge non-lus** dans l'en-tête, centre de notifications, interrupteur global, réglage « Exploits des amis », et anti-doublons (anniversaire, rappel de partie et notifications de groupe envoyés une seule fois).
+
 ## 🧱 Technique
 
 - **HTML / CSS / JavaScript vanilla** — zéro dépendance, zéro build.

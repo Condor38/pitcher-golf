@@ -518,3 +518,15 @@ function fmtFuture(ts) {
   return day.charAt(0).toUpperCase() + day.slice(1) + " " + d.getDate() + " " + MONTHS[d.getMonth()] +
     " · " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0");
 }
+
+/* Tous les scores finaux possibles d'un match-play (notation golf) :
+   « X&Y » (gagné par X avec Y trous à jouer) puis « 2 up » / « 1 up » (décidé au 18e trou). */
+function matchScoreOptions() {
+  var out = [];
+  for (var rem = 8; rem >= 1; rem--) {
+    for (var l = Math.min(10, 18 - rem); l > rem; l--) out.push(l + "&" + rem);
+  }
+  out.push("2 up");
+  out.push("1 up");
+  return out;
+}

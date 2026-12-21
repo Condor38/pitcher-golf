@@ -212,6 +212,15 @@ La section « Progression » du Vestiaire est organisée en **onglets par saison
 
 ## 🎮 Gamification : XP, pronostics, parrainage & générations
 
+### 🧪 Version d'essai (v1) : badges en aperçu
+
+Pour la première version publique (jusqu'à ~100 utilisateurs, phase de tests et retour client) :
+
+- Tous les **badges restent visibles et documentés** (infobulle au survol ou à l'appui, fiche détaillée), mais affichés **en grisés** avec la mention « 🔒 Sera déblocable dans une prochaine version ».
+- Ils ne sont ni attribués, ni notifiés, ni récompensés en XP tant que le verrou est actif — en attendant, **tout compte** : l'historique est conservé et les badges se débloqueront rétroactivement à la levée du verrou (`BADGES_LOCKED = true` dans `js/app.js`, une seule constante à passer à `false`).
+- Les **objectifs personnels** restent actifs et récompensés (ils ne sont pas des badges).
+- Nouvelle collection **📉 Progression d'index (sur la confiance)** : l'index étant saisi manuellement par rapport au handicap officiel, la progression fulgurante est récompensée — Premier cran 🔧 (−3), La Pente douce 🪂 (−5), La Fusée 🚀 (−8), La Comète ☄️ (−10), calculés depuis la première carte enregistrée.
+
 ### ⚡ XP : progression centralisée et journalisée
 
 Chaque joueur possède un **compte XP unique** alimenté par toutes les activités éligibles : partie enregistrée (+15), bonne performance 36 pts Stableford et plus (+30), 3 birdies ou mieux dans une même partie (+20), badge débloqué (+30), objectif personnel terminé (+100), défi match-play terminé (+20), participation à une compétition (+25), pronostic gagnant (+15), parrainage validé (+50), bonus de série 3 parties en 7 jours (+10) — valeurs regroupées dans `XP_RULES`, paramétrables.
@@ -223,17 +232,19 @@ Chaque joueur possède un **compte XP unique** alimenté par toutes les activit�
 - **Correction traçable** : supprimer ou invalider une partie annule ses XP et ajoute une entrée négative explicite au journal.
 - Les **points de pronostics**, les **points des formules de jeu**, les **points match-play** et les **points de championnat** restent des systèmes séparés : l'XP peut récompenser leurs résultats, mais aucun solde n'est confondu.
 
-### 📊 Pronostics : 100 % ludique, aucun argent
+### 📊 Pronostics : 100 % ludique, réservés aux matchs-play
 
-Créés depuis le Club-House sur une **partie planifiée** ou un **championnat de groupe** :
+Pour plus de clarté, les pronostics concernent **exclusivement les matchs-play** (1 contre 1, 2 contre 2…) et sont ouverts **à la création du match** :
 
-- Audience choisie par le créateur : **public, amis ou groupe** ; les pronostics privés sont invisibles pour les non-membres.
-- Option **« choix masqués »** : les sélections des autres participants ne sont pas affichées avant la clôture.
-- **Un seul pronostic par personne**, modifiable tant que le pronostic est ouvert ; verrouillage dès l'heure limite ou le début de la rencontre.
-- **Conflit d'intérêts** : les participants de la rencontre ne peuvent pas parier (pronostic réservé aux spectateurs).
-- **Validation automatique** à l'enregistrement de la carte (ex. tranches de points Stableford « moins de 30 » / « 30 à 36 » / « plus de 36 ») ou à la clôture d'un championnat, avec traçabilité (clé + date de validation).
+- À l'étape 2 de la création d'un match-play, le créateur choisit **« Ouvrir aux pronostiques »** puis l'audience : **tout le monde, ses amis, ou un ou plusieurs groupes** (cases à cocher multiples).
+- Une **notification est envoyée aux personnes concernées** (hors participants et créateur) dès l'ouverture.
+- **Touches préconfigurées** proposées aux pronostiqueurs : victoire d'un camp, victoire de l'autre, égalité.
+- **🎯 Pronostic personnalisé** : liste défilante des **scores finaux de match-play** (10&8, 9&8 … 2&1, 2 up, 1 up) — « à toi de faire au mieux ». Score exact trouvé = **+15 points** (contre +10 pour une touche simple).
+- **Un seul pronostic par personne**, modifiable tant que le pronostic est ouvert ; verrouillage au **début de la rencontre**.
+- **Conflit d'intérêts** : les participants du match ne peuvent pas parier (pronostic réservé aux spectateurs).
+- **Validation automatique** depuis la carte validée (trou par trou) ou le résultat final déclaré (saisie rapide), avec traçabilité (clé + date de validation) — aussi bien à l'enregistrement de la carte qu'au résultat final rapide.
 - **Annulation de règle prédéfinie** : partie supprimée, annulée ou invalidée → pronostics concernés annulés.
-- Récompenses : **+10 points de pronostics** par choix gagnant (statistique de pronostiqueur du profil) et **+15 XP** ; aucun dépôt, retrait ou échange contre de l'argent ou un bien de valeur.
+- Points **purement virtuels** : aucun dépôt, retrait ou échange contre de l'argent ou un bien de valeur ; les points de pronostics restent un système séparé des XP (le pronostic gagnant rapporte aussi +15 XP, journalisés).
 
 ### 🤝 Parrainage : de vrais golfeurs, pas des inscriptions
 
@@ -259,6 +270,7 @@ Cloche avec **badge non-lus** dans l'en-tête, centre de notifications, interrup
 ## 🧱 Technique
 
 - **HTML / CSS / JavaScript vanilla** — zéro dépendance, zéro build.
+- **Tests automatisés** : `npm install jsdom` puis `node tests/test.js` (79 vérifications : calculs, XP, badges verrouillés, pronostics match-play, parrainage, générations, sac/dossiers, notifications).
 - Données de **démonstration** incluses (joueurs, parties, fil, défis) + **persistance localStorage**.
 - Bouton « Réinitialiser les données de démonstration » dans le Vestiaire → Réglages.
 - Design mobile-first (responsive), palette **vert golf + accents dorés sur fond crème**, pensé pour évoluer vers une app iOS/Android.

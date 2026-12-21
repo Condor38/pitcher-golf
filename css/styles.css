@@ -1394,3 +1394,10 @@ html, body {
 /* ---------- Objectifs ---------- */
 .obj-bar { margin-top: 8px; }
 .rank-row .pbar { margin: 6px 0 2px; }
+
+/* Badges en aperçu (v1 d'essai) : grisés, infobulle au survol, message dans la fiche */
+.t-badge.locked .tb-emoji { filter: grayscale(.9); opacity: .55; }
+
+/* Pronostics : liste défilante des scores finaux de match-play */
+.prono-scores { max-height: 230px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); margin-top: 8px; }
+.prono-scores-lbl { width: 100%; font-size: 11.5px; color: var(--ink-soft); font-weight: 600; }

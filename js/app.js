@@ -197,6 +197,12 @@ function val(id) {
 /* Les XP sont indépendants des autres systèmes de points (pronostics, match-play, formules de
    jeu, championnats). Chaque attribution est journalisée et une même activité ne peut jamais
    rapporter deux fois des XP (clé utilisateur + source + référence). Règles paramétrables. */
+/* V1 d'essai (jusqu'à ~100 utilisateurs) : les badges sont présentés en aperçu —
+   visibles et documentés (infobulle / fiche), grisés, avec la mention « sera déblocable
+   dans une prochaine version ». Ils ne sont ni attribués, ni notifiés, ni récompensés
+   en XP tant que ce verrou est actif. */
+var BADGES_LOCKED = true;
+
 var XP_RULES = {
   round: 15,        /* partie enregistrée avec carte */
   perf: 30,         /* bonne performance : 36 points Stableford ou plus */
@@ -483,6 +489,7 @@ function saveCustomCourse() {
    (début de la partie ou heure limite) ; le résultat est calculé depuis la carte validée
    ou le classement officiel, jamais modifiable sans traçabilité. */
 var PRONO_WIN_PTS = 10; /* points de pronostics attribués à chaque choix gagnant */
+var PRONO_EXACT_PTS = 15; /* bonus « pronostic personnalisé » : score final exact du match */
 function pronoById(id) { return (state.pronos || []).filter(function (p) { return p.id === id; })[0]; }
 function pronoHash(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h; }
 function pronoAudienceIds(pr) {
@@ -491,6 +498,14 @@ function pronoAudienceIds(pr) {
   if (a.mode === "groupe") {
     var g = (state.groups || []).filter(function (x) { return x.id === a.groupId; })[0];
     return g ? g.members.slice() : [pr.by];
+  }
+  if (a.mode === "groupes") {
+    var ids = [];
+    (a.groupIds || []).forEach(function (gid) {
+      var g2 = (state.groups || []).filter(function (x) { return x.id === gid; })[0];
+      if (g2) g2.members.forEach(function (m) { if (ids.indexOf(m) === -1) ids.push(m); });
+    });
+    return ids.length ? ids : [pr.by];
   }
   return null; /* public */
 }
@@ -516,7 +531,7 @@ function pronoParticipants(pr) {
   var g = c ? (state.groups || []).filter(function (x) { return x.id === c.groupId; })[0] : null;
   return g ? g.members.slice() : [];
 }
-function pronoTypeLabel(t) { return t === "winner" ? "Vainqueur" : "Performance"; }
+function pronoTypeLabel(t) { return t === "match" ? "Match-play" : t === "winner" ? "Vainqueur" : "Performance"; }
 function pronoStatusInfo(pr) {
   if (pr.status === "open") return { pill: "", label: "ouvert" };
   if (pr.status === "locked") return { pill: "", label: "verrouillé · en attente de résultat" };
@@ -565,7 +580,16 @@ function pronoLockTick() {
 }
 /* Résultat calculé uniquement depuis la carte validée (ou le classement officiel) */
 function pronoRoundKey(pr, r) {
-  if (!r || !r.scores || r.planned) return null;
+  if (!r) return null;
+  /* Résultat final seulement (saisie rapide) : côté gagnant + score déclaré */
+  if (r.quick) {
+    var qSide = r.quick.winner === "me" ? "me" : r.quick.winner === "opp" ? (r.oppId || "opp") : "egal";
+    var qTxt = r.quick.score || "";
+    var qLabel = qSide === "egal" ? "Égalité"
+      : "Victoire " + (qSide === "me" ? "" : "de " + (playerById(qSide) ? playerById(qSide).name.split(" ")[0] : "l’adversaire") + " ") + (qTxt || "");
+    return { key: qSide, side: qSide, score: qTxt, label: qLabel.replace(/\s+/g, " ").trim() };
+  }
+  if (!r.scores || r.planned) return null;
   if (pr.type === "points") {
     var pts = roundSummary(r).points;
     return { key: pts < 30 ? "p-low" : pts <= 36 ? "p-mid" : "p-high", label: pts + " points Stableford" };
@@ -578,9 +602,8 @@ function pronoRoundKey(pr, r) {
       recB = r.crs && r.crs.opp ? r.crs.opp : (r.oppId && playerById(r.oppId) ? course.pars.map(function (_, h) { return strokesReceived(playerById(r.oppId).index, course, h); }) : null);
     }
     var res = matchResult(r.scores, r.oppScores || r.scores, course, recA, recB);
-    if (res.win === true) return { key: "me", label: res.label };
-    if (res.win === false && r.oppId) return { key: r.oppId, label: res.label };
-    return { key: "egal", label: "Égalité" };
+    var side = res.win === true ? "me" : res.win === false ? (r.oppId || "opp") : "egal";
+    return { key: side, side: side, score: res.score, label: res.label };
   }
   if (["chouette", "leloup", "lapin", "skins"].indexOf(r.team) !== -1) {
     var gc = grpComputeR(r, courseById(r.courseId));
@@ -594,24 +617,23 @@ function pronoRoundKey(pr, r) {
 }
 /* Validation : chaque choix gagnant rapporte des points de pronostics (système séparé
    des XP) et, pour le joueur courant, des XP journalisés. Statistiques conservées. */
-function pronoSettle(pr, key, label) {
+function pronoSettle(pr, key, label, exactKey) {
   pr.status = "settled";
   pr.settled = { key: key, label: label, date: Date.now() };
   Object.keys(pr.picks).forEach(function (pid) {
+    var pick = pr.picks[pid];
     var p = playerById(pid);
+    var win = pick === key || (exactKey && pick === exactKey);
     if (p && p.progStats) {
       p.progStats.played = (p.progStats.played || 0) + 1;
-      if (pr.picks[pid] === key) p.progStats.won = (p.progStats.won || 0) + 1;
+      if (win) p.progStats.won = (p.progStats.won || 0) + 1;
     }
-  });
-  Object.keys(pr.picks).forEach(function (pid) {
-    if (pr.picks[pid] !== key) return;
-    var p = playerById(pid);
-    if (!p) return;
-    p.progPts = (p.progPts || 0) + PRONO_WIN_PTS;
+    if (!win || !p) return;
+    var pts = exactKey && pick === exactKey ? PRONO_EXACT_PTS : PRONO_WIN_PTS;
+    p.progPts = (p.progPts || 0) + pts;
     if (pid === state.me) {
       grantXp("pronostic", pr.id, XP_RULES.pronostic, "Pronostic gagnant : " + label);
-      notify("📊", "Pronostic gagnant ! <b>" + esc(label) + "</b> · +" + PRONO_WIN_PTS + " points de pronostics.", "prono");
+      notify("📊", "Pronostic gagnant ! <b>" + esc(label) + "</b> · +" + pts + " points de pronostics.", "prono");
     }
   });
 }
@@ -624,8 +646,46 @@ function settlePronosForRound(r) {
     if (Date.now() < pr.deadline) { pr.status = "locked"; }
     var out = pronoRoundKey(pr, r);
     if (!out) { pr.status = "locked"; return; }
-    pronoSettle(pr, out.key, out.label);
+    var exKey = (out.side && out.side !== "egal" && out.score && out.score !== "Égalité") ? "exact-" + out.side + "-" + out.score : null;
+    pronoSettle(pr, out.key, out.label, exKey);
   });
+}
+/* Pronostics ouverts à la création d'un match-play : audience choisie par le créateur
+   (tout le monde, ses amis, un ou plusieurs groupes), notification aux personnes
+   concernées, verrouillage au début de la rencontre. Points virtuels uniquement. */
+function createMatchProno(r) {
+  if (!state.pronos) state.pronos = [];
+  var meP = playerById(r.userId), oppP = playerById(r.oppId);
+  var isTeam = r.team && r.team !== "solo";
+  var lblA = (isTeam ? "l’équipe de " : "") + (meP ? meP.name.split(" ")[0] : "?");
+  var lblB = (isTeam ? "l’équipe de " : "") + (oppP ? oppP.name.split(" ")[0] : "?");
+  var pr = {
+    id: uid("pr"), by: state.me, targetType: "round", targetId: r.id, type: "match",
+    choices: [
+      { k: "me", label: "Victoire de " + lblA },
+      { k: r.oppId || "opp", label: "Victoire de " + lblB },
+      { k: "egal", label: "Égalité" },
+    ],
+    deadline: Math.max(r.date || Date.now(), Date.now() + 60000),
+    audience: { mode: (wizard && wizard.pronoAud) || "public", groupIds: (wizard && wizard.pronoAud === "groupes") ? (wizard.pronoGroups || []).slice() : null },
+    hide: false, status: "open", picks: {}, created: Date.now(), settled: null,
+  };
+  state.pronos.unshift(pr);
+  var parts = pronoParticipants(pr);
+  var course = courseById(r.courseId);
+  var ids = pronoAudienceIds(pr) || (state.players || []).map(function (p) { return p.id; });
+  ids.forEach(function (pid) {
+    if (pid === state.me || parts.indexOf(pid) !== -1) return;
+    var pp = playerById(pid);
+    if (pp) notify("📊", "<b>" + esc(pp.name.split(" ")[0]) + "</b>, pronostics ouverts sur le match <b>" + esc(course ? course.name : "") + "</b> : " + esc(lblA) + " contre " + esc(lblB) + ". À toi de jouer !", "prono");
+  });
+  return pr;
+}
+/* Récupère les groupes cochés à l'étape 2 (audience multi-groupes) */
+function saveWizPronoGroups() {
+  if (!wizard) return;
+  wizard.pronoGroups = [];
+  document.querySelectorAll(".wz-prono-grp").forEach(function (cb) { if (cb.checked) wizard.pronoGroups.push(cb.value); });
 }
 function countPicks(pr, k) { var n = 0; Object.keys(pr.picks).forEach(function (pid) { if (pr.picks[pid] === k) n++; }); return n; }
 function pronoCardHtml(pr) {
@@ -647,6 +707,20 @@ function pronoCardHtml(pr) {
       (pr.hide && pr.status === "open" ? "" : " · " + countPicks(pr, c.k)) + "</button>";
   });
   html += "</div>";
+  if (pr.type === "match" && pr.status === "open" && !involved && pronoVisible(pr)) {
+    html += '<button class="btn btn-ghost btn-sm btn-block" style="margin-top:8px" data-action="prono-exact" data-id="' + pr.id + '">🎯 Pronostic personnalisé (score final exact)</button>';
+    if (uiState.pronoScore === pr.id) {
+      html += '<div class="prono-scores">';
+      [pr.choices[0], pr.choices[1]].forEach(function (ch) {
+        html += '<div class="prono-scores-lbl">' + esc(ch.label) + "…</div>";
+        matchScoreOptions().forEach(function (sc) {
+          var ek = "exact-" + ch.k + "-" + sc;
+          html += '<button class="chip' + (mePick === ek ? " active" : "") + '" data-action="prono-pick" data-id="' + pr.id + '" data-k="' + esc(ek) + '">' + esc(sc) + "</button>";
+        });
+      });
+      html += "</div>";
+    }
+  }
   if (involved && pr.status === "open") html += '<div class="player-sub" style="margin-top:6px">Tu participes à cette rencontre : le pronostic est réservé aux spectateurs.</div>';
   else if (pr.status === "open" && !mePick && pronoVisible(pr)) html += '<div class="player-sub" style="margin-top:6px">Un seul pronostic par personne — modifiable jusqu’à la clôture.</div>';
   if (pr.status === "settled") {
@@ -737,7 +811,7 @@ function validateSponsorshipsFor(pid) {
     grantXp("parrainage", sp.id, XP_RULES.parrainage, "Parrainage validé : " + (filleul ? filleul.name : "filleul"), sp.sponsorId);
     PARRAIN_PALIERS.forEach(function (pal) {
       if (validatedSponsorCount(sp.sponsorId) >= pal.n && !state.progressKeys[pal.key]) {
-        state.progressKeys[pal.key] = true;
+        if (!BADGES_LOCKED) state.progressKeys[pal.key] = true; /* v1 d'essai : badge en aperçu */
         if (sp.sponsorId === state.me) notify(pal.emoji, "Distinction de parrainage : <b>" + pal.name + "</b> !", "parrain");
       }
     });
@@ -806,15 +880,11 @@ function viewHome() {
   pronoLockTick();
   var pronosVis = (state.pronos || []).filter(function (pr) { return pr.status !== "cancelled" && pronoVisible(pr); })
     .sort(function (a, b) { return b.created - a.created; }).slice(0, 6);
-  html += sectionTitle("Pronostics", '<span style="font-size:11.5px;color:var(--ink-faint)">points virtuels</span>');
-  if (uiState.pronoForm !== null && uiState.pronoForm !== undefined) html += pronoFormHtml();
-  if (!pronosVis.length && (uiState.pronoForm === null || uiState.pronoForm === undefined)) {
-    html += '<div class="card empty"><div class="e-ico">📊</div><div class="e-title">Aucun pronostic pour le moment</div><div class="e-sub">Pronostique sur tes prochaines parties avec des points virtuels : aucun argent, que du fun !</div></div>';
+  html += sectionTitle("Pronostics", '<span style="font-size:11.5px;color:var(--ink-faint)">points virtuels · matchs-play</span>');
+  if (!pronosVis.length) {
+    html += '<div class="card empty"><div class="e-ico">📊</div><div class="e-title">Aucun pronostic pour le moment</div><div class="e-sub">Crée un match-play et ouvre-le aux pronostiques (étape 2 de l’assistant) : les spectateurs parient avec des points virtuels — aucun argent, que du fun !</div></div>';
   }
   pronosVis.forEach(function (pr) { html += pronoCardHtml(pr); });
-  if (uiState.pronoForm === null || uiState.pronoForm === undefined) {
-    html += '<button class="btn btn-ghost btn-block" style="margin-bottom:6px" data-action="prono-form">📊 Créer un pronostic</button>';
-  }
 
   /* Fil d'actualité */
   html += sectionTitle("Fil d'actualité");
@@ -2238,6 +2308,7 @@ function roundItemHtml(r) {
 function viewTrophies() {
   var html = '<div class="backbar"><button class="btn-back" data-action="trophies-back">' + ico("back") + "</button>" +
     "<h2>Armoire à trophées</h2></div>";
+  if (BADGES_LOCKED) html += '<div class="card" style="margin-bottom:12px;border-style:dashed"><div class="card-title">🧪 Version d’essai</div><div class="player-sub">Les badges sont présentés en <b>aperçu</b> : survole ou appuie sur un badge pour lire sa condition. Ils seront <b>déblocables dans une prochaine version</b> — en attendant, joue et garde ton historique : tout comptera !</div></div>';
 
   /* Compétitions gagnées (saisies par le joueur) */
   var trophies = (state.trophies || []).slice().sort(function (a, b) { return b.date - a.date; });
@@ -2279,7 +2350,7 @@ function viewTrophies() {
   if (merites.length) {
     html += '<div class="tg-lbl">Mérites</div><div class="trophy-grid">';
     merites.forEach(function (b) {
-      html += '<button class="t-badge" data-action="badge-info" data-kind="merite" data-key="' + b.key + '" data-tip="' + esc(b.desc) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+      html += '<button class="t-badge' + (BADGES_LOCKED ? " locked" : "") + '" data-action="badge-info" data-kind="merite" data-key="' + b.key + '" data-tip="' + esc(b.desc) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
     });
     html += "</div>";
   }
@@ -2287,7 +2358,7 @@ function viewTrophies() {
     html += '<div class="tg-lbl">Progression</div><div class="trophy-grid">';
     progKeys.forEach(function (k) {
       var info = progressBadgeInfo(k);
-      html += '<button class="t-badge" data-action="badge-info" data-kind="prog" data-key="' + k + '" data-tip="' + esc(info.sub) + '"><span class="tb-emoji">' + info.emoji + '</span><span class="tb-name">' + esc(info.name) + "</span></button>";
+      html += '<button class="t-badge' + (BADGES_LOCKED ? " locked" : "") + '" data-action="badge-info" data-kind="prog" data-key="' + k + '" data-tip="' + esc(info.sub) + '"><span class="tb-emoji">' + info.emoji + '</span><span class="tb-name">' + esc(info.name) + "</span></button>";
     });
     html += "</div>";
   }
@@ -2295,7 +2366,7 @@ function viewTrophies() {
   html += '<div class="tg-lbl">L\u00e9gendes du Golf (' + legEarned.length + "/" + LEGENDS.length + ')</div><div class="trophy-grid">';
   LEGENDS.forEach(function (lg) {
     var got = legEarned.indexOf(lg.key) !== -1 || !!(state.progressKeys && state.progressKeys["legende-" + lg.key]);
-    html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="legende" data-key="' + lg.key + '" data-tip="' + esc(lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond) + '"><span class="tb-emoji">' + lg.emoji + '</span><span class="tb-name">' + esc(lg.name) + "</span></button>";
+    html += '<button class="t-badge' + (got && !BADGES_LOCKED ? "" : " locked") + '" data-action="badge-info" data-kind="legende" data-key="' + lg.key + '" data-tip="' + esc(lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond) + '"><span class="tb-emoji">' + lg.emoji + '</span><span class="tb-name">' + esc(lg.name) + "</span></button>";
   });
   html += "</div>";
   /* --- Grilles de collections (helper commun) --- */
@@ -2303,7 +2374,7 @@ function viewTrophies() {
     var h = '<div class="trophy-grid">';
     badges.forEach(function (b) {
       var got = earned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys[kind + "-" + b.key]);
-      h += '<button class="t-badge' + (got ? "" : " locked") + (b.tier ? " g-" + b.tier : "") + '" data-action="badge-info" data-kind="' + kind + '" data-key="' + b.key + '" data-tip="' + esc(tipFn(b)) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+      h += '<button class="t-badge' + (got && !BADGES_LOCKED ? "" : " locked") + (b.tier ? " g-" + b.tier : "") + '" data-action="badge-info" data-kind="' + kind + '" data-key="' + b.key + '" data-tip="' + esc(tipFn(b)) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
     });
     return h + "</div>";
   };
@@ -2311,7 +2382,7 @@ function viewTrophies() {
   html += '<div class="tg-lbl">Cinéma & Jeux vidéo (' + popEarned.length + "/" + POP_BADGES.length + ')</div><div class="trophy-grid">';
   POP_BADGES.forEach(function (b) {
     var got = popEarned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys["pop-" + b.key]);
-    html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="pop" data-key="' + b.key + '" data-tip="' + esc(b.film + " — " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+    html += '<button class="t-badge' + (got && !BADGES_LOCKED ? "" : " locked") + '" data-action="badge-info" data-kind="pop" data-key="' + b.key + '" data-tip="' + esc(b.film + " — " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
   });
   html += "</div>";
   var greatsEarned = greatsEarnedKeys(myRoundsAll);
@@ -2332,6 +2403,12 @@ function viewTrophies() {
   var voyageEarned = voyageEarnedKeys(myRoundsAll);
   html += '<div class="tg-lbl">✈️ Grand voyageur (' + voyageEarned.length + "/" + VOYAGE_BADGES.length + ')</div>';
   html += collectionGridHtml(VOYAGE_BADGES, voyageEarned, "voyage", function (b) { return b.desc; });
+  var genEarned = genEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">👨‍👩‍👧 Générations (' + genEarned.length + "/" + GEN_BADGES.length + ')</div>';
+  html += collectionGridHtml(GEN_BADGES, genEarned, "gen", function (b) { return b.desc; });
+  var idxEarned = idxEarnedKeys(myRoundsAll);
+  html += '<div class="tg-lbl">📉 Progression d’index (sur la confiance) (' + idxEarned.length + "/" + IDXP_BADGES.length + ')</div>';
+  html += collectionGridHtml(IDXP_BADGES, idxEarned, "idx", function (b) { return b.desc; });
 html += "</div>";
   return html;
 }
@@ -2808,6 +2885,23 @@ function viewScorecard() {
           '<button class="chip ' + (!wizard.quick ? "active" : "") + '" data-action="wiz-entry" data-v="card">Carte trou par trou</button>' +
           '<button class="chip ' + (wizard.quick ? "active" : "") + '" data-action="wiz-entry" data-v="quick">Résultat final seulement</button></div>' +
           '<div class="net-hint">' + (wizard.quick ? "Note juste le résultat final (ex : 3&2), sans détailler chaque trou." : "Saisie complète trou par trou avec suivi du match en direct.") + "</div></div>";
+      }
+      html += '<div class="field"><label>⚽ Pronostiques (points virtuels)</label><div class="chips">' +
+        '<button class="chip ' + (!wizard.pronoOn ? "active" : "") + '" data-action="wiz-prono" data-v="off">Fermer</button>' +
+        '<button class="chip ' + (wizard.pronoOn ? "active" : "") + '" data-action="wiz-prono" data-v="on">Ouvrir aux pronostiques</button></div>' +
+        '<div class="net-hint">Les spectateurs pourront parier sur le résultat du match avec des points virtuels (aucun argent). Pronostics verrouillés au début de la rencontre.</div></div>';
+      if (wizard.pronoOn) {
+        html += '<div class="field"><label>Qui peut pronostiquer ?</label><div class="chips">' +
+          [["public", "Tout le monde"], ["amis", "Mes amis"], ["groupes", "Mes groupes"]].map(function (aa) {
+            return '<button class="chip ' + ((wizard.pronoAud || "public") === aa[0] ? "active" : "") + '" data-action="wiz-prono-aud" data-v="' + aa[0] + '">' + aa[1] + "</button>";
+          }).join("") + "</div></div>";
+        if ((wizard.pronoAud || "public") === "groupes") {
+          var myGrps = state.groups.filter(function (g) { return (g.members || []).indexOf(state.me) !== -1; });
+          html += '<div class="field"><label>Groupes concernés (plusieurs choix possibles)</label>' +
+            (myGrps.length ? myGrps.map(function (g) {
+              return '<label style="display:flex;align-items:center;gap:8px;padding:6px 0"><input type="checkbox" class="wz-prono-grp" value="' + g.id + '"' + ((wizard.pronoGroups || []).indexOf(g.id) !== -1 ? " checked" : "") + "> " + esc(g.name) + "</label>";
+            }).join("") : '<div class="net-hint">Tu n’appartiens à aucun groupe pour l’instant.</div>') + "</div>";
+        }
       }
     }
 
@@ -3384,6 +3478,7 @@ function startWizard() {
     entryTarget: "score",
     mood: null,
     category: ((state.settings && state.settings.defaultType) === "matchplay") ? "multi" : "solo",
+    pronoOn: false, pronoAud: "public", pronoGroups: [],
     chou3: null,
     p3Scores: null,
     wolfTeams: null,
@@ -3664,7 +3759,7 @@ function saveRound() {
 
   /* Nouveaux mérites (badges) */
   evaluateBadges(aggregateStats(state.rounds.filter(function (r) { return r.userId === state.me; }))).forEach(function (b) {
-    if (b.earned && !prevBadgeKeys[b.key]) {
+    if (!BADGES_LOCKED && b.earned && !prevBadgeKeys[b.key]) {
       notify("🏅", "Nouveau mérite : <b>" + esc(b.name) + "</b> " + b.emoji, "badge");
       grantXp("badge", "merite-" + b.key, XP_RULES.badge, "Mérite débloqué : " + b.name);
     }
@@ -3765,6 +3860,11 @@ function savePlannedGame() {
   applyGrpFields(round, wizard, false);
   state.rounds.unshift(round);
   createGameInvites(ts, round.courseId, mates);
+  /* Pronostiques du match-play : audience choisie, notifications envoyées, verrouillage au début du match */
+  if (wizard.type === "matchplay" && wizard.pronoOn) {
+    saveWizPronoGroups();
+    createMatchProno(round);
+  }
   var myName = playerById(state.me).pseudo || playerById(state.me).name.split(" ")[0];
   var dFr = wizard.date ? wizard.date.split("-").reverse().join("/") : "";
   mates.forEach(function (cid) {
@@ -3791,6 +3891,7 @@ function saveQuickRound() {
   };
   state.rounds.unshift(round);
   state.posts.unshift({ id: uid("p"), userId: state.me, type: "round", roundId: round.id, date: Date.now(), reactions: {} });
+  settlePronosForRound(round); /* les pronostics du match sont validés dès le résultat final */
   if (round.oppId) {
     var ch = findChallenge(state.me, round.oppId);
     if (ch && ch.status !== "completed") {
@@ -4432,6 +4533,9 @@ document.addEventListener("click", function (e) {
   else if (action === "prono-ptype") { if (uiState.pronoForm) { uiState.pronoForm.type = el.dataset.v; render(); } }
   else if (action === "prono-paud") { if (uiState.pronoForm) { uiState.pronoForm.audience = el.dataset.v; render(); } }
   else if (action === "prono-phide") { if (uiState.pronoForm) { uiState.pronoForm.hide = !uiState.pronoForm.hide; render(); } }
+  else if (action === "prono-exact") { uiState.pronoScore = uiState.pronoScore === id ? null : id; render(); }
+  else if (action === "wiz-prono") { if (wizard) { wizard.pronoOn = el.dataset.v === "on"; render(); } }
+  else if (action === "wiz-prono-aud") { if (wizard) { saveWizPronoGroups(); wizard.pronoAud = el.dataset.v; render(); } }
   else if (action === "prono-pick") {
     var pr = pronoById(id);
     if (!pr || pr.status !== "open") { toast("Pronostic verrouillé — plus aucun choix possible"); return; }
@@ -4621,8 +4725,10 @@ document.addEventListener("click", function (e) {
     else if (biKind === "volume") { var biV = VOLUME_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biV) biInfo = { emoji: biV.emoji, name: biV.name, desc: "Grands volumes — " + biV.desc + " (trous réellement joués, comptés une seule fois)." }; }
     else if (biKind === "formats") { var biF = FORMAT_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biF) biInfo = { emoji: biF.emoji, name: biF.name, desc: "Formules amicales — " + biF.desc }; }
     else if (biKind === "voyage") { var biY = VOYAGE_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biY) biInfo = { emoji: biY.emoji, name: biY.name, desc: "Grand voyageur — " + biY.desc }; }
+    else if (biKind === "gen") { var biGe = GEN_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biGe) biInfo = { emoji: biGe.emoji, name: biGe.name, desc: "Générations — " + biGe.desc }; }
+    else if (biKind === "idx") { var biIx = IDXP_BADGES.filter(function (x) { return x.key === biKey; })[0]; if (biIx) biInfo = { emoji: biIx.emoji, name: biIx.name, desc: "Progression d'index — " + biIx.desc + " (calculée d'après les index saisis manuellement, sur la confiance)." }; }
     else { var biP = progressBadgeInfo(biKey); biInfo = { emoji: biP.emoji, name: biP.name, desc: biP.sub }; }
-    if (biInfo) openModal('<div class="sheet-title">' + biInfo.emoji + " " + esc(biInfo.name) + '</div><p class="player-sub" style="margin:0 4px 14px;line-height:1.6">' + esc(biInfo.desc || "") + '</p><button class="btn btn-primary btn-block" data-action="close-modal">Fermer</button>');
+    if (biInfo) openModal('<div class="sheet-title">' + biInfo.emoji + " " + esc(biInfo.name) + '</div><p class="player-sub" style="margin:0 4px 14px;line-height:1.6">' + esc(biInfo.desc || "") + '</p>' + (BADGES_LOCKED ? '<p class="player-sub" style="margin:-6px 4px 10px">🔒 Sera déblocable dans une prochaine version.</p>' : '') + '<button class="btn btn-primary btn-block" data-action="close-modal">Fermer</button>');
   }
   else if (action === "group-create-open") openGroupCreateModal();
   else if (action === "group-create-save") {
@@ -4950,6 +5056,8 @@ function objectivesHtml(myRoundsAll) {
 function evaluateProgress(silent) {
   if (!state.progressKeys) state.progressKeys = {};
   var myRounds = state.rounds.filter(function (r) { return r.userId === state.me; });
+  /* V1 d'essai : badges en aperçu — aucun badge de progression attribué (les objectifs restent actifs) */
+  if (BADGES_LOCKED) { checkObjectives(myRounds); return []; }
   var added = [];
   progressEarnedKeys(myRounds).forEach(function (e) {
     if (!state.progressKeys[e.key]) { state.progressKeys[e.key] = true; added.push(e); }
@@ -5174,7 +5282,7 @@ function greatsCardHtml(roundsScope) {
     html += '<div class="tg-lbl" style="margin-top:10px">' + RARITY[tier].emoji + " " + RARITY[tier].label + '</div><div class="trophy-grid">';
     GREATS.filter(function (b) { return b.tier === tier; }).forEach(function (b) {
       var got = earned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys["greats-" + b.key]);
-      html += '<button class="t-badge' + (got ? "" : " locked") + " g-" + b.tier + '" data-action="badge-info" data-kind="greats" data-key="' + b.key + '" data-tip="' + esc(b.player + " \u2014 " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+      html += '<button class="t-badge' + (got && !BADGES_LOCKED ? "" : " locked") + " g-" + b.tier + '" data-action="badge-info" data-kind="greats" data-key="' + b.key + '" data-tip="' + esc(b.player + " \u2014 " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
     });
     html += "</div>";
   });
@@ -5191,13 +5299,14 @@ function communityCardHtml(roundsScope) {
     { label: "\ud83c\udfc1 Grands volumes (trous jou\u00e9s)", badges: VOLUME_BADGES, earned: volumeEarnedKeys(roundsScope), kind: "volume", tip: function (b) { return b.desc; } },
     { label: "\u26F3 Formules amicales", badges: FORMAT_BADGES, earned: formatsEarnedKeys(roundsScope), kind: "formats", tip: function (b) { return b.desc; } },
     { label: "\u2708\uFE0F Grand voyageur", badges: VOYAGE_BADGES, earned: voyageEarnedKeys(roundsScope), kind: "voyage", tip: function (b) { return b.desc; } },
-    { label: "\U0001F468\u200D\U0001F469\u200D\U0001F467 Générations", badges: GEN_BADGES, earned: genEarnedKeys(roundsScope), kind: "gen", tip: function (b) { return b.desc; } },
+    { label: "👨‍👩‍👧 Générations", badges: GEN_BADGES, earned: genEarnedKeys(roundsScope), kind: "gen", tip: function (b) { return b.desc; } },
+    { label: "📉 Progression d'index (sur la confiance)", badges: IDXP_BADGES, earned: idxEarnedKeys(roundsScope), kind: "idx", tip: function (b) { return b.desc; } },
   ];
   fams.forEach(function (fam) {
     html += '<div class="tg-lbl" style="margin-top:10px">' + fam.label + " (" + fam.earned.length + "/" + fam.badges.length + ')</div><div class="trophy-grid">';
     fam.badges.forEach(function (b) {
       var got = fam.earned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys[fam.kind + "-" + b.key]);
-      html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="' + fam.kind + '" data-key="' + b.key + '" data-tip="' + esc(fam.tip(b)) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+      html += '<button class="t-badge' + (got && !BADGES_LOCKED ? "" : " locked") + '" data-action="badge-info" data-kind="' + fam.kind + '" data-key="' + b.key + '" data-tip="' + esc(fam.tip(b)) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
     });
     html += "</div>";
   });
@@ -5212,7 +5321,7 @@ function popCardHtml(roundsScope) {
   html += '<div class="trophy-grid" style="margin-top:8px">';
   POP_BADGES.forEach(function (b) {
     var got = earned.indexOf(b.key) !== -1 || !!(state.progressKeys && state.progressKeys["pop-" + b.key]);
-    html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="pop" data-key="' + b.key + '" data-tip="' + esc(b.film + " — " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
+    html += '<button class="t-badge' + (got && !BADGES_LOCKED ? "" : " locked") + '" data-action="badge-info" data-kind="pop" data-key="' + b.key + '" data-tip="' + esc(b.film + " — " + b.cond) + '"><span class="tb-emoji">' + b.emoji + '</span><span class="tb-name">' + esc(b.name) + "</span></button>";
   });
   html += "</div></div>";
   return html;
@@ -5225,7 +5334,7 @@ function legendsCardHtml(roundsScope) {
   html += '<div class="trophy-grid" style="margin-top:8px">';
   LEGENDS.forEach(function (lg) {
     var got = earned.indexOf(lg.key) !== -1 || !!(state.progressKeys && state.progressKeys["legende-" + lg.key]);
-    html += '<button class="t-badge' + (got ? "" : " locked") + '" data-action="badge-info" data-kind="legende" data-key="' + lg.key + '" data-tip="' + esc(lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond) + '"><span class="tb-emoji">' + lg.emoji + '</span><span class="tb-name">' + esc(lg.name) + "</span></button>";
+    html += '<button class="t-badge' + (got && !BADGES_LOCKED ? "" : " locked") + '" data-action="badge-info" data-kind="legende" data-key="' + lg.key + '" data-tip="' + esc(lg.player + " (" + lg.years + ") \u00b7 " + lg.country + " \u00b7 " + lg.majors + " majeurs \u2014 " + lg.cond) + '"><span class="tb-emoji">' + lg.emoji + '</span><span class="tb-name">' + esc(lg.name) + "</span></button>";
   });
   html += "</div></div>";
   return html;

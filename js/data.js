@@ -337,6 +337,13 @@ function seedState() {
   var friendIds = ["u2", "u3", "u4", "u5", "u6", "u7", "u8"];
   var suggestionIds = ["u9", "u10"];
 
+  /* Champs gamification présents dès la démo (sinon réservés aux comptes migrés) */
+  players.forEach(function (p) {
+    if (p.progPts === undefined) p.progPts = 0;
+    if (p.progStats === undefined) p.progStats = { played: 0, won: 0 };
+    if (p.sponsorCode === undefined) p.sponsorCode = null;
+  });
+
   var rounds = [
     { id: "r1", userId: "me", courseId: "gc4", type: "competition", date: daysAgo(3), index: 14.2, scores: genScores(101, gc4, 3, 1.4), details: genDetails(101, gc4, 0.58), oppScores: null },
     { id: "r2", userId: "me", courseId: "ac", type: "amical", date: daysAgo(7), index: 14.2, scores: genScores(102, ac, 1, 1.2), details: genDetails(102, ac, 0.6), oppScores: null },

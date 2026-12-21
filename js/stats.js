@@ -1432,6 +1432,27 @@ function genEarnedKeys(allRounds) {
   if (me && me.createdAt && Date.now() - me.createdAt >= 3 * 365.25 * 864e5) out.push("pratique");
   return out;
 }
+/* Badges « Progression d'index » : l'index est saisi manuellement, par rapport au
+   handicap officiel, sur la confiance — la progression se mesure sur les cartes
+   réellement enregistrées (écart entre l'index de la première carte et le meilleur). */
+var IDXP_BADGES = [
+  { key: "idx3", name: "Premier cran", emoji: "🔧", desc: "Baisser ton index de 3 points depuis ta premi\u00e8re carte" },
+  { key: "idx5", name: "La Pente douce", emoji: "🦂", desc: "Baisser ton index de 5 points depuis ta premi\u00e8re carte" },
+  { key: "idx8", name: "La Fus\u00e9e", emoji: "🚀", desc: "Baisser ton index de 8 points depuis ta premi\u00e8re carte" },
+  { key: "idx10", name: "La Com\u00e8te", emoji: "\u2604\ufe0f", desc: "Baisser ton index de 10 points depuis ta premi\u00e8re carte" },
+];
+function idxEarnedKeys(allRounds) {
+  var cards = (allRounds || []).filter(function (r) { return r.scores && !r.planned && typeof r.index === "number"; })
+    .sort(function (a, b) { return a.date - b.date; });
+  var out = [];
+  if (cards.length >= 2) {
+    var first = cards[0].index;
+    var best = Math.min.apply(null, cards.map(function (r) { return r.index; }));
+    var drop = Math.round((first - best) * 10) / 10;
+    IDXP_BADGES.forEach(function (b) { if (drop >= Number(b.key.slice(3))) out.push(b.key); });
+  }
+  return out;
+}
 function progressEarnedKeys(allRounds) {
   var keys = [];
   var fw = collectionEarned(allRounds, FAIRWAY_LADDER, "fir");
@@ -1460,6 +1481,7 @@ function progressEarnedKeys(allRounds) {
   formatsEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "formats-" + k, collection: "formats" }); });
   voyageEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "voyage-" + k, collection: "voyage" }); });
   genEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "gen-" + k, collection: "gen" }); });
+  idxEarnedKeys(allRounds).forEach(function (k) { keys.push({ key: "idx-" + k, collection: "idx" }); });
   return keys;
 }
 /* Nom lisible d'un badge de progression (clé) */
@@ -1468,6 +1490,10 @@ function progressBadgeInfo(k) {
   if (p[0] === "gen") {
     var gb = GEN_BADGES.filter(function (b) { return b.key === k.slice(4); })[0];
     if (gb) return { emoji: gb.emoji, name: gb.name, sub: gb.desc };
+  }
+  if (p[0] === "idx") {
+    var ib = IDXP_BADGES.filter(function (b) { return b.key === k.slice(4); })[0];
+    if (ib) return { emoji: ib.emoji, name: ib.name, sub: ib.desc };
   }
   if (p[0] === "fairway") return { emoji: TIERS[p[1]].emoji, name: FAIRWAY_LADDER[Number(p[1])].name, sub: "Fairways \u00b7 " + TIERS[p[1]].name + " (" + FAIRWAY_LADDER[p[1]].pct + " %)" };
   if (p[0] === "gir") return { emoji: TIERS[p[1]].emoji, name: GIR_LADDER[Number(p[1])].name, sub: "Greens \u00b7 " + TIERS[p[1]].name + " (" + GIR_LADDER[p[1]].pct + " %)" };

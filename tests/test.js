@@ -60,8 +60,21 @@ click($('[data-action="profil-tab"][data-v="reglages"]'));
 ok(/Format de partie par défaut/.test(viewText()) && /Se déconnecter|Réinitialiser/.test(viewText()), "1f: onglet Réglages — réglages et déconnexion");
 click($('[data-action="profil-tab"][data-v="recompenses"]'));
 ok(/Armoire à trophées/.test(viewText()) && /Parrainage/.test(viewText()), "1g: onglet Récompenses — armoire + parrainage");
+ok(/Légendes & Grandes Légendes/.test(viewText()) && /Mérites/.test(viewText()) && /Cinéma/.test(viewText()), "1g-bis: badges Mérites + Légendes & Grandes Légendes réunis dans Récompenses");
 click($('[data-action="profil-tab"][data-v="parcours"]'));
 ok(/Ajouter un parcours/.test(viewText()), "1h: onglet Parcours — liste et ajout");
+ok(!!$("#courseSearch"), "1h-bis: barre de recherche des parcours dans l'onglet Parcours");
+let csIn = $("#courseSearch");
+csIn.value = "inconnu-xyz";
+csIn.dispatchEvent(new w.Event("input", { bubbles: true }));
+ok(/Aucun parcours ne correspond/.test(viewText()), "1h-ter: recherche parcours — filtre la liste (aucun résultat)");
+csIn = $("#courseSearch");
+csIn.value = "";
+csIn.dispatchEvent(new w.Event("input", { bubbles: true }));
+ok(!/Aucun parcours ne correspond/.test(viewText()), "1h-quater: recherche parcours — liste restaurée");
+click($('[data-action="add-course"]'));
+ok(/Course Rating/.test($("#modal-root").textContent) && /Slope/.test($("#modal-root").textContent) && /SI par trou/.test($("#modal-root").textContent), "1h-form: formulaire parcours complet (trous, par, CR, Slope, SI)");
+w.closeModal();
 click($('[data-action="profil-tab"][data-v="pro"]'));
 ok(/Partenaires/.test(viewText()), "1i: tuile Mon pro → vue Partenaires");
 ok(/Suivi de mon pro/.test(viewText()), "1j: Partenaires — bloc Suivi de mon pro (désignation des pros)");
@@ -298,6 +311,33 @@ const progInfo = w.progressBadgeInfo("idx-idx8");
 ok(progInfo && progInfo.name === "La Fusée", "10g: progressBadgeInfo — branche idx (La Fusée)");
 /* la famille Progression d'index figure dans l'Armoire */
 ok(viewText().indexOf("Progression d") !== -1, "10h: famille « Progression d'index (sur la confiance) » visible dans l'Armoire");
+
+/* ---------- Section 11 : réorganisation Vestiaire & Carnet ---------- */
+section(11, "Réorganisation : XP en haut, progression au Carnet, parcours complets");
+nav("profil");
+click($('[data-action="profil-tab"][data-v="profil"]'));
+const vt11 = viewText();
+ok(vt11.indexOf("Niveau & XP") !== -1 && vt11.indexOf("Niveau & XP") < vt11.indexOf("Ton évolution"), "11a: bloc Niveau & XP affiché en haut de Mon profil");
+ok(vt11.indexOf("Comparer mes saisons") === -1 && vt11.indexOf("Mes statistiques golfiques") === -1, "11b: progression retirée du Vestiaire");
+nav("stats");
+click($('[data-action="stats-tab"][data-tab="stats"]'));
+click($('[data-action="perf-tab"][data-tab="progression"]'));
+ok(/Mes statistiques golfiques/.test(viewText()) && /Comparer mes saisons/.test(viewText()), "11c: dash golfique + Comparer mes saisons dans les Statistiques du Carnet");
+ok(/Comment atteindre le prochain palier/.test(viewText()), "11d: collection — barre unique expliquant le prochain palier");
+ok($$(".lp-tier").length >= 12 && $$(".lp-bar").length === 2, "11e: 12 paliers en aperçu + une seule barre de progression par collection");
+ok($$('[data-action="scroll-to"]').length >= 6, "11f: navigation de section dans la Progression du Carnet");
+nav("profil");
+click($('[data-action="profil-tab"][data-v="parcours"]'));
+click($('[data-action="add-course"]'));
+$("#acName").value = "Parcours Test UX";
+$("#acCity").value = "Testville";
+$("#acCr").value = "71,2";
+$("#acSlope").value = "128";
+$("#acSi").value = "11,5,1,15,3,17,7,13,9,2,16,4,18,6,14,8,12,10";
+const courseCount0 = w.state.courses.length;
+click($('[data-action="ac-save"]'));
+const newCourse = w.state.courses[w.state.courses.length - 1];
+ok(w.state.courses.length === courseCount0 + 1 && newCourse.cr === 71.2 && newCourse.slope === 128 && Array.isArray(newCourse.hcp) && newCourse.hcp.length === 18, "11g: parcours créé avec CR, Slope et 18 SI");
 
 /* ---------- résultat ---------- */
 console.log("\n========================================");

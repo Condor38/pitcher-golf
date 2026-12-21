@@ -57,7 +57,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null, objForm: false, objFreq: "week", objMetric: "rounds", objTarget: 1, acCountry: "" };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "tableau", tabYear: "all", tabQuery: "", compileMetrics: ["vpar", "pts", "dist", "mind"], perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null, objForm: false, objFreq: "week", objMetric: "rounds", objTarget: 1, acCountry: "" };
 /* Ressenti de partie : 4 réponses humoristiques, facultatif, jamais utilisé pour le score ni les badges de performance */
 var MOODS = [
   "Aujourd\u2019hui, le parcours m\u2019a d\u00e9roul\u00e9 le tapis rouge !",
@@ -1146,7 +1146,182 @@ function chartCard(title, values, opts, dates) {
   return cardWide(title, lineChartHtml(values, opts) + datesHtml);
 }
 
+/* ===== Onglet Tableau : filtres année/recherche + graphiques compilables ===== */
+
+function areaChartHtml(values, opts) {
+  opts = opts || {};
+  var color = opts.color || "#0e8a63";
+  var zero = opts.zero === undefined ? null : opts.zero;
+  var unit = opts.unit || "";
+  var vals = values.filter(function (v) { return v !== null && v !== undefined && !isNaN(v); });
+  if (vals.length < 2) return '<div class="chart-empty">Pas encore assez de parties pour tracer cette courbe.</div>';
+  var W = 320, H = 120, padX = 10, padY = 14;
+  var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  if (zero !== null) { min = Math.min(min, zero); max = Math.max(max, zero); }
+  if (min === max) { min -= 1; max += 1; }
+  var span = max - min;
+  var n = values.length;
+  var pts = [];
+  values.forEach(function (v, i) {
+    if (v === null || v === undefined || isNaN(v)) return;
+    var x = padX + ((W - 2 * padX) * i) / (n - 1);
+    var y = padY + (H - 2 * padY) * (1 - (v - min) / span);
+    pts.push([x, y]);
+  });
+  var yBase = zero !== null ? padY + (H - 2 * padY) * (1 - (zero - min) / span) : H - padY;
+  var zeroLine = zero !== null ? '<line class="ac-zero" x1="' + padX + '" y1="' + yBase.toFixed(1) + '" x2="' + (W - padX) + '" y2="' + yBase.toFixed(1) + '"/>' : "";
+  var poly = pts.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ");
+  var area = "";
+  if (pts.length >= 2) {
+    area = '<polygon class="ac-fill" fill="' + color + '" points="' + pts[0][0].toFixed(1) + "," + yBase.toFixed(1) + " " + poly + " " + pts[pts.length - 1][0].toFixed(1) + "," + yBase.toFixed(1) + '"/>';
+  }
+  var dots = "";
+  pts.forEach(function (p) { dots += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="' + color + '"/>'; });
+  return '<div class="line-chart area-chart"><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
+    area + zeroLine +
+    '<polyline fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + poly + '"/>' +
+    dots + "</svg>" +
+    '<div class="lc-max">' + fmtNum(max) + unit + '</div><div class="lc-min">' + fmtNum(min) + unit + "</div></div>";
+}
+
+function areaCard(title, values, opts, dates) {
+  var datesHtml = "";
+  if (dates && dates.length >= 2) {
+    var d1 = fmtDayMonth(dates[0]), d2 = fmtDayMonth(dates[dates.length - 1]);
+    datesHtml = '<div class="lc-dates"><span>' + d1.day + " " + d1.month + "</span><span>" + d2.day + " " + d2.month + "</span></div>";
+  }
+  return cardWide(title, areaChartHtml(values, opts) + datesHtml);
+}
+
+var TAB_COLORS = ["#0e8a63", "#12a877", "#d9a441", "#e0b872", "#d9534f", "#3d51b5"];
+
+function donutChartHtml(items, centerLabel) {
+  var total = 0;
+  items.forEach(function (it) { total += it.value; });
+  if (!total) return '<div class="chart-empty">Pas encore de données pour ce graphique.</div>';
+  var r = 44, c = 2 * Math.PI * r, off = 0;
+  var segs = "";
+  items.forEach(function (it) {
+    if (!it.value) return;
+    var dash = Math.max(0.5, (it.value / total) * c - 1.5);
+    segs += '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="' + it.color + '" stroke-width="15" stroke-dasharray="' + dash.toFixed(1) + " " + (c - dash).toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '"/>';
+    off += (it.value / total) * c;
+  });
+  var legend = "";
+  items.forEach(function (it) {
+    if (!it.value) return;
+    legend += '<div class="dl-row"><span class="dl-dot" style="background:' + it.color + '"></span><span class="dl-lbl">' + it.label + '</span><span class="dl-val">' + it.value + " <small>· " + Math.round((100 * it.value) / total) + "%</small></span></div>";
+  });
+  return '<div class="donut-wrap"><svg viewBox="0 0 120 120">' + segs +
+    '<text x="60" y="58" text-anchor="middle" class="donut-center">' + total + '</text>' +
+    '<text x="60" y="73" text-anchor="middle" class="donut-sub">' + (centerLabel || "") + "</text></svg>" +
+    '<div class="donut-legend">' + legend + "</div></div>";
+}
+
+function mindMapHtml(ag) {
+  var cx = 160, cy = 118;
+  var nodes = [
+    { x: 160, y: 34, e: "🛫", l: "Long jeu", v: ag.firPct === null ? "–" : ag.firPct + "%", c: "#0e8a63" },
+    { x: 258, y: 92, e: "🎯", l: "Approches", v: ag.girPct === null ? "–" : ag.girPct + "%", c: "#12a877" },
+    { x: 232, y: 196, e: "🏌️", l: "Putting", v: ag.puttsPerHole === null ? "–" : fmtNum(ag.puttsPerHole), c: "#3d51b5" },
+    { x: 88, y: 196, e: "📈", l: "Scoring", v: fmtNum(ag.avgPoints) + " pts", c: "#d9a441" },
+    { x: 62, y: 92, e: "🛡️", l: "Scrambling", v: ag.scramblePct === null ? "–" : ag.scramblePct + "%", c: "#d9534f" },
+  ];
+  var svg = '<svg viewBox="0 0 320 236">';
+  nodes.forEach(function (nd) {
+    svg += '<line class="mm-line" x1="' + cx + '" y1="' + cy + '" x2="' + nd.x + '" y2="' + nd.y + '"/>';
+  });
+  svg += '<rect class="mm-center" x="' + (cx - 54) + '" y="' + (cy - 24) + '" width="108" height="48" rx="14"/>' +
+    '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" style="font-size:14px;font-weight:800;fill:#fff">⛳ Mon jeu</text>';
+  nodes.forEach(function (nd) {
+    svg += '<g><rect class="mm-box" x="' + (nd.x - 48) + '" y="' + (nd.y - 21) + '" width="96" height="42" rx="11"/>' +
+      '<text x="' + nd.x + '" y="' + (nd.y - 3) + '" text-anchor="middle" class="mm-lbl">' + nd.e + " " + nd.l + '</text>' +
+      '<text x="' + nd.x + '" y="' + (nd.y + 14) + '" text-anchor="middle" class="mm-val" style="fill:' + nd.c + '">' + nd.v + "</text></g>";
+  });
+  return '<div class="mind-map">' + svg + "</svg></div>";
+}
+
+var TAB_METRICS = [
+  { key: "vpar", label: "± Par (aire)" },
+  { key: "pts", label: "Points (aire)" },
+  { key: "putts", label: "Putts (courbe)" },
+  { key: "gir", label: "GIR % (aire)" },
+  { key: "fir", label: "FIR % (aire)" },
+  { key: "dist", label: "Trous (donut)" },
+  { key: "firDir", label: "Départs (donut)" },
+  { key: "mind", label: "Mind map" },
+];
+
+function statsTableauFiltersHtml(myRounds) {
+  var years = {};
+  myRounds.forEach(function (r) { years[new Date(r.date).getFullYear()] = true; });
+  var yearList = Object.keys(years).sort().reverse();
+  var html = '<div class="chips">';
+  html += '<button class="chip ' + (uiState.tabYear === "all" ? "active" : "") + '" data-action="tab-year" data-y="all">Toutes années</button>';
+  yearList.forEach(function (y) {
+    html += '<button class="chip ' + (uiState.tabYear === y ? "active" : "") + '" data-action="tab-year" data-y="' + y + '">' + y + "</button>";
+  });
+  html += "</div>";
+  html += '<div class="searchbar">' + ico("search") + '<input id="tabSearch" type="text" placeholder="Rechercher une compétition, un parcours…" value="' + esc(uiState.tabQuery || "") + '" data-action-input="tab-search"></div>';
+  return html;
+}
+
+function statsTableauHtml(rounds, myRounds) {
+  var html = statsTableauFiltersHtml(myRounds);
+  var q = (uiState.tabQuery || "").trim().toLowerCase();
+  var sel = rounds.filter(function (r) {
+    if (uiState.tabYear !== "all" && String(new Date(r.date).getFullYear()) !== String(uiState.tabYear)) return false;
+    if (q) {
+      var c = courseById(r.courseId);
+      var hay = ((r.name || "") + " " + (c ? c.name + " " + (c.city || "") : "")).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+  if (!sel.length) {
+    return html + '<div class="card empty"><div class="e-ico">🔍</div><div class="e-title">Aucune partie</div><div class="e-sub">Aucune partie ne correspond à ces filtres.</div></div>';
+  }
+  var ag = aggregateStats(sel);
+  var srs = ag.series;
+  var dates = srs.map(function (x) { return x.date; });
+  var met = uiState.compileMetrics || [];
+
+  html += sectionTitle("📊 Mes graphiques");
+  html += '<div class="card"><div class="player-sub" style="margin-bottom:8px">Coche les graphiques à compiler : chaque statistique est montrée sous la forme la plus lisible (aire, courbe, camembert ou mind map).</div><div class="chips" style="margin-bottom:6px">';
+  TAB_METRICS.forEach(function (m) {
+    var on = met.indexOf(m.key) !== -1;
+    html += '<button class="chip ' + (on ? "active" : "") + '" data-action="compile-metric" data-m="' + m.key + '">' + (on ? "✓ " : "") + m.label + "</button>";
+  });
+  html += '</div><div class="compile-note">' + sel.length + " partie" + (sel.length > 1 ? "s" : "") + " compilée" + (sel.length > 1 ? "s" : "") + " avec ces filtres.</div></div>";
+
+  if (met.indexOf("vpar") !== -1) html += areaCard("📈 Ton score par rapport au par, partie après partie (aire)", srs.map(function (x) { return x.vsPar; }), { color: "#0e8a63", zero: 0 }, dates);
+  if (met.indexOf("pts") !== -1) html += areaCard("🏅 Points Stableford par partie (aire)", srs.map(function (x) { return x.points; }), { color: "#d9a441" }, dates);
+  if (met.indexOf("putts") !== -1) html += chartCard("🏌️ Putts par partie (courbe)", srs.map(function (x) { return x.putts; }), { color: "#3d51b5" }, dates);
+  if (met.indexOf("gir") !== -1) html += areaCard("🎯 Green en régulation par partie, en % (aire)", srs.map(function (x) { return x.gir; }), { color: "#12a877", zero: 0, unit: "%" }, dates);
+  if (met.indexOf("fir") !== -1) html += areaCard("🛫 Fairways en régulation par partie, en % (aire)", srs.map(function (x) { return x.fir; }), { color: "#0b6e4f", zero: 0, unit: "%" }, dates);
+  if (met.indexOf("dist") !== -1) {
+    var distItems = [
+      { label: "Birdie ou mieux", value: ag.dist.albatros + ag.dist.eagle + ag.dist.birdie, color: "#12a877" },
+      { label: "Par", value: ag.dist.par, color: "#9db8ab" },
+      { label: "Bogey", value: ag.dist.bogey, color: "#e8a13c" },
+      { label: "Double ou pire", value: ag.dist.double + ag.dist.triple, color: "#d9534f" },
+    ];
+    html += cardWide("🍩 Répartition de tes trous (camembert)", donutChartHtml(distItems, "trous"));
+  }
+  if (met.indexOf("firDir") !== -1) {
+    var dirItems = [
+      { label: "Fairway touché", value: ag.firHit, color: "#12a877" },
+      { label: "À gauche", value: ag.firLeft, color: "#d9a441" },
+      { label: "À droite", value: ag.firRight, color: "#d9534f" },
+    ];
+    html += cardWide("🧭 Direction de tes départs (camembert)", donutChartHtml(dirItems, "départs"));
+  }
+  if (met.indexOf("mind") !== -1) html += cardWide("🗺️ Mind map de ton jeu", mindMapHtml(ag));
+  return html;
+}
+
 var PERF_TABS = [
+  { key: "tableau", label: "📊 Tableau" },
   { key: "board", label: "Vue d'ensemble" },
   { key: "scoring", label: "Scoring" },
   { key: "putt", label: "Putting" },
@@ -1578,7 +1753,8 @@ function viewStats() {
   }
   var ag = aggregateStats(rounds);
 
-  if (uiState.perfTab === "board") html += statsBoard(ag, rounds);
+  if (uiState.perfTab === "tableau") html += statsTableauHtml(rounds, myRounds);
+  else if (uiState.perfTab === "board") html += statsBoard(ag, rounds);
   else if (uiState.perfTab === "scoring") html += statsScoring(ag);
   else if (uiState.perfTab === "putt") html += statsPutt(ag);
   else if (uiState.perfTab === "greens") html += statsGreens(ag);
@@ -1961,7 +2137,7 @@ function viewFriends() {
     var on = (state.proVis || []).indexOf(fid) !== -1;
     html += '<div class="player-row ' + (on ? "selected" : "") + '" data-action="pro-toggle" data-id="' + fid + '">' + avatarHtml(fp, "sm") +
       '<div class="player-who"><div class="player-name">' + esc(fp.pseudo || fp.name) + (fp.isPro ? ' <span class="pro-badge">PRO</span>' : "") + '</div><div class="player-sub">' + (on ? "Pro activé · accès à tes cartes et stats" : "Activer le suivi") + '</div></div>' +
-      '<div class="check">' + ico("check") + "</div></div>";
+      '<div class="check">' + ico("flag") + "</div></div>";
   });
   html += "</div>";
 
@@ -2832,11 +3008,10 @@ function viewScorecard() {
         '<div class="course-sub">Par ' + coursePar(c) + " · " + c.pars.length + " trous" + rating + '</div>' +
         '<div class="course-sub">' + esc(c.city) + "</div></div>" +
         favBtnHtml(c) +
-        '<div class="check">' + ico("check") + "</div></div>";
+        '<div class="check">' + ico("flag") + "</div></div>";
     });
     html += '<div class="wiz-confirm"><div class="wc-info"><span class="wc-lbl">Parcours sélectionné</span><span class="wc-name">' + esc(courseById(wizard.courseId).name) + '</span></div>' +
-      '<button class="btn btn-primary" data-action="wiz-next">Continuer →</button></div>' +
-      '<div class="wiz-spacer"></div>';
+      '<button class="btn btn-primary" data-action="wiz-next">Continuer →</button></div>';
     return html;
   }
 
@@ -2894,23 +3069,12 @@ function viewScorecard() {
         html += '<div class="player-row ' + (on ? "selected" : "") + '" data-action="wiz-mate" data-id="' + fid + '">' +
           avatarHtml(mp, "sm") +
           '<div class="player-who"><div class="player-name">' + esc(mp.name) + '</div><div class="player-sub">Index ' + mp.index.toFixed(1) + "</div></div>" +
-          '<div class="check">' + ico("check") + "</div></div>";
+          '<div class="check">' + ico("flag") + "</div></div>";
       });
       html += "</div>";
     }
 
     if (isMulti && wizard.type === "matchplay") {
-      html += '<div class="field"><label>Adversaire</label>';
-      var opps = state.friendIds.map(playerById);
-      opps.forEach(function (p) {
-        html += '<div class="player-row ' + (wizard.oppId === p.id ? "selected" : "") + '" data-action="wiz-opp" data-id="' + p.id + '">' +
-          avatarHtml(p, "sm") +
-          '<div class="player-who"><div class="player-name">' + esc(p.name) + '</div><div class="player-sub">Index ' + p.index.toFixed(1) + "</div></div>" +
-          '<div class="check">' + ico("check") + "</div></div>";
-      });
-      html += "</div>";
-    }
-    if (isMulti && wizard.type === "matchplay" && wizard.oppId) {
       html += '<div class="field"><label>Formule</label><div class="chips">' +
         '<button class="chip ' + (wizard.team === "solo" ? "active" : "") + '" data-action="wiz-team" data-v="solo">Simple</button>' +
         '<button class="chip ' + (wizard.team === "foursome" ? "active" : "") + '" data-action="wiz-team" data-v="foursome">Foursome</button>' +
@@ -2921,19 +3085,6 @@ function viewScorecard() {
           '<button class="chip ' + (wizard.foursomeMode !== "stroke" ? "active" : "") + '" data-action="wiz-fmode" data-v="match">Match-play</button>' +
           '<button class="chip ' + (wizard.foursomeMode === "stroke" ? "active" : "") + '" data-action="wiz-fmode" data-v="stroke">Stroke Play</button></div>' +
           '<div class="net-hint">' + (wizard.foursomeMode === "stroke" ? "Foursome Stroke Play : additionne les coups de ton équipe sur tous les trous ; le total le plus faible gagne." : "Foursome Match-play : compare les scores des équipes trou par trou ; l’équipe qui gagne le plus de trous remporte le match.") + "</div></div>";
-      }
-      if (wizard.team !== "solo") {
-        var friendOpts = function (excludeIds, cur) {
-          var out = "";
-          state.friendIds.forEach(function (fid) {
-            if (excludeIds.indexOf(fid) >= 0) return;
-            var fp = playerById(fid);
-            out += '<option value="' + fid + '"' + (cur === fid ? " selected" : "") + ">" + esc(fp.name) + " (" + fp.index.toFixed(1) + ")</option>";
-          });
-          return out;
-        };
-        html += '<div class="field"><label>Ton partenaire</label><select id="wizPartner"><option value="">— Choisir —</option>' + friendOpts([wizard.oppId], wizard.partnerId) + "</select></div>" +
-          '<div class="field"><label>Partenaire adverse</label><select id="wizOpp2"><option value="">— Choisir —</option>' + friendOpts([wizard.oppId, wizard.partnerId], wizard.opp2Id) + "</select></div>";
       }
       html += '<div class="field"><label>Comptage</label><div class="chips">' +
         '<button class="chip ' + (!wizard.net ? "active" : "") + '" data-action="wiz-net" data-v="gross">Brut</button>' +
@@ -2956,6 +3107,28 @@ function viewScorecard() {
           '<input type="number" id="netPct" value="' + pct + '" min="0" max="100" step="5">' +
           '<div class="net-hint">Les totaux de coups reçus sont répartis sur les trous par ordre de difficulté (SI 1 → ' + course.pars.length + '). Le joueur (ou l\u2019équipe) le plus indexé reçoit ensuite ce pourcentage de la différence.</div>' +
           '<div class="net-info">' + netInfoHtml(wizard, course, pct) + "</div></div>";
+      }
+      html += '<div class="field"><label>Adversaire</label>';
+      var opps = state.friendIds.map(playerById);
+      opps.forEach(function (p) {
+        html += '<div class="player-row ' + (wizard.oppId === p.id ? "selected" : "") + '" data-action="wiz-opp" data-id="' + p.id + '">' +
+          avatarHtml(p, "sm") +
+          '<div class="player-who"><div class="player-name">' + esc(p.name) + '</div><div class="player-sub">Index ' + p.index.toFixed(1) + "</div></div>" +
+          '<div class="check">' + ico("flag") + "</div></div>";
+      });
+      html += "</div>";
+      if (wizard.oppId && wizard.team !== "solo") {
+        var friendOpts = function (excludeIds, cur) {
+          var out = "";
+          state.friendIds.forEach(function (fid) {
+            if (excludeIds.indexOf(fid) >= 0) return;
+            var fp = playerById(fid);
+            out += '<option value="' + fid + '"' + (cur === fid ? " selected" : "") + ">" + esc(fp.name) + " (" + fp.index.toFixed(1) + ")</option>";
+          });
+          return out;
+        };
+        html += '<div class="field"><label>Ton partenaire</label><select id="wizPartner"><option value="">— Choisir —</option>' + friendOpts([wizard.oppId], wizard.partnerId) + "</select></div>" +
+          '<div class="field"><label>Partenaire adverse</label><select id="wizOpp2"><option value="">— Choisir —</option>' + friendOpts([wizard.oppId, wizard.partnerId], wizard.opp2Id) + "</select></div>";
       }
       if (wizard.cardLater) {
         html += '<div class="field"><label>Saisie</label><div class="chips">' +
@@ -2990,20 +3163,26 @@ function viewScorecard() {
     }
 
     if (isMulti && wizard.type === "leloup") {
+      html += '<div class="field" style="margin-top:10px"><label>Comptage</label><div class="chips">' +
+        '<button class="chip ' + (wizard.wolfNet ? "active" : "") + '" data-action="wiz-wnet" data-v="net">Net · coups rendus</button>' +
+        '<button class="chip ' + (!wizard.wolfNet ? "active" : "") + '" data-action="wiz-wnet" data-v="gross">Brut</button></div>' +
+        '<div class="net-hint">' + (wizard.wolfNet ? "Les coups reçus de chaque joueur (selon son index et les boules de départ) sont appliqués à chaque trou pour équilibrer les niveaux." : "Les scores bruts sont comparés, sans coups reçus.") + "</div></div>";
       html += '<div class="field"><label>Les trois autres joueurs</label>' +
         '<select id="chou1" style="margin-bottom:8px"><option value="">— Joueur 1 : choisir —</option>' + friendOptsAll(wizard.chou1) + "</select>" +
         '<select id="chou2" style="margin-bottom:8px"><option value="">— Joueur 2 : choisir —</option>' + friendOptsAll(wizard.chou2) + "</select>" +
         '<select id="chou3"><option value="">— Joueur 3 : choisir —</option>' + friendOptsAll(wizard.chou3) + "</select>" +
-        '<div class="net-hint">Le Loup 🐺 : 4 joueurs, le loup tourne à chaque trou (Moi → joueur 1 → joueur 2 → joueur 3). Il choisit un allié (2 pts chacun en 2 contre 2), joue seul (3 pts) ou annonce « aveugle » avant les départs (4 pts, ou 1 pt à chacun des 3 s’il perd).</div>' +
-        '<div class="field" style="margin-top:10px"><label>Comptage</label><div class="chips">' +
-        '<button class="chip ' + (wizard.wolfNet ? "active" : "") + '" data-action="wiz-wnet" data-v="net">Net · coups rendus</button>' +
-        '<button class="chip ' + (!wizard.wolfNet ? "active" : "") + '" data-action="wiz-wnet" data-v="gross">Brut</button></div>' +
-        '<div class="net-hint">' + (wizard.wolfNet ? "Les coups reçus de chaque joueur (selon son index et les boules de départ) sont appliqués à chaque trou pour équilibrer les niveaux." : "Les scores bruts sont comparés, sans coups reçus.") + "</div></div></div>";
+        '<div class="net-hint">Le Loup 🐺 : 4 joueurs, le loup tourne à chaque trou (Moi → joueur 1 → joueur 2 → joueur 3). Il choisit un allié (2 pts chacun en 2 contre 2), joue seul (3 pts) ou annonce « aveugle » avant les départs (4 pts, ou 1 pt à chacun des 3 s’il perd).</div></div>';
     }
     if (isMulti && (wizard.type === "lapin" || wizard.type === "skins" || wizard.type === "banquier" || wizard.type === "shamble")) {
       var gk = wizard.type;
       var need2 = gk !== "shamble";
       var grpLbl = gk === "shamble" ? "Les membres de l’équipe" : "Les autres joueurs";
+      if (gk !== "banquier") {
+        html += '<div class="field"><label>Comptage</label><div class="chips">' +
+          '<button class="chip ' + (wizard.grpNet === false ? "active" : "") + '" data-action="wiz-grp-net" data-v="gross">Brut</button>' +
+          '<button class="chip ' + (wizard.grpNet !== false ? "active" : "") + '" data-action="wiz-grp-net" data-v="net">Net · coups rendus</button></div>' +
+          '<div class="net-hint">' + (wizard.grpNet !== false ? "Les coups reçus de chaque joueur (selon son index et les boules de départ) sont appliqués à chaque trou." : "Les scores bruts sont comparés, sans coups reçus.") + "</div></div>";
+      }
       html += '<div class="field"><label>' + grpLbl + '</label>' +
         '<select id="chou1" style="margin-bottom:8px"><option value="">— ' + (need2 ? "Joueur 1 : choisir" : "Partenaire (optionnel)") + ' —</option>' + friendOptsAll(wizard.chou1) + "</select>";
       if (need2) html += '<select id="chou2" style="margin-bottom:8px"><option value="">— Joueur 2 : choisir —</option>' + friendOptsAll(wizard.chou2) + "</select>";
@@ -3015,12 +3194,6 @@ function viewScorecard() {
           : gk === "banquier"
           ? "Banquier 🏦 : 3 ou 4 joueurs, la banque tourne. Chaque attaquant mise (il peut doubler avant le trou) ; le meilleur score net du duel emporte la mise. Le solde final le plus élevé gagne."
           : "Shamble ⛳ : tous jouent leur départ, l’équipe garde le meilleur, puis chacun termine sa propre balle. Les N meilleurs scores de l’équipe sont retenus à chaque trou.") + '</div></div>';
-      if (gk !== "banquier") {
-        html += '<div class="field"><label>Comptage</label><div class="chips">' +
-          '<button class="chip ' + (wizard.grpNet === false ? "active" : "") + '" data-action="wiz-grp-net" data-v="gross">Brut</button>' +
-          '<button class="chip ' + (wizard.grpNet !== false ? "active" : "") + '" data-action="wiz-grp-net" data-v="net">Net · coups rendus</button></div>' +
-          '<div class="net-hint">' + (wizard.grpNet !== false ? "Les coups reçus de chaque joueur (selon son index et les boules de départ) sont appliqués à chaque trou." : "Les scores bruts sont comparés, sans coups reçus.") + "</div></div>";
-      }
       if (gk === "skins") {
         html += '<div class="field"><label>Clôture des skins non remportés</label><div class="chips">' +
           '<button class="chip ' + (wizard.skinsClose !== "share" ? "active" : "") + '" data-action="wiz-skins-close" data-v="none">Non attribués</button>' +
@@ -4260,6 +4433,15 @@ document.addEventListener("click", function (e) {
   else if (action === "chart-a") { uiState.chartA = el.dataset.v; render(); }
   else if (action === "chart-b") { uiState.chartB = el.dataset.v; render(); }
   else if (action === "perf-tab") { uiState.perfTab = el.dataset.tab; render(); }
+  else if (action === "tab-year") { uiState.tabYear = el.dataset.y || "all"; render(); }
+  else if (action === "compile-metric") {
+    var mk = el.dataset.m;
+    var arr = (uiState.compileMetrics || []).slice();
+    var mi = arr.indexOf(mk);
+    if (mi >= 0) arr.splice(mi, 1); else arr.push(mk);
+    uiState.compileMetrics = arr;
+    render();
+  }
   else if (action === "perf-period") { uiState.perfPeriod = el.dataset.p; render(); }
   else if (action === "perf-format") { uiState.perfFormat = el.dataset.f; render(); }
 
@@ -4702,7 +4884,7 @@ document.addEventListener("click", function (e) {
     state.settings.notifPrefs[el.dataset.t] = state.settings.notifPrefs[el.dataset.t] === false ? true : false;
     saveState(); render();
   }
-  else if (action === "reset-demo") { resetState(); uiState = { statsTab: "stats", perfTab: "board", perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "" }; currentView = "accueil"; render(); closeModal(); toast("Données de démonstration réinitialisées"); }
+  else if (action === "reset-demo") { resetState(); uiState = { statsTab: "stats", perfTab: "tableau", tabYear: "all", tabQuery: "", compileMetrics: ["vpar", "pts", "dist", "mind"], perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "" }; currentView = "accueil"; render(); closeModal(); toast("Données de démonstration réinitialisées"); }
   else if (action === "edit-profile") openEditProfile();
   else if (action === "profile-save") {
     var nameIn = document.getElementById("editName");
@@ -4965,6 +5147,14 @@ document.addEventListener("input", function (e) {
     var inputC = document.getElementById("courseSearch");
     if (inputC) { inputC.focus(); inputC.setSelectionRange(inputC.value.length, inputC.value.length); }
     window.scrollTo(0, scrollC);
+  }
+  if (e.target.dataset && e.target.dataset.actionInput === "tab-search") {
+    uiState.tabQuery = e.target.value;
+    var scrollT = window.scrollY;
+    render();
+    var inputT = document.getElementById("tabSearch");
+    if (inputT) { inputT.focus(); inputT.setSelectionRange(inputT.value.length, inputT.value.length); }
+    window.scrollTo(0, scrollT);
   }
 });
 

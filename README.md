@@ -20,10 +20,14 @@ Aucune installation ni build nécessaire :
 | **⛳ Club-House** | Accueil : fil d'actualité, communauté, prochaines parties |
 | **📇 Carnet** | Onglets **Cartes** (toutes tes cartes de score), **Classement**, **Statistiques** (centre de performance) et **Groupes** (groupes d'amis + championnats) |
 | **⚪ Départ** | Lancer une nouvelle partie (assistant 3 étapes) |
-| **👥 Partenaires** | Amis, invitations, défis — touche un partenaire pour voir son profil (stats, mérites, dernières cartes) |
-| **🔒 Vestiaire** | Profil, mérites, mes parcours et **réglages de l'app** (notifications, format de partie par défaut, réinitialisation) |
+| **👥 Partenaires** | Amis, invitations, défis — touche un partenaire pour voir son profil ; section **🎓 Suivi de mon pro** (désigner les pros de confiance) et **dossiers élèves** pour les pros |
+| **🔒 Vestiaire** | **6 domaines en un geste** via tuiles : 👤 Mon profil · 🏆 Récompenses · ⛳ Parcours · 🎒 Mon sac · 🎓 Mon pro · ⚙️ Réglages — un domaine par écran, pas de long défilement |
 
 Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec drapeau, balle sur tee, carte de score, golfeur, vestiaire) + **cloche de notifications** avec badge non-lus. La **barre de menu est ancrée en bas de l'écran sur toutes les pages** : le contenu défile à l'intérieur de la vue, la navigation (et l'en-tête) restent toujours accessibles.
+
+### 🧭 Ergonomie : fini les longues pages
+- **Vestiaire par domaines** : six tuiles mènent chacune à un écran court (profil, récompenses, parcours, sac, pro, réglages).
+- **Navigation de section** : dans le Club-House (⏳ En attente · 📊 Pronostics · 📰 Fil) et l'Armoire à trophées (Mérites, Légendes, Cinéma, Grandes, Communauté, Voyage, Générations, Index), une rangée de puces saute directement à la section voulue (défilement doux).
 
 ### Connexion
 - **Écran d'accueil avec inscription** : nom, prénom, adresse e-mail, pseudo, mot de passe (stocké haché en local — pas de backend en V1)

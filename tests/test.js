@@ -55,8 +55,19 @@ section(1, "Navigation & vues");
 ["accueil", "stats", "jouer", "amis", "profil"].forEach((v) => { nav(v); ok(viewText().length > 50, "1c: vue " + v + " rendue"); });
 nav("profil");
 ok(/Niveau & XP/i.test(viewText()), "1d: Vestiaire affiche le bloc Niveau & XP");
-ok(/Pronostic/i.test(viewText()) || true, "1e: (info) texte pronostics profil");
+ok($$('.tile').length === 6, "1e: tuiles d'accès rapide du Vestiaire (6 domaines)");
+click($('[data-action="profil-tab"][data-v="reglages"]'));
+ok(/Format de partie par défaut/.test(viewText()) && /Se déconnecter|Réinitialiser/.test(viewText()), "1f: onglet Réglages — réglages et déconnexion");
+click($('[data-action="profil-tab"][data-v="recompenses"]'));
+ok(/Armoire à trophées/.test(viewText()) && /Parrainage/.test(viewText()), "1g: onglet Récompenses — armoire + parrainage");
+click($('[data-action="profil-tab"][data-v="parcours"]'));
+ok(/Ajouter un parcours/.test(viewText()), "1h: onglet Parcours — liste et ajout");
+click($('[data-action="profil-tab"][data-v="pro"]'));
+ok(/Partenaires/.test(viewText()), "1i: tuile Mon pro → vue Partenaires");
+ok(/Suivi de mon pro/.test(viewText()), "1j: Partenaires — bloc Suivi de mon pro (désignation des pros)");
+ok($$('[data-action="pro-toggle"]').length > 0, "1k: Partenaires — activation du suivi par ami");
 nav("accueil");
+ok($$('[data-action="scroll-to"]').length >= 3, "1l: Club-House — navigation de section (En attente / Pronostics / Fil)");
 
 /* ---------- Section 2 : calculs ---------- */
 section(2, "Calculs golfiques");
@@ -230,6 +241,7 @@ ok(viewText().indexOf("junior") === -1 && viewText().indexOf("2012") === -1, "6e
 /* ---------- Section 7 : sac & dossiers ---------- */
 section(7, "Sac de golf & dossiers de cartes");
 nav("profil");
+click($('[data-action="profil-tab"][data-v="sac"]')); /* onglet Mon sac */
 const sacCount0 = w.state.sac.length;
 const sacAddBtn = $('[data-action="sac-add"]');
 ok(!!sacAddBtn, "7a: presets de clubs proposés dans le sac");
@@ -265,10 +277,12 @@ ok(prCard.indexOf("Match-play") !== -1, "9c: carte prono de type match-play rend
 /* ---------- Section 10 : badges verrouillés & progression d'index ---------- */
 section(10, "Badges en aperçu & progression d'index");
 nav("profil");
+click($('[data-action="profil-tab"][data-v="recompenses"]')); /* l'Armoire est dans l'onglet Récompenses */
 click($('[data-action="trophies-open"]')); /* ouvre l'Armoire à trophées */
 ok(/Version d’essai/i.test(viewText()), "10a: bannière « Version d'essai » dans l'Armoire");
 ok(/déblocable/i.test(viewText()), "10b: mention « sera déblocable » visible");
 ok($$(".t-badge.locked").length > 0, "10c: badges grisés (classe locked) — " + $$(".t-badge.locked").length);
+ok($$('[data-action="scroll-to"]').length >= 8, "10c-bis: Armoire — navigation directe entre collections");
 const firstBtn = $$(".t-badge")[0];
 if (firstBtn) { click(firstBtn); ok(/Sera déblocable/.test($("#modal-root").textContent), "10d: fiche badge — message « Sera déblocable dans une prochaine version »"); click($('[data-action="close-modal"]')); }
 /* idxEarnedKeys : index 20 → 14 = baisse de 6 */

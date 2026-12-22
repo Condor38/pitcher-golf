@@ -470,6 +470,51 @@ click($('[data-action="girmiss-cycle"][data-hole="0"]'));
 ok(w.wizard.details[0].gm === null, "13z: cycle court → long → gauche → droite → aucun");
 w.wizard = null;
 
+/* ---------- 14. Parcours réel Signal de Bougy + cartes du Championnat du Club ---------- */
+console.log("\n14. Parcours Signal de Bougy (La Côte) et cartes du Championnat du Club");
+const bougy = w.courseById("bougy");
+ok(bougy && bougy.id === "bougy" && bougy.name.indexOf("La Côte") !== -1 && bougy.name.indexOf("Signal de Bougy") !== -1, "14a: parcours « Golf Club La Côte — Signal de Bougy » dans la base");
+ok(bougy.pars.length === 18 && bougy.pars.reduce((a, p) => a + p, 0) === 70, "14b: par 70 (18 trous)");
+ok(bougy.hcp.length === 18 && bougy.hcp.slice().sort((a, b) => a - b).every((v, i) => v === i + 1), "14c: SI = permutation 1-18");
+ok(bougy.cr === 68.4 && bougy.slope === 123 && bougy.meters.reduce((a, m) => a + m, 0) === 5481, "14d: CR 68.4, Slope 123, 5481 m");
+const t1 = w.state.rounds.find((r) => r.id === "bougy-t1");
+const t2 = w.state.rounds.find((r) => r.id === "bougy-t2");
+ok(!!t1 && !!t2 && t1.type === "competition" && t2.type === "competition", "14e: les 2 cartes du Championnat du Club enregistrées en compétition");
+ok(new Date(t1.date).getDate() === 12 && new Date(t1.date).getMonth() === 8 && new Date(t1.date).getFullYear() === 2026 && new Date(t2.date).getDate() === 13, "14f: dates réelles 12 et 13 septembre 2026");
+/* l'index du joueur démo peut avoir été modifié par les sections précédentes :
+   on le remet à 14.2 (valeur du profil démo) pour des points réalistes */
+const idx14 = w.playerById("me").index;
+w.playerById("me").index = 14.2;
+const st1 = w.roundSummary(t1), st2 = w.roundSummary(t2);
+ok(st1.gross === 86, "14g: tour 1 — score brut Stroke Play 86");
+ok(st2.gross === 72, "14h: tour 2 — score brut Stroke Play 72");
+/* points recalculés par l'app avec l'index ACTUEL du joueur démo (14.2) —
+   vérifiés trou par trou via les primitives validées en section 2 */
+const expPts = (r) => {
+  let pts = 0;
+  for (let h = 0; h < 18; h++) pts += w.stablefordHole(r.scores[h], bougy.pars[h], w.strokesReceived(w.playerById(r.userId).index, bougy, h));
+  return pts;
+};
+ok(st1.points === expPts(t1) && st1.points === 35, "14i: tour 1 — 35 points Stableford (recalculés avec l'index actuel 14.2)");
+ok(st2.points === expPts(t2) && st2.points === 48, "14j: tour 2 — 48 points Stableford (recalculés avec l'index actuel 14.2)");
+ok(t1.scores[13] === 8 && t2.scores[3] === 2 && t2.scores[5] === 6, "14k: scores reconstitués (double bogey au 14, birdie au 4)");
+/* migration idempotente : recharger l'état ne duplique pas les cartes */
+w.saveState();
+const nBefore = w.state.rounds.length;
+const sReload = w.loadState();
+ok(sReload.rounds.filter((r) => r.id === "bougy-t1" || r.id === "bougy-t2").length === 2, "14l: migration loadState idempotente (pas de doublon)");
+ok(sReload.rounds.length === nBefore, "14m: rechargement sans duplication de parties");
+w.playerById("me").index = idx14;
+/* visibilité dans le Carnet */
+w.uiState.statSelIds = null;
+w.uiState.perfPeriod = "all";
+w.currentView = "stats";
+w.uiState.statsTab = "cartes";
+w.render();
+const tv14 = viewText();
+ok(/Championnat du Club/.test(tv14) && /Signal de Bougy/.test(tv14), "14n: cartes visibles dans le Carnet (nom + parcours)");
+ok(/86/.test(tv14) && /72/.test(tv14), "14o: scores 86 et 72 affichés dans le Carnet");
+
 /* ---------- résultat ---------- */
 console.log("\n========================================");
 console.log("RESULTAT : " + PASS + " PASS / " + FAIL + " FAIL");

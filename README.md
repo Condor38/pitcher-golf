@@ -40,7 +40,7 @@ Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec
 
 ### Parcours
 - **★ Favoris** — marque tes parcours préférés d'une étoile (assistant de partie et Vestiaire → Mes parcours) : ils remontent en tête de liste et un filtre « ★ Favoris » les affiche seuls. Choix conservé d'une session à l'autre.
-- **21 parcours réels pré-intégrés** (Rhône-Alpes & Suisse, dont les 6 golf parcs Migros) avec données officielles : **par et handicap (SI) de chaque trou, distances (m), CR et Slope** :
+- **22 parcours réels pré-intégrés** (Rhône-Alpes & Suisse, dont les 6 golf parcs Migros) avec données officielles : **par et handicap (SI) de chaque trou, distances (m), CR et Slope** :
 
 | Parcours | Lieu | Par | CR / Slope |
 |---|---|---|---|
@@ -59,6 +59,7 @@ Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec
 | Golfpark Holzhäusern — Zugersee | Holzhäusern, Zoug 🇨🇭 | 72 | 71.9 / 133 |
 | Golfpark Waldkirch — Orange | Waldkirch, Saint-Gall 🇨🇭 | 71 | 70.9 / 133 |
 | Golfparc Signal de Bougy | Bougy-Villars, Vaud 🇨🇭 | 70 | 68.4 / 123 |
+| Golf Club La Côte — Signal de Bougy (Jaunes) | Bougy-Villars, Vaud 🇨🇭 | 70 | 68.4 / 123 |
 | Golfpark Oberkirch — Campus | Oberkirch, Lucerne 🇨🇭 | 32 (9 t) | — |
 | Golfpark Oberkirch — 18 trous Panorama | Oberkirch, Lucerne 🇨🇭 | 71 | 71.8 / 139 |
 | Domaine Impérial | Anières, Genève 🇨🇭 | 72 | 73.2 / 132 |
@@ -72,6 +73,7 @@ Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec
 - Sources : sites officiels des clubs et cartes de score officielles Migros (PDF), souslepar.com, flyawaygolf.com, offcourse.co, allsquaregolf.com, provisualizer.com, golfclub-oberkirch.ch, golfify.io, 1golf.eu
 - Ratings officiels issus des tables de Course Handicap fournies : Holzhäusern/Zugersee 2019 (Blancs CR 71.9/Slope 133), Bern-Moossee 2026 (CR 73.5/Slope 132), Signal de Bougy hommes (CR 68.4/Slope 123), Oberkirch 18 Panorama (Blancs CR 71.8/Par 71/Slope 139). Les départs Jaunes/Bleus/Rouges existent aussi dans ces tables.
 - Signal de Bougy : par, SI et distances (départ Blancs, 5433 m) issus de la carte de score officielle fournie ; totaux Out 2620 / In 2813 vérifiés.
+- Golf Club La Côte (Signal de Bougy, départ Jaunes 5481 m, CR 68.4/Slope 123) : pars, SI et distances issus des cartes du Championnat du Club 2026 fournies (distances du départ Jaunes, trou 9 : 308 m) ; SI vérifié = permutation 1-18.
 - Moossee Bern 18 : SI et distances (départ 6283 m) issus de la carte Strokesaver 2026 fournie ; sous-totaux Aller 3101 / Retour 3182 vérifiés. Le SI 2026 diffère de la version précédente (trous 3, 8, 10, 12, 14, 16, 17 modifiés).
 - Oberkirch 18 Panorama : pars, SI et distances (départ Blancs 5904 m) issus de la carte officielle fournie ; sous-totaux 2901 / 3003 vérifiés, SI aller = impairs / retour = pairs complet.
 - Domaine Impérial : pars, SI et distances (départ Blancs 6217 m) issus de la carte officielle fournie ; totaux des 5 départs vérifiés (Noir 6307, Blanc 6217, Jaune 5890, Bleu 5476, Rouge 4960). Ratings officiels (table Course Handicap Stand 11.04.26) : Weiss 73.2/132, Gelb 71.5/131, Blau 69.6/129, Rot 66.8/127 — le départ Noir (6307 m) n'y figure pas.
@@ -80,6 +82,10 @@ Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec
 - Bossey : CR/Slope corrigés d'après la carte officielle fournie (départ 1 : 71.6/140, hypothèse départ 1 = Blancs ; l'ancienne valeur 72.2/135 venait d'annuaires en ligne). Par et SI confirmés identiques sur la carte.
 - Réserves de données : Les Brocards (par, distances, CR/Slope mais SI par trou non publié) ; distances Otelfingen/Moossee/Waldkirch/Holzhäusern converties des yards (× 0,9144) sauf Moossee (carte 2026 officielle). Les données manquantes pourront être complétées avec les cartulaires fournis.
 - Trois Vallons : le total Repère 4 imprimé sur la carte (5108 m) ne correspond pas à la somme des valeurs trou par trou (2301 m ×2) ; seul le Repère 1 (vérifié) est intégré.
+
+### Cartes réelles enregistrées
+
+- **Championnat du Club 2026 — Golf Club La Côte (Signal de Bougy)** : les deux tours du championnat sont enregistrés comme parties réelles en compétition, reconstitués trou par trou depuis les cartes de score photographiées et les résumés officiels de l'application de la fédération (CR 68.4, Slope 123, Course Hcp 4, PCC 0). **Tour 1 (12.09.2026)** : 86 coups — Score Brut Ajusté 86, 24 points Stableford réels (Aller 40 coups / 15 pts, Retour 46 / 9). **Tour 2 (13.09.2026)** : 72 coups — SBA 72, 38 points réels (36/19 et 36/19), dont un birdie au trou 4 (2) et un double bogey au 6. Différentiels officiels : 16.2 puis 3.3, index passé de 5.2 à 4.7. Les cartes sont ajoutées aussi bien dans les données de démonstration que via une migration automatique et idempotente pour les états existants (aucun doublon au rechargement). Dans la démo locale, les points Stableford affichés sont recalculés avec l'index du profil de démonstration (l'application fonctionne sans backend) ; les coups bruts 86 et 72 sont préservés tels quels.
 
 ### Fonctionnalités premières
 - **Nommer et renommer ses parties** — à l'étape 2 de l'assistant, un champ **« Nom de la partie »** (optionnel) permet de personnaliser chaque partie (« Sortie du club », « Défi du dimanche »…) ; le nom remplace le parcours dans l'historique, le détail et le fil d'actualité, et chaque partie peut être **renommer à tout moment** depuis son détail (bouton « ✏️ Renommer »).
@@ -285,7 +291,7 @@ Cloche avec **badge non-lus** dans l'en-tête, centre de notifications, interrup
 ## 🧱 Technique
 
 - **HTML / CSS / JavaScript vanilla** — zéro dépendance, zéro build.
-- **Tests automatisés** : `npm install jsdom` puis `node tests/test.js` (146 vérifications : calculs, XP, badges verrouillés, pronostics match-play, parrainage, générations, sac/dossiers, notifications, assistant ergonomique, onglet Tableau, et tableau de bord statistiques avancé — SBA, jauge FIR, GIR + directions, putting, scrambling, maîtrise, sélection manuelle des parties).
+- **Tests automatisés** : `npm install jsdom` puis `node tests/test.js` (161 vérifications : calculs, XP, badges verrouillés, pronostics match-play, parrainage, générations, sac/dossiers, notifications, assistant ergonomique, onglet Tableau, et tableau de bord statistiques avancé — SBA, jauge FIR, GIR + directions, putting, scrambling, maîtrise, sélection manuelle des parties, parcours Signal de Bougy et cartes du Championnat du Club).
 - Données de **démonstration** incluses (joueurs, parties, fil, défis) + **persistance localStorage**.
 - Bouton « Réinitialiser les données de démonstration » dans le Vestiaire → Réglages.
 - Design mobile-first (responsive), palette **vert golf + accents dorés sur fond crème**, pensé pour évoluer vers une app iOS/Android.

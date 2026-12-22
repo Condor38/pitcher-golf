@@ -231,6 +231,17 @@ var COURSES = [
     city: "Parcours compact 9 trous",
     pars: [4, 3, 5, 4, 3, 4, 4, 3, 5],
   },
+  {
+    id: "bougy",
+    name: "Golf Club La Côte — Signal de Bougy",
+    city: "Bougy-Villars — Suisse 🇨🇭",
+    pars: [5, 4, 4, 3, 4, 4, 3, 4, 4, 4, 3, 4, 4, 4, 4, 5, 3, 4],
+    hcp: [11, 1, 7, 13, 9, 3, 17, 15, 5, 14, 18, 10, 16, 8, 12, 6, 4, 2],
+    meters: [449, 354, 357, 153, 290, 339, 137, 281, 308, 382, 101, 323, 332, 320, 277, 466, 201, 411],
+    teeName: "Jaunes",
+    cr: 68.4,
+    slope: 123,
+  },
 ];
 
 /* Tous les parcours : intégrés + parcours ajoutés par l'utilisateur */
@@ -312,6 +323,20 @@ function daysAhead(n, hour) {
   return d.getTime();
 }
 
+/* Cartes réelles du Championnat du Club 2026 au Golf Club La Côte
+   (Signal de Bougy) — reconstituées depuis les cartes de score photographiées.
+   Tour 1 (12.09.2026) : 86 coups / 24 pts · Tour 2 (13.09.2026) : 72 coups / 38 pts
+   (points réels calculés avec 4 coups reçus sur les SI 1-2-3-4, index 5.2 au départ).
+   Partagées entre seedState et la migration de loadState. */
+function bougyRounds() {
+  var d1 = new Date(2026, 8, 12, 9).getTime();
+  var d2 = new Date(2026, 8, 13, 9).getTime();
+  return [
+    { id: "bougy-t1", userId: "me", courseId: "bougy", type: "competition", name: "Championnat du Club — Tour 1", date: d1, index: 5.2, scores: [5, 4, 6, 3, 4, 5, 3, 4, 6, 5, 3, 4, 6, 8, 4, 6, 4, 6], details: null, oppScores: null },
+    { id: "bougy-t2", userId: "me", courseId: "bougy", type: "competition", name: "Championnat du Club — Tour 2", date: d2, index: 5.2, scores: [5, 4, 4, 2, 4, 6, 3, 4, 4, 4, 3, 4, 5, 4, 4, 5, 3, 4], details: null, oppScores: null },
+  ];
+}
+
 function seedState() {
   var gc1 = courseById("gc1");
   var gc2 = courseById("gc2");
@@ -344,7 +369,7 @@ function seedState() {
     if (p.sponsorCode === undefined) p.sponsorCode = null;
   });
 
-  var rounds = [
+  var rounds = bougyRounds().concat([
     { id: "r1", userId: "me", courseId: "gc4", type: "competition", date: daysAgo(3), index: 14.2, scores: genScores(101, gc4, 3, 1.4), details: genDetails(101, gc4, 0.58), oppScores: null },
     { id: "r2", userId: "me", courseId: "ac", type: "amical", date: daysAgo(7), index: 14.2, scores: genScores(102, ac, 1, 1.2), details: genDetails(102, ac, 0.6), oppScores: null },
     { id: "r3", userId: "u2", courseId: "gc1", type: "competition", date: daysAgo(5), index: 9.8, scores: genScores(103, gc1, -1, 1.1), details: genDetails(103, gc1, 0.68), oppScores: null },
@@ -364,7 +389,7 @@ function seedState() {
     { id: "r17", userId: "me", courseId: "imp1", type: "amical", date: daysAgo(80), index: 17.2, scores: genScores(117, courseById("imp1"), 6, 1.9), details: genDetails(117, courseById("imp1"), 0.38), oppScores: null },
     { id: "r18", userId: "me", courseId: "es1", type: "competition", date: daysAgo(95), index: 17.5, scores: genScores(118, courseById("es1"), 7, 2.0), details: genDetails(118, courseById("es1"), 0.36), oppScores: null },
     { id: "r19", userId: "u5", courseId: "gc2", type: "amical", date: daysAgo(14), index: 5.2, scores: genScores(119, gc2, -1, 1.0), details: genDetails(119, gc2, 0.74), oppScores: null },
-  ];
+  ]);
 
   var posts = [
     { id: "p1", userId: "u2", type: "round", roundId: "r3", date: daysAgo(5, 18), reactions: { "👏": ["me", "u5"], "🔥": ["u3"] } },
@@ -465,6 +490,10 @@ function loadState() {
       if (!s.settings.lastBirthdayCheck) s.settings.lastBirthdayCheck = null;
       if (s.settings.socialNotifs === undefined) s.settings.socialNotifs = true;
       if (!s.settings.notifPrefs) s.settings.notifPrefs = {};  /* préférences distinctes par type */
+      /* Migration : cartes réelles du Championnat du Club (Signal de Bougy) */
+      if (s.rounds && !s.rounds.some(function (r) { return r.id === "bougy-t1"; })) {
+        bougyRounds().forEach(function (r) { s.rounds.push(r); });
+      }
       if (s.players) s.players.forEach(function (p) {
         if (p.pseudo === undefined) p.pseudo = p.name;
         if (p.club === undefined) p.club = "";

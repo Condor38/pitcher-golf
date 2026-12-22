@@ -22,7 +22,7 @@ var SCORE_LABELS = { albatros: "Albatros", eagle: "Eagle", birdie: "Birdie", par
 /* Détails d'un trou : putts / fairway / GIR / pénalités / bunkers */
 function holeFacts(round, course, h) {
   var d = (round.details && round.details[h]) ? round.details[h] : {};
-  var strokes = round.scores[h];
+  var strokes = (round.scores && round.scores[h] !== undefined && round.scores[h] !== null) ? round.scores[h] : null;   /* partie planifiée ou sans carte : aucune donnée */
   var par = course.pars[h];
   var putts = (d.p === undefined || d.p === null || d.p === "") ? null : Number(d.p);
   var gir = null;
@@ -39,6 +39,7 @@ function holeFacts(round, course, h) {
     putts: putts,
     gir: gir,
     fairway: par >= 4 ? (d.f || null) : null,   /* FIR : par 4 et 5 uniquement */
+    girMiss: d.gm || null,   /* direction du GIR manqué : short / long / left / right */
     penalties: (d.pen === undefined || d.pen === null) ? null : Number(d.pen),
     bunkers: (d.b === undefined || d.b === null) ? null : Number(d.b),
   };
@@ -55,11 +56,13 @@ function roundDetail(round) {
       dist: { albatros: 0, eagle: 0, birdie: 0, par: 0, bogey: 0, double: 0, triple: 0 },
       par3: { n: 0, strokes: 0 }, par4: { n: 0, strokes: 0 }, par5: { n: 0, strokes: 0 },
       front: null, back: null,
-      putts: 0, puttsHoles: 0, putts1: 0, putts2: 0, putts3: 0, threePutts: 0,
+      putts: 0, puttsHoles: 0, putts0: 0, putts1: 0, putts2: 0, putts3: 0, putts4: 0, threePutts: 0,
       gir: 0, girHoles: 0, girByPar: { 3: { n: 0, hit: 0 }, 4: { n: 0, hit: 0 }, 5: { n: 0, hit: 0 } },
+      girMiss: { short: 0, long: 0, left: 0, right: 0 },
       firEligible: 0, firHit: 0, firLeft: 0, firRight: 0, firUnknown: 0,
-      scrambles: 0, missedGir: 0,
-      penalties: 0, penaltiesHoles: 0, bunkers: 0, bunkersHoles: 0,
+      scrambles: 0, missedGir: 0, scrOcc: 0, scrDone: 0, scrBunkOcc: 0, scrBunkDone: 0,
+      penalties: 0, penaltiesHoles: 0, bunkers: 0, bunkersHoles: 0, bunkerHoles: 0,
+      sba: 0, sbaHoles: 0,
       index: round.index !== undefined ? round.index : null,
       noCard: true,
     };
@@ -70,11 +73,13 @@ function roundDetail(round) {
     dist: { albatros: 0, eagle: 0, birdie: 0, par: 0, bogey: 0, double: 0, triple: 0 },
     par3: { n: 0, strokes: 0 }, par4: { n: 0, strokes: 0 }, par5: { n: 0, strokes: 0 },
     front: null, back: null,
-    putts: 0, puttsHoles: 0, putts1: 0, putts2: 0, putts3: 0, threePutts: 0,
+    putts: 0, puttsHoles: 0, putts0: 0, putts1: 0, putts2: 0, putts3: 0, putts4: 0, threePutts: 0,
     gir: 0, girHoles: 0, girByPar: { 3: { n: 0, hit: 0 }, 4: { n: 0, hit: 0 }, 5: { n: 0, hit: 0 } },
+    girMiss: { short: 0, long: 0, left: 0, right: 0 },
     firEligible: 0, firHit: 0, firLeft: 0, firRight: 0, firUnknown: 0,
-    scrambles: 0, missedGir: 0,
-    penalties: 0, penaltiesHoles: 0, bunkers: 0, bunkersHoles: 0,
+    scrambles: 0, missedGir: 0, scrOcc: 0, scrDone: 0, scrBunkOcc: 0, scrBunkDone: 0,
+    penalties: 0, penaltiesHoles: 0, bunkers: 0, bunkersHoles: 0, bunkerHoles: 0,
+    sba: 0, sbaHoles: 0,
     index: round.index !== undefined ? round.index : null,
   };
   var frontDiff = 0, frontN = 0, backDiff = 0, backN = 0;
@@ -92,13 +97,23 @@ function roundDetail(round) {
     else if (n >= 18 && h < 9) { frontDiff += f.diff; frontN++; } else if (n >= 18) { backDiff += f.diff; backN++; }
     if (f.putts !== null) {
       det.putts += f.putts; det.puttsHoles++;
-      if (f.putts === 1) det.putts1++;
+      if (f.putts === 0) det.putts0++;          /* trou explicitement enregistré à 0 putt */
+      else if (f.putts === 1) det.putts1++;
       else if (f.putts === 2) det.putts2++;
       else if (f.putts >= 3) { det.putts3 += f.putts; det.threePutts++; }
+      if (f.putts >= 4) det.putts4++;
     }
     if (f.gir !== null) {
       det.girHoles++;
       if (f.gir) det.gir++;
+      else {
+        if (f.girMiss) det.girMiss[f.girMiss] = (det.girMiss[f.girMiss] || 0) + 1;
+        if (!f.isX) {   /* scrambling : uniquement les greens manqués avec résultat connu */
+          det.scrOcc++;
+          if (f.strokes <= f.par) det.scrDone++;
+          if (f.bunkers !== null && f.bunkers > 0) { det.scrBunkOcc++; if (f.strokes <= f.par) det.scrBunkDone++; }
+        }
+      }
       det.girByPar[f.par].n++;
       if (f.gir) det.girByPar[f.par].hit++;
     }
@@ -115,6 +130,12 @@ function roundDetail(round) {
     }
     if (f.penalties !== null) { det.penalties += f.penalties; det.penaltiesHoles++; }
     if (f.bunkers !== null) { det.bunkers += f.bunkers; det.bunkersHoles++; }
+    if (f.bunkers !== null && f.bunkers > 0) det.bunkerHoles++;
+    if (!f.isX) {   /* Score Brut Ajusté (SBA) : chaque trou plafonné au double bogey net */
+      var recH = typeof strokesReceived === "function" ? strokesReceived(round.index || 0, course, h) : 0;
+      det.sba += Math.min(f.strokes, f.par + recH + 2);
+      det.sbaHoles++;
+    }
   }
   det.vsPar = det.gross - det.parTotal;
   if (frontN) det.front = frontDiff / frontN;
@@ -137,7 +158,9 @@ function filterRounds(rounds, f) {
     if (f.format === "9") out = out.filter(function (r) { return courseById(r.courseId).pars.length === 9; });
     if (f.format === "18") out = out.filter(function (r) { return courseById(r.courseId).pars.length === 18; });
     if (f.type && f.type !== "all") out = out.filter(function (r) { return r.type === f.type; });
-    if (f.period === "5" || f.period === "10" || f.period === "20") out = out.slice(0, Number(f.period));
+    if (f.champ && f.champ !== "all") out = out.filter(function (r) { return f.champ === "none" ? !r.champId : r.champId === f.champ; });
+    if (f.ids) out = out.filter(function (r) { return f.ids.indexOf(r.id) !== -1; });   /* sélection manuelle : remplace le filtre 5/10/20 */
+    else if (f.period === "5" || f.period === "10" || f.period === "20") out = out.slice(0, Number(f.period));
     else if (f.period === "season") {
       var y = new Date().getFullYear();
       out = out.filter(function (r) { return new Date(r.date).getFullYear() === y; });
@@ -181,13 +204,14 @@ function aggregateStats(rounds) {
     dist: { albatros: 0, eagle: 0, birdie: 0, par: 0, bogey: 0, double: 0, triple: 0 },
     par3: { n: 0, strokes: 0 }, par4: { n: 0, strokes: 0 }, par5: { n: 0, strokes: 0 },
     frontSum: 0, frontN: 0, backSum: 0, backN: 0,
-    putts: 0, puttsHoles: 0, putts1: 0, putts2: 0, putts3: 0, threePutts: 0,
+    putts: 0, puttsHoles: 0, putts0: 0, putts1: 0, putts2: 0, putts3: 0, putts4: 0, threePutts: 0,
     puttsRoundSum: 0, puttsRoundN: 0,
     gir: 0, girHoles: 0,
     girByPar: { 3: { n: 0, hit: 0 }, 4: { n: 0, hit: 0 }, 5: { n: 0, hit: 0 } },
+    girMiss: { short: 0, long: 0, left: 0, right: 0 },
     firEligible: 0, firHit: 0, firLeft: 0, firRight: 0,
-    scrambles: 0, missedGir: 0,
-    penalties: 0, bunkers: 0,
+    scrambles: 0, missedGir: 0, scrOcc: 0, scrDone: 0, scrBunkOcc: 0, scrBunkDone: 0,
+    penalties: 0, bunkers: 0, bunkerHoles: 0, sbaSum: 0, sbaN: 0, brutSum: 0, brutN: 0,
     best: null, worst: null,
     sg: { total: 0, putting: 0, ttg: 0 },
     sgRounds: 0,
@@ -208,14 +232,19 @@ function aggregateStats(rounds) {
     if (d.front !== null) { ag.frontSum += d.front * 9; ag.frontN += 9; }
     if (d.back !== null) { ag.backSum += d.back * 9; ag.backN += 9; }
     ag.putts += d.putts; ag.puttsHoles += d.puttsHoles;
-    ag.putts1 += d.putts1; ag.putts2 += d.putts2; ag.putts3 += d.putts3; ag.threePutts += d.threePutts;
+    ag.putts0 += d.putts0; ag.putts1 += d.putts1; ag.putts2 += d.putts2; ag.putts3 += d.putts3; ag.putts4 += d.putts4; ag.threePutts += d.threePutts;
     if (d.puttsHoles === d.holes && d.holes >= 9) { ag.puttsRoundSum += d.putts; ag.puttsRoundN++; }
     ag.gir += d.gir; ag.girHoles += d.girHoles;
     [3, 4, 5].forEach(function (p) { ag.girByPar[p].n += d.girByPar[p].n; ag.girByPar[p].hit += d.girByPar[p].hit; });
+    ["short", "long", "left", "right"].forEach(function (k) { ag.girMiss[k] += d.girMiss[k] || 0; });
     ag.firEligible += d.firEligible; ag.firHit += d.firHit;
     ag.firLeft += d.firLeft; ag.firRight += d.firRight;
     ag.scrambles += d.scrambles; ag.missedGir += d.missedGir;
-    ag.penalties += d.penalties; ag.bunkers += d.bunkers;
+    ag.scrOcc += d.scrOcc; ag.scrDone += d.scrDone;
+    ag.scrBunkOcc += d.scrBunkOcc; ag.scrBunkDone += d.scrBunkDone;
+    ag.penalties += d.penalties; ag.bunkers += d.bunkers; ag.bunkerHoles += d.bunkerHoles;
+    if (d.sbaHoles) { ag.sbaSum += d.sba; ag.sbaN++; }
+    if (d.holes) { ag.brutSum += d.gross; ag.brutN++; }
     if (!ag.best || d.vsPar < ag.best.vsPar || (d.vsPar === ag.best.vsPar && d.points > ag.best.points)) ag.best = d;
     if (!ag.worst || d.vsPar > ag.worst.vsPar) ag.worst = d;
     d.facts = [];
@@ -234,6 +263,12 @@ function aggregateStats(rounds) {
       doubles: d.dist.double + d.dist.triple,
       index: r.index !== undefined ? r.index : null,
       courseId: r.courseId,
+      brut: d.gross,
+      sba: d.sbaHoles ? d.sba : null,
+      roundId: r.id,
+      type: r.type || "amical",
+      name: r.name || null,
+      round: r,
     });
   });
   ag.holeAvg = holeSum.map(function (s, i) { return holeN[i] ? s / holeN[i] : null; });
@@ -253,6 +288,11 @@ function aggregateStats(rounds) {
   ag.puttsPerHole = ag.puttsHoles ? ag.putts / ag.puttsHoles : null;
   ag.puttsPerRound = ag.puttsRoundN ? ag.puttsRoundSum / ag.puttsRoundN : null;
   ag.scramblePct = ag.missedGir ? Math.round(100 * ag.scrambles / ag.missedGir) : null;
+  ag.scrPct = ag.scrOcc ? Math.round(100 * ag.scrDone / ag.scrOcc) : null;
+  ag.scrBunkPct = ag.scrBunkOcc ? Math.round(100 * ag.scrBunkDone / ag.scrBunkOcc) : null;
+  ag.girMissRec = ag.girMiss.short + ag.girMiss.long + ag.girMiss.left + ag.girMiss.right;
+  ag.avgSba = ag.sbaN ? ag.sbaSum / ag.sbaN : null;
+  ag.avgBrut = ag.brutN ? ag.brutSum / ag.brutN : null;
   ag.sgAvg = ag.sgRounds ? { total: ag.sg.total / ag.sgRounds, putting: ag.sg.putting / ag.sgRounds, ttg: ag.sg.ttg / ag.sgRounds } : null;
   return ag;
 }

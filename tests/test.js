@@ -393,6 +393,83 @@ $("#tabSearch").value = "zzz-introuvable";
 $("#tabSearch").dispatchEvent(new w.Event("input", { bubbles: true }));
 ok(/Aucune partie ne correspond/.test(viewText()), "12u: recherche — message vide quand aucun résultat");
 
+/* ---------- Section 13 : tableau de bord statistiques avancé ---------- */
+section(13, "Statistiques — tableau de bord avancé");
+const dets13 = gc1.pars.map((par, h) => ({
+  p: 2,
+  f: par >= 4 ? (h % 3 === 0 ? "hit" : h % 3 === 1 ? "left" : "right") : null,
+  g: h % 2 === 0 ? true : false,
+  gm: h % 2 === 1 ? (h % 4 === 1 ? "short" : "long") : null,
+  pen: h % 5 === 0 ? 1 : 0,
+  b: h % 6 === 0 ? 1 : 0,
+}));
+w.state.rounds.push({ id: "rx13", userId: "me", courseId: "gc1", type: "competition", date: Date.now() - 3600e3, index: 0, scores: gc1.pars.slice(), details: dets13, oppScores: null });
+w.saveState();
+nav("stats");
+ok($$('[data-action="perf-tab"]').length === 10, "13a: 10 catégories de statistiques");
+ok($$('[data-action="perf-tab"][data-tab="scrambling"]').length === 1 && $$('[data-action="perf-tab"][data-tab="maitrise"]').length === 1, "13b: catégories Scrambling et Maîtrise présentes");
+click($('[data-action="perf-tab"][data-tab="evolution"]'));
+let tv13 = viewText();
+ok(/Score brut Stroke Play/.test(tv13) && /Score Brut Ajusté \(SBA\)/.test(tv13), "13c: libellés obligatoires « Score brut Stroke Play » et « Score Brut Ajusté (SBA) »");
+ok(/Points Stableford/.test(tv13) && $$(".evo-chart").length >= 2, "13d: graphique Stableford indépendant (2 graphiques distincts)");
+ok($$('[data-action="evo-point"]').length >= 4, "13e: points cliquables sur les courbes");
+click($$('[data-action="evo-point"]')[0]);
+tv13 = viewText();
+ok(/Fiche de la partie/.test(tv13) && /Compétition \/ groupe/.test(tv13) && /Format de jeu/.test(tv13) && /Points Stableford/.test(tv13), "13f: fiche de la partie au toucher d'un point");
+click($$('[data-action="evo-point"]')[0]);
+ok(!/Fiche de la partie/.test(viewText()), "13g: la fiche se referme");
+click($('[data-action="perf-tab"][data-tab="depart"]'));
+tv13 = viewText();
+ok($$(".fir-gauge svg path").length >= 3 && /Ratés à gauche/.test(tv13) && /Fairways touchés/.test(tv13), "13h: jauge FIR semi-circulaire (3 secteurs + légende avec % et nombres)");
+ok(/par 4 et par 5/.test(tv13) && /ne comptent jamais comme des fairways ratés/.test(tv13), "13i: FIR — règles (par 3 exclus, non renseignés exclus)");
+click($('[data-action="perf-tab"][data-tab="approches"]'));
+tv13 = viewText();
+ok($$(".gir-bars .bar-col").length === 5, "13j: diagramme en bâtons des approches (5 catégories)");
+ok($$(".green-zones svg").length === 1 && /Court/.test(tv13) && /Long/.test(tv13) && /Gauche/.test(tv13) && /Droite/.test(tv13), "13k: représentation visuelle du green (zones des ratés)");
+click($('[data-action="perf-tab"][data-tab="putt"]'));
+tv13 = viewText();
+ok($$(".donut-wrap").length >= 1 && /4 putts et \+/.test(tv13), "13l: camembert de répartition des putts (1/2/3/4+)");
+ok(/Trous à 0 putt/.test(tv13) && /Trous analysés/.test(tv13), "13m: indicateurs putting (total, trous analysés, 0 putt explicite)");
+click($('[data-action="perf-tab"][data-tab="scrambling"]'));
+tv13 = viewText();
+ok(/Scrambling global/.test(tv13) && /Scrambling après bunker/.test(tv13) && /occasions analysées/.test(tv13), "13n: scrambling global + après bunker (% / réussites / occasions)");
+click($('[data-action="perf-tab"][data-tab="maitrise"]'));
+tv13 = viewText();
+ok(/Pénalités \/ partie/.test(tv13) && /Pénalités \/ 18 trous/.test(tv13) && /Sorties de bunker/.test(tv13) && /Trous avec bunker/.test(tv13), "13o: maîtrise du parcours (pénalités, bunkers, putting rappel)");
+click($('[data-action="perf-tab"][data-tab="tableau"]'));
+click($('[data-action="stat-sel-open"]'));
+ok($$(".sel-row").length >= 10 && /Appliquer la sélection/.test(viewText()), "13p: panneau de sélection manuelle (liste des parties avec case, date, parcours, type)");
+ok(/brut SP/.test(viewText()) && /SBA/.test(viewText()) && /pts/.test(viewText()), "13q: lignes de sélection — brut, SBA, points Stableford");
+click($$(".sel-row")[0]);
+click($('[data-action="stat-sel-apply"]'));
+ok(w.uiState.statSelIds && w.uiState.statSelIds.length === 1, "13r: application de la sélection (remplace le filtre 5/10/20)");
+ok(/Sélection manuelle active/.test(viewText()), "13s: bandeau de sélection active, statistiques recalculées");
+click($('[data-action="stat-sel-reset"]'));
+ok(w.uiState.statSelIds === null && !/Sélection manuelle active/.test(viewText()), "13t: réinitialisation des filtres");
+const sbaRound = { id: "sb13", userId: "me", courseId: "gc1", type: "amical", date: Date.now(), index: 0, scores: gc1.pars.map((p, i) => (i === 0 ? 8 : p)), details: null, oppScores: null };
+const det13 = w.roundDetail(sbaRound);
+ok(det13.gross === 76 && det13.sba === 74, "13u: SBA — trou plafonné au double bogey net (8 sur par 4 compté 6)");
+const scrRound = { id: "sc13", userId: "me", courseId: "gc1", type: "amical", date: Date.now(), index: 0, scores: gc1.pars.slice(), details: gc1.pars.map((par, h) => ({ p: null, f: null, pen: 0, b: h === 1 ? 1 : 0, g: h < 2 ? false : null, gm: h === 0 ? "left" : h === 1 ? "short" : null })), oppScores: null };
+const ag13 = w.aggregateStats([scrRound]);
+ok(ag13.scrOcc === 2 && ag13.scrDone === 2 && ag13.scrPct === 100, "13v: scrambling — 2 occasions, 2 pars sauvés (100 %)");
+ok(ag13.scrBunkOcc === 1 && ag13.scrBunkDone === 1, "13w: scrambling après bunker — 1 occasion, 1 réussite");
+ok(ag13.girMissRec === 2 && ag13.girMiss.left === 1 && ag13.girMiss.short === 1, "13x: direction des greens manqués enregistrée (court, gauche)");
+w.startWizard();
+w.wizard.step = 3;
+w.wizard.detail = true;
+w.wizard.scores = gc1.pars.slice();
+w.wizard.details = gc1.pars.map(() => ({ p: null, f: null, pen: 0, b: 0, g: null, gm: null }));
+w.currentView = "scorecard";
+w.render();
+click($('[data-action="girmiss-cycle"][data-hole="0"]'));
+ok(w.wizard.details[0].gm === "short", "13y: assistant — direction du green manqué saisissable");
+click($('[data-action="girmiss-cycle"][data-hole="0"]'));
+click($('[data-action="girmiss-cycle"][data-hole="0"]'));
+click($('[data-action="girmiss-cycle"][data-hole="0"]'));
+click($('[data-action="girmiss-cycle"][data-hole="0"]'));
+ok(w.wizard.details[0].gm === null, "13z: cycle court → long → gauche → droite → aucun");
+w.wizard = null;
+
 /* ---------- résultat ---------- */
 console.log("\n========================================");
 console.log("RESULTAT : " + PASS + " PASS / " + FAIL + " FAIL");

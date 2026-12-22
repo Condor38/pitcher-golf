@@ -515,6 +515,25 @@ const tv14 = viewText();
 ok(/Championnat du Club/.test(tv14) && /Signal de Bougy/.test(tv14), "14n: cartes visibles dans le Carnet (nom + parcours)");
 ok(/86/.test(tv14) && /72/.test(tv14), "14o: scores 86 et 72 affichés dans le Carnet");
 
+/* ---------- 15. Mes graphiques : tous les choix visibles et sélectionnables ---------- */
+console.log("\n15. Mes graphiques — choix de graphiques entièrement accessibles");
+w.currentView = "stats";
+w.uiState.statsTab = "stats";
+w.uiState.perfTab = "tableau";
+w.uiState.statSelIds = null;
+w.uiState.perfPeriod = "all";
+w.uiState.tabQuery = "";   /* recherche laissée par une section précédente */
+w.uiState.tabYear = "all";
+w.render();
+const cmBtns = $$('[data-action="compile-metric"]');
+console.log("DBG cm=" + cmBtns.length + " perf=" + $$('[data-action="perf-tab"]').length + " hasMes=" + /Mes graphiques/.test(viewText()) + " perfTab=" + w.uiState.perfTab + " statsTab=" + w.uiState.statsTab);
+ok(cmBtns.length === w.TAB_METRICS.length, "15a: les " + w.TAB_METRICS.length + " choix de graphiques sont tous présents dans la page (aucun coupé)");
+ok(cmBtns.every((b) => w.document.body.contains(b) && b.textContent.length > 0), "15b: chaque choix de graphique est rendu avec son libellé");
+const perfBtns = $$('[data-action="perf-tab"]');
+ok(perfBtns.length === w.PERF_TABS.length, "15c: les " + w.PERF_TABS.length + " onglets de catégories statistiques sont tous présents");
+click(cmBtns[1]);
+ok(w.uiState.compileMetrics.indexOf("pts") !== -1 || w.uiState.compileMetrics.indexOf("vpar") !== -1, "15d: un choix de graphique reste cliquable (sélection mise à jour)");
+
 /* ---------- résultat ---------- */
 console.log("\n========================================");
 console.log("RESULTAT : " + PASS + " PASS / " + FAIL + " FAIL");

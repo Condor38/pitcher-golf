@@ -18,15 +18,16 @@ Aucune installation ni build nécessaire :
 | Onglet | Rôle |
 |---|---|
 | **⛳ Club-House** | Accueil : fil d'actualité, communauté, prochaines parties |
-| **📇 Carnet** | Onglets **Cartes** (toutes tes cartes de score), **Classement**, **Statistiques** (centre de performance) et **Groupes** (groupes d'amis + championnats) |
+| **📇 Carnet** | Onglets **Cartes** (toutes tes cartes de score), **Classement** (classement général + sélecteur de championnat) et **Statistiques** (centre de performance) |
 | **⚪ Départ** | Lancer une nouvelle partie (assistant 3 étapes) |
-| **👥 Partenaires** | Amis, invitations, défis — touche un partenaire pour voir son profil ; section **🎓 Suivi de mon pro** (désigner les pros de confiance) et **dossiers élèves** pour les pros |
-| **🔒 Vestiaire** | **6 domaines en un geste** via tuiles : 👤 Mon profil · 🏆 Récompenses · ⛳ Parcours · 🎒 Mon sac · 🎓 Mon pro · ⚙️ Réglages — un domaine par écran, pas de long défilement |
+| **👥 Partenaires** | Amis, invitations, défis — touche un partenaire pour voir son profil ; **🎓 Suivi de mon pro** dès l'en-tête (désigner les pros de confiance) et **dossiers élèves** pour les pros |
+| **🏆 Groupes** | **Groupes** (création, invitations, gestion) et **Classements** de championnats (avec sélecteur et évolution compétition par compétition) |
+| **🔒 Vestiaire** | **5 domaines en un geste** via tuiles : 👤 Mon profil · 🏆 Récompenses · ⛳ Parcours · 🎒 Mon sac · ⚙️ Réglages — un domaine par écran, pas de long défilement (le suivi du pro vit dans Partenaires) |
 
 Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec drapeau, balle sur tee, carte de score, golfeur, vestiaire) + **cloche de notifications** avec badge non-lus. La **barre de menu est ancrée en bas de l'écran sur toutes les pages** : le contenu défile à l'intérieur de la vue, la navigation (et l'en-tête) restent toujours accessibles.
 
 ### 🧭 Ergonomie : fini les longues pages
-- **Vestiaire par domaines** : six tuiles mènent chacune à un écran court (profil, récompenses, parcours, sac, pro, réglages).
+- **Vestiaire par domaines** : cinq tuiles mènent chacune à un écran court (profil, récompenses, parcours, sac, réglages) — le **Suivi du Pro** est accessible dès l'en-tête de l'onglet Partenaires (bouton dédié, plus de doublon dans le Vestiaire).
 - **Navigation de section** : dans le Club-House (⏳ En attente · 📊 Pronostics · 📰 Fil), l'Armoire à trophées (Mérites, Légendes, Grandes, Cinéma, Communauté, Voyage, Générations, Index) et la Progression du Carnet (📊 Golfique · 📉 Saisons · ⛳ Fairways & GIR · 📅 Mois & saisons · 🏅 Personnel · 🏌 Club & objectifs), une rangée de puces saute directement à la section voulue (défilement doux).
 - **Récompenses centralisées** : l'onglet 🏆 Récompenses du Vestiaire réunit les mérites, les **Légendes & Grandes Légendes du Golf (une seule carte groupée)**, le Cinéma & Jeux vidéo, les badges communautaires et le parrainage.
 - **Progression dans le Carnet** : la section Progression (Mes statistiques golfiques, Comparer mes saisons, collections Fairways/GIR, badges mensuels et saisonniers) vit désormais dans **Carnet → Statistiques → Ma progression**.
@@ -68,6 +69,8 @@ Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec
 
 - La carte de score affiche pour chaque trou : **par, handicap de trou, distance et coups reçus** (répartition EGA selon le SI)
 - **🔍 Recherche de parcours** : dans Vestiaire → Parcours, une barre de recherche filtre les parcours par nom, ville ou pays ; les favoris restent gérables d'un clic (★) dans les résultats.
+- **✏️ Gestion des fiches de parcours** : les **administrateurs** modifient une fiche (nom, ville, départ, CR, Slope, par/SI/distances de chaque trou) ; les modifications s'appliquent à la **fiche de référence** sans jamais altérer les cartes de score déjà enregistrées. Chaque utilisateur peut **soumettre une demande de correction** (📝) : caractéristique concernée, trou éventuel, valeur erronée, correction proposée et commentaire ; l'administrateur **accepte ou refuse** chaque demande (notification à l'auteur, suivi du statut dans l'onglet Parcours).
+- **Fusion des doublons Signal de Bougy** : l'ancienne fiche « Golfparc Signal de Bougy » a été fusionnée avec « Golf Club La Côte — Signal de Bougy » ; une migration automatique et idempotente remappe cartes, favoris et trous en un existants — aucun historique perdu.
 - **Ajouter un parcours** : formulaire simple et complet — nom, ville/région, pays, 9 ou 18 trous, **par de chaque trou modifiable** avec par total calculé en direct, **Course Rating (CR)**, **Slope** et **SI de chaque trou** (facultatifs, validés : chaque SI utilisé une seule fois). Le CR accepte la virgule française (71,2 ou 71.2).
 - Les parcours ajoutés sont disponibles partout (nouvelle partie, invitations, défis) et gérables dans **Vestiaire → Mes parcours**
 - Sources : sites officiels des clubs et cartes de score officielles Migros (PDF), souslepar.com, flyawaygolf.com, offcourse.co, allsquaregolf.com, provisualizer.com, golfclub-oberkirch.ch, golfify.io, 1golf.eu
@@ -106,6 +109,7 @@ Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec
 - **Résultats : score brut en premier** — sur le fil d'actualité (et partout ailleurs), le **score brut** (ou brut ajusté en cas de croix) est toujours affiché **en premier**, avec les points Stableford juste à côté.
 - **Résultats : score brut ajusté** — dès qu'une carte contient une croix (X), tous les résultats (liste des cartes, détail, fil d'actualité) affichent le **score brut ajusté** (Stroke play : les trous non terminés comptent double bogey net) à la place du brut écrit.
 - **Revoir et corriger une carte de score** — dans Carnet > Cartes, toucher une carte pour ouvrir le **détail trou par trou** : score et résultat vs par, points Stableford, putts, GIR (✓/✗), départ fairway (● / ◄ / ►), et le résumé de la partie (brut, points, putts, GIR %, fairways %, pénalités, bunkers, index au départ). Le bouton **« Modifier la carte »** rouvre la saisie complète (score, putts, GIR, bunkers, pénalités, adversaire, date) pour corriger une erreur.
+- **Directions de green manqué en flèches** — dans la saisie détaillée, la ligne « Raté » affiche ↓ pour un green manqué **court**, ↑ pour **long**, ← gauche, → droite (le cycle et les calculs statistiques sont inchangés).
 - **🐦 Bestiaire des scores** — chaque trou affiche une petite icône dessinée : oiseau pour le **birdie**, aigle pour l'**eagle**, albatros planant pour l'**albatros**, balle pour le **par**, petit fantôme pour le **bogey** et petit ogre pour le **double bogey ou plus** (légende dans le détail des cartes).
 - **Saisie détaillée par trou** — putts et GIR sont directement dans la grille ; un interrupteur « Détails avancés par trou » ajoute le **départ fairway (touché / manqué gauche / manqué droite, par 4 et 5 uniquement), les coups de pénalité et les sorties de bunker**. Ces données alimentent automatiquement le centre de performance (sauvegardès dès qu'une donnée existe).
 - **Statistiques** — voir « Centre de performance » ci-dessous.
@@ -113,6 +117,8 @@ Barre inférieure avec **icônes originales dessinées en SVG** (club-house avec
 - **Demande de partie** — invitation à un ami (parcours, date/heure, message), suivi des prochaines parties et des demandes envoyées.
 
 ### 📊 Centre de performance (module statistiques)
+
+**Deux familles de filtres clairement séparées** : en haut la zone **« Parties analysées »** (5/10/20 dernières, toutes, compétitions/amicales, sélection manuelle cochable qui remplace le filtre automatique — les cases restent cochées et la liste ne saute pas au début après un clic), puis la navigation **« Catégories statistiques »** (📊 Tableau · 📈 Évolution · 🏌️ Départ · 🚩 Approches · ⚪ Putting · 🛟 Scrambling · 🚧 Maîtrise · 🔍 Vue d'ensemble · ⚔️ Match play · 🚀 Ma progression). **Chaque graphique indique ses axes et ses unités** (coups, points, %, putts, parties) sous une ligne « Axe horizontal / Axe vertical ».
 
 Le cœur analytique de l'app, organisé en **10 catégories + filtres**, calculé uniquement à partir des données réellement saisies (une donnée manquante n'est jamais comptée comme un échec ; un trou enregistré à 0 putt reste une vraie valeur).
 
@@ -288,10 +294,14 @@ Pour plus de clarté, les pronostics concernent **exclusivement les matchs-play*
 
 Cloche avec **badge non-lus** dans l'en-tête, centre de notifications, interrupteur global, réglage « Exploits des amis », et anti-doublons (anniversaire, rappel de partie et notifications de groupe envoyés une seule fois).
 
+## 🏆 Évolution du classement de championnat
+
+Dans le détail d'un championnat (onglet **Groupes**), un **graphique temporel** trace la **position de chaque joueur après chaque compétition comptée** (axe horizontal : compétitions successives · axe vertical : position, 1 = premier ; classement net ou brut selon l'onglet actif). Une **courbe par joueur** avec ex æquo correctement gérés ; un joueur qui n'a pas encore joué n'a pas de point (jamais de classement inventé). La **légende permet d'afficher ou de masquer chaque courbe** (au-delà de 8 participants, seules les 8 premières courbes sont affichées par défaut). Toucher un **point** ouvre une **fiche interactive** : joueur, compétition, date, position obtenue et **classement général après cette compétition** (top 5 + ligne du joueur). Avec moins de 2 compétitions comptées, un message explicatif s'affiche au lieu du graphique. Le classement d'un championnat est aussi consultable **depuis le Carnet** : dans l'onglet Classement, un sélecteur permet de choisir le championnat (avec message explicatif si tu n'en participes aucun).
+
 ## 🧱 Technique
 
 - **HTML / CSS / JavaScript vanilla** — zéro dépendance, zéro build.
-- **Tests automatisés** : `npm install jsdom` puis `node tests/test.js` (165 vérifications : calculs, XP, badges verrouillés, pronostics match-play, parrainage, générations, sac/dossiers, notifications, assistant ergonomique, onglet Tableau, et tableau de bord statistiques avancé — SBA, jauge FIR, GIR + directions, putting, scrambling, maîtrise, sélection manuelle des parties, parcours Signal de Bougy et cartes du Championnat du Club).
+- **Tests automatisés** : `npm install jsdom` puis `node tests/test.js` (213 vérifications : calculs, XP, badges verrouillés, pronostics match-play, parrainage, générations, sac/dossiers, notifications, assistant ergonomique, onglet Tableau, et tableau de bord statistiques avancé — SBA, jauge FIR, GIR + directions, putting, scrambling, maîtrise, sélection manuelle des parties, parcours Signal de Bougy et cartes du Championnat du Club).
 - Données de **démonstration** incluses (joueurs, parties, fil, défis) + **persistance localStorage**.
 - Bouton « Réinitialiser les données de démonstration » dans le Vestiaire → Réglages.
 - Design mobile-first (responsive), palette **vert golf + accents dorés sur fond crème**, pensé pour évoluer vers une app iOS/Android.

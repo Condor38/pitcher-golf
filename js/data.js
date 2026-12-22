@@ -162,17 +162,6 @@ var COURSES = [
     slope: 133,
   },
   {
-    id: "mg5",
-    name: "Golfparc Signal de Bougy",
-    city: "Bougy-Villars, Vaud — Suisse 🇨🇭",
-    pars: [5, 4, 4, 3, 4, 4, 3, 4, 4, 4, 3, 4, 4, 4, 4, 5, 3, 4],
-    hcp: [11, 1, 7, 13, 9, 3, 17, 15, 5, 14, 18, 10, 16, 8, 12, 6, 4, 2],
-    meters: [449, 354, 357, 153, 290, 339, 137, 281, 260, 382, 101, 323, 332, 320, 277, 466, 201, 411],
-    teeName: "Blancs",
-    cr: 68.4,
-    slope: 123,
-  },
-  {
     id: "mg6",
     name: "Golfpark Oberkirch — Campus",
     city: "Oberkirch, Lucerne — Suisse 🇨🇭",
@@ -250,7 +239,11 @@ function customCourses() {
 }
 
 function getCourses() {
-  return COURSES.concat(customCourses());
+  var ovs = (typeof state !== "undefined" && state && state.courseOverrides) ? state.courseOverrides : null;
+  return COURSES.map(function (c) {
+    var ov = ovs ? ovs[c.id] : null;
+    return ov ? Object.assign({}, c, ov) : c;
+  }).concat(customCourses());
 }
 
 function courseById(id) {
@@ -385,7 +378,7 @@ function seedState() {
     { id: "r13", userId: "me", courseId: "bo1", type: "competition", date: daysAgo(38), index: 15.5, scores: genScores(113, courseById("bo1"), 4, 1.5), details: genDetails(113, courseById("bo1"), 0.48), oppScores: null },
     { id: "r14", userId: "me", courseId: "gc2", type: "amical", date: daysAgo(45), index: 15.8, scores: genScores(114, gc2, 5, 1.7), details: genDetails(114, gc2, 0.44), oppScores: null },
     { id: "r15", userId: "me", courseId: "gc6", type: "competition", date: daysAgo(58), index: 16.3, scores: genScores(115, gc6, 6, 1.8), details: genDetails(115, gc6, 0.4), oppScores: null },
-    { id: "r16", userId: "me", courseId: "mg5", type: "amical", date: daysAgo(66), index: 16.8, scores: genScores(116, courseById("mg5"), 5, 1.6), details: genDetails(116, courseById("mg5"), 0.44), oppScores: null },
+    { id: "r16", userId: "me", courseId: "bougy", type: "amical", date: daysAgo(66), index: 16.8, scores: genScores(116, courseById("bougy"), 5, 1.6), details: genDetails(116, courseById("bougy"), 0.44), oppScores: null },
     { id: "r17", userId: "me", courseId: "imp1", type: "amical", date: daysAgo(80), index: 17.2, scores: genScores(117, courseById("imp1"), 6, 1.9), details: genDetails(117, courseById("imp1"), 0.38), oppScores: null },
     { id: "r18", userId: "me", courseId: "es1", type: "competition", date: daysAgo(95), index: 17.5, scores: genScores(118, courseById("es1"), 7, 2.0), details: genDetails(118, courseById("es1"), 0.36), oppScores: null },
     { id: "r19", userId: "u5", courseId: "gc2", type: "amical", date: daysAgo(14), index: 5.2, scores: genScores(119, gc2, -1, 1.0), details: genDetails(119, gc2, 0.74), oppScores: null },
@@ -450,6 +443,9 @@ function seedState() {
     sponsorships: [],
     sac: [],
     folders: [],
+    admins: ["me"],
+    courseOverrides: {},
+    courseRequests: [],
     groups: [],
     champs: [],
     wizard: null,
@@ -490,6 +486,15 @@ function loadState() {
       if (!s.settings.lastBirthdayCheck) s.settings.lastBirthdayCheck = null;
       if (s.settings.socialNotifs === undefined) s.settings.socialNotifs = true;
       if (!s.settings.notifPrefs) s.settings.notifPrefs = {};  /* préférences distinctes par type */
+      /* Migration : fusion des doublons Signal de Bougy (mg5 → bougy), historique des cartes préservé */
+      var remapCourse = function (id) { return id === "mg5" ? "bougy" : id; };
+      if (s.rounds) s.rounds.forEach(function (r) { r.courseId = remapCourse(r.courseId); });
+      if (s.favCourses) s.favCourses = s.favCourses.map(remapCourse);
+      if (s.aces) s.aces.forEach(function (a) { a.courseId = remapCourse(a.courseId); });
+      /* Administration des parcours : admins, corrections validées (overrides) et demandes */
+      if (!s.admins) s.admins = ["me"];
+      if (!s.courseOverrides) s.courseOverrides = {};
+      if (!s.courseRequests) s.courseRequests = [];
       /* Migration : cartes réelles du Championnat du Club (Signal de Bougy) */
       if (s.rounds && !s.rounds.some(function (r) { return r.id === "bougy-t1"; })) {
         bougyRounds().forEach(function (r) { s.rounds.push(r); });

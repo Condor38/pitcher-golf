@@ -22,6 +22,7 @@ var ICONS = {
   tee: '<svg class="stroke" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.7"/><path d="M12 13.2v3.6"/><path d="M9.4 16.8h5.2"/><path d="M10.6 20h2.8"/></svg>',
   scorecard: '<svg class="stroke" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M8 7.6h.01M12 7.6h.01M16 7.6h.01"/><path d="M7 14h7M7 17h4.5"/></svg>',
   partners: '<svg class="stroke" viewBox="0 0 24 24"><circle cx="8" cy="7.5" r="2.9"/><path d="M3.5 20c0-3.5 2-5.6 4.5-5.6s4.5 2.1 4.5 5.6"/><path d="M15.2 20 19.6 6.2"/><circle cx="19.9" cy="16.6" r="1.5"/></svg>',
+  groups: '<svg class="stroke" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-3.6 2.4-5.8 5.5-5.8s5.5 2.2 5.5 5.8"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.6c2.6.2 4 2.2 4 5.4"/></svg>',
   locker: '<svg class="stroke" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M12 3.5v17"/><path d="M7.5 8h1.8M14.7 8h1.8M7.5 11.5h1.8M14.7 11.5h1.8"/><path d="M9.5 20.5v-2.2M14.5 20.5v-2.2"/></svg>',
   /* Bestiaire des scores (remplis, colorés via CSS) */
   birdie: '<svg class="fill" viewBox="0 0 24 24"><path d="M6.5 8.2 3 5.5l3 4.6z"/><circle cx="12.5" cy="12.5" r="7.5"/><path d="M19.4 11.3 23 12.3l-3.4 1.7z" fill="#f2a33c"/><circle cx="15.7" cy="10.1" r="1.5" fill="#fff"/><circle cx="16.1" cy="10.2" r="0.7" fill="#26403a"/><path d="M8.3 13c1.9-1.7 4.3-1.7 6.2 0" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><path d="M10 20.2v2.3M14 20.2v2.3" fill="none" stroke="#f2a33c" stroke-width="1.7" stroke-linecap="round"/></svg>',
@@ -165,6 +166,7 @@ function render() {
   else if (currentView === "accueil") view.innerHTML = viewHome();
   else if (currentView === "jouer") view.innerHTML = viewPlay();
   else if (currentView === "stats") view.innerHTML = viewStats();
+  else if (currentView === "groupes") view.innerHTML = viewGroupsPage();
   else if (currentView === "amis") view.innerHTML = viewFriends();
   else if (currentView === "profil") view.innerHTML = viewProfil();
   else if (currentView === "scorecard") view.innerHTML = viewScorecard();
@@ -419,6 +421,160 @@ function doLogin() {
   } else {
     toast("Identifiant ou mot de passe incorrect");
   }
+}
+
+/* ---------- ADMINISTRATION DES PARCOURS ---------- */
+function isAdmin() {
+  return (state.admins || []).indexOf(state.me) !== -1;
+}
+
+function axesCaption(opts) {
+  if (!opts || (!opts.axisX && !opts.axisY)) return "";
+  var h = '<div class="chart-axes">';
+  if (opts.axisX) h += '<span>Axe horizontal : ' + opts.axisX + "</span>";
+  if (opts.axisY) h += '<span>Axe vertical : ' + opts.axisY + "</span>";
+  return h + "</div>";
+}
+
+function courseEditOpen(id) {
+  if (!isAdmin()) { toast("Modification r\u00e9serv\u00e9e aux administrateurs"); return; }
+  if (!id) id = uiState.ceCourse || (getCourses()[0] && getCourses()[0].id);
+  var c = courseById(id);
+  if (!c) return;
+  uiState.ceCourse = id;
+  var cells = "";
+  for (var i = 0; i < c.pars.length; i++) {
+    cells += '<div class="parcell"><span>N\u00b0' + (i + 1) + '</span><select id="ce-par-' + i + '">';
+    [3, 4, 5].forEach(function (pp) {
+      cells += '<option value="' + pp + '"' + (c.pars[i] === pp ? " selected" : "") + ">Par " + pp + "</option>";
+    });
+    cells += "</select></div>";
+  }
+  openModal(
+    '<div class="sheet-title">Modifier le parcours (administrateur)</div>' +
+    '<select id="courseEditCourse" class="filter-select" style="width:100%;margin-bottom:10px">' +
+    getCourses().map(function (x) { return '<option value="' + x.id + '"' + (x.id === id ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("") +
+    "</select>" +
+    '<div class="form-grid">' +
+    '<div class="field"><label>Nom du golf</label><input id="ceName" type="text" value="' + esc(c.name) + '"></div>' +
+    '<div class="field"><label>Ville / r\u00e9gion</label><input id="ceCity" type="text" value="' + esc(c.city || "") + '"></div>' +
+    '<div class="field"><label>D\u00e9part (tee)</label><input id="ceTee" type="text" value="' + esc(c.teeName || "") + '"></div>' +
+    '<div class="field"><label>Course Rating (CR)</label><input id="ceCr" type="text" inputmode="decimal" value="' + esc(c.cr === null || c.cr === undefined ? "" : String(c.cr)) + '"></div>' +
+    '<div class="field"><label>Slope</label><input id="ceSlope" type="number" inputmode="numeric" value="' + esc(c.slope === null || c.slope === undefined ? "" : String(c.slope)) + '"></div>' +
+    '<div class="field"><label>Par de chaque trou</label><div class="par-grid">' + cells + "</div></div>" +
+    '<div class="field"><label>SI par trou (s\u00e9par\u00e9s par des virgules) \u2014 facultatif</label><input id="ceSi" type="text" value="' + esc((c.hcp || []).join(",")) + '"></div>' +
+    '<div class="field"><label>Distances en m\u00e8tres (s\u00e9par\u00e9es par des virgules) \u2014 facultatif</label><input id="ceM" type="text" value="' + esc((c.meters || []).join(",")) + '"></div>' +
+    '<div class="player-sub">Les modifications s\u2019appliquent \u00e0 la fiche de r\u00e9f\u00e9rence du parcours \u2014 les cartes de score d\u00e9j\u00e0 enregistr\u00e9es ne sont jamais modifi\u00e9es.</div>' +
+    '<button class="btn btn-primary btn-lg btn-block" data-action="course-edit-save">Enregistrer les modifications</button>' +
+    "</div>"
+  );
+}
+
+function saveCourseEdit() {
+  if (!isAdmin()) { toast("Modification r\u00e9serv\u00e9e aux administrateurs"); return; }
+  var c = courseById(uiState.ceCourse);
+  if (!c) return;
+  var name = val("ceName").trim();
+  if (!name) { toast("Le nom du golf est obligatoire"); return; }
+  var crEl = document.getElementById("ceCr");
+  var cr = crEl && crEl.value.trim() !== "" ? Number(crEl.value.replace(",", ".")) : null;
+  if (cr !== null && (isNaN(cr) || cr < 50 || cr > 90)) { toast("CR invalide : valeur attendue entre 50 et 90"); return; }
+  var slopeEl = document.getElementById("ceSlope");
+  var slope = slopeEl && slopeEl.value.trim() !== "" ? Number(slopeEl.value) : null;
+  if (slope !== null && (isNaN(slope) || slope < 55 || slope > 155)) { toast("Slope invalide : valeur attendue entre 55 et 155"); return; }
+  var pars = [];
+  for (var i = 0; i < c.pars.length; i++) pars.push(Number(document.getElementById("ce-par-" + i).value));
+  var hcp = null, meters = null;
+  var siEl = document.getElementById("ceSi");
+  if (siEl && siEl.value.trim() !== "") {
+    var siArr = siEl.value.split(",").map(function (s) { return Math.round(Number(s)); });
+    var siBad = siArr.length !== pars.length || siArr.some(function (x) { return isNaN(x) || x < 1 || x > pars.length; });
+    if (siBad) { toast("SI invalides : il faut " + pars.length + " nombres entiers entre 1 et " + pars.length); return; }
+    var seenSi = {};
+    for (var siI = 0; siI < siArr.length; siI++) { if (seenSi[siArr[siI]]) { toast("Chaque SI doit \u00eatre utilis\u00e9 une seule fois"); return; } seenSi[siArr[siI]] = true; }
+    hcp = siArr;
+  }
+  var mEl = document.getElementById("ceM");
+  if (mEl && mEl.value.trim() !== "") {
+    var mArr = mEl.value.split(",").map(function (s) { return Math.round(Number(s)); });
+    var mBad = mArr.length !== pars.length || mArr.some(function (x) { return isNaN(x) || x < 40 || x > 700; });
+    if (mBad) { toast("Distances invalides : il faut " + pars.length + " distances en m\u00e8tres (40 \u00e0 700)"); return; }
+    meters = mArr;
+  }
+  var upd = { name: name, city: val("ceCity").trim() || null, teeName: val("ceTee").trim() || null, cr: cr, slope: slope, pars: pars };
+  if (hcp) upd.hcp = hcp;
+  if (meters) upd.meters = meters;
+  var custom = (state.courses || []).filter(function (x) { return x.id === c.id; })[0];
+  if (custom) Object.assign(custom, upd);
+  else {
+    if (!state.courseOverrides) state.courseOverrides = {};
+    state.courseOverrides[c.id] = Object.assign({}, state.courseOverrides[c.id] || {}, upd);
+  }
+  saveState();
+  closeModal();
+  render();
+  toast("Parcours mis \u00e0 jour \u2014 les cartes existantes ne sont pas modifi\u00e9es");
+}
+
+function openCourseRequest(id) {
+  if (!id) return;
+  var c = courseById(id);
+  if (!c) return;
+  uiState.reqCourse = id;
+  openModal(
+    '<div class="sheet-title">Demander une correction</div>' +
+    '<div class="player-sub" style="margin-bottom:8px">Parcours concern\u00e9 : <b>' + esc(c.name) + "</b> \u2014 ta demande sera examin\u00e9e par un administrateur.</div>" +
+    '<div class="form-grid">' +
+    '<div class="field"><label>Caract\u00e9ristique \u00e0 corriger</label><select id="reqField">' +
+    ["Nom du golf", "Ville / r\u00e9gion", "D\u00e9part (tee)", "Course Rating (CR)", "Slope", "Par du trou", "SI du trou", "Distance du trou"].map(function (o) { return "<option>" + o + "</option>"; }).join("") +
+    "</select></div>" +
+    '<div class="field"><label>N\u00b0 du trou (si applicable)</label><input id="reqHole" type="number" min="1" max="' + c.pars.length + '" placeholder="Ex : 7"></div>' +
+    '<div class="field"><label>Valeur erron\u00e9e actuelle</label><input id="reqWrong" type="text" placeholder="Ce qui est indiqu\u00e9 aujourd\u2019hui"></div>' +
+    '<div class="field"><label>Correction propos\u00e9e</label><input id="reqProposed" type="text" placeholder="La bonne valeur"></div>' +
+    '<div class="field"><label>Commentaire (facultatif)</label><input id="reqComment" type="text" placeholder="Pr\u00e9cisions utiles \u00e0 l\u2019administrateur"></div>' +
+    '<button class="btn btn-primary btn-lg btn-block" data-action="course-request-save">Envoyer la demande</button>' +
+    "</div>"
+  );
+}
+
+function saveCourseRequest() {
+  var c = courseById(uiState.reqCourse);
+  if (!c) return;
+  var field = val("reqField");
+  var hole = val("reqHole") ? Math.round(Number(val("reqHole"))) : null;
+  var proposed = val("reqProposed").trim();
+  if (!proposed) { toast("Indique la correction propos\u00e9e"); return; }
+  if (hole !== null && (isNaN(hole) || hole < 1 || hole > c.pars.length)) { toast("Num\u00e9ro de trou invalide (1 \u00e0 " + c.pars.length + ")"); return; }
+  if (hole === null && (field === "Par du trou" || field === "SI du trou" || field === "Distance du trou")) { toast("Indique le num\u00e9ro du trou concern\u00e9"); return; }
+  if (!state.courseRequests) state.courseRequests = [];
+  state.courseRequests.unshift({ id: uid("req"), courseId: c.id, field: field, hole: hole, wrong: val("reqWrong").trim(), proposed: proposed, comment: val("reqComment").trim(), by: state.me, date: Date.now(), status: "pending" });
+  saveState();
+  closeModal();
+  render();
+  toast("Demande envoy\u00e9e \u00e0 un administrateur \u2014 merci !");
+}
+
+function applyCourseChange(req) {
+  var c = courseById(req.courseId);
+  if (!c) return false;
+  var f = req.field, h = req.hole, v = req.proposed;
+  var upd = {};
+  if (f === "Nom du golf") upd.name = v;
+  else if (f === "Ville / r\u00e9gion") upd.city = v;
+  else if (f === "D\u00e9part (tee)") upd.teeName = v;
+  else if (f === "Course Rating (CR)") { var cr = Number(String(v).replace(",", ".")); if (isNaN(cr) || cr < 50 || cr > 90) return false; upd.cr = cr; }
+  else if (f === "Slope") { var sl = Math.round(Number(v)); if (isNaN(sl) || sl < 55 || sl > 155) return false; upd.slope = sl; }
+  else if (f === "Par du trou") { if (!h) return false; var pars = c.pars.slice(); var pv = Math.round(Number(v)); if (isNaN(pv) || [3, 4, 5].indexOf(pv) === -1) return false; pars[h - 1] = pv; upd.pars = pars; }
+  else if (f === "SI du trou") { if (!h || !c.hcp || !c.hcp.length) return false; var hcp = c.hcp.slice(); var sv = Math.round(Number(v)); if (isNaN(sv) || sv < 1 || sv > c.pars.length) return false; hcp[h - 1] = sv; upd.hcp = hcp; }
+  else if (f === "Distance du trou") { if (!h || !c.meters || !c.meters.length) return false; var m = c.meters.slice(); var mv = Math.round(Number(v)); if (isNaN(mv) || mv < 40 || mv > 700) return false; m[h - 1] = mv; upd.meters = m; }
+  else return false;
+  var custom = (state.courses || []).filter(function (x) { return x.id === req.courseId; })[0];
+  if (custom) Object.assign(custom, upd);
+  else {
+    if (!state.courseOverrides) state.courseOverrides = {};
+    state.courseOverrides[req.courseId] = Object.assign({}, state.courseOverrides[req.courseId] || {}, upd);
+  }
+  return true;
 }
 
 /* ---------- AJOUT DE PARCOURS ---------- */
@@ -1134,7 +1290,7 @@ function lineChartHtml(values, opts) {
   return '<div class="line-chart"><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
     '<polyline fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + pts.join(" ") + '"/>' +
     dots + "</svg>" +
-    '<div class="lc-max">' + fmtNum(max) + unit + '</div><div class="lc-min">' + fmtNum(min) + unit + "</div></div>";
+    '<div class="lc-max">' + fmtNum(max) + unit + '</div><div class="lc-min">' + fmtNum(min) + unit + "</div>" + axesCaption(opts) + "</div>";
 }
 
 function chartCard(title, values, opts, dates) {
@@ -1181,7 +1337,7 @@ function areaChartHtml(values, opts) {
     area + zeroLine +
     '<polyline fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + poly + '"/>' +
     dots + "</svg>" +
-    '<div class="lc-max">' + fmtNum(max) + unit + '</div><div class="lc-min">' + fmtNum(min) + unit + "</div></div>";
+    '<div class="lc-max">' + fmtNum(max) + unit + '</div><div class="lc-min">' + fmtNum(min) + unit + "</div>" + axesCaption(opts) + "</div>";
 }
 
 function areaCard(title, values, opts, dates) {
@@ -1294,11 +1450,11 @@ function statsTableauHtml(rounds, myRounds) {
   });
   html += '</div><div class="compile-note">' + sel.length + " partie" + (sel.length > 1 ? "s" : "") + " compilée" + (sel.length > 1 ? "s" : "") + " avec ces filtres.</div></div>";
 
-  if (met.indexOf("vpar") !== -1) html += areaCard("📈 Ton score par rapport au par, partie après partie (aire)", srs.map(function (x) { return x.vsPar; }), { color: "#0e8a63", zero: 0 }, dates);
-  if (met.indexOf("pts") !== -1) html += areaCard("🏅 Points Stableford par partie (aire)", srs.map(function (x) { return x.points; }), { color: "#d9a441" }, dates);
-  if (met.indexOf("putts") !== -1) html += chartCard("🏌️ Putts par partie (courbe)", srs.map(function (x) { return x.putts; }), { color: "#3d51b5" }, dates);
-  if (met.indexOf("gir") !== -1) html += areaCard("🎯 Green en régulation par partie, en % (aire)", srs.map(function (x) { return x.gir; }), { color: "#12a877", zero: 0, unit: "%" }, dates);
-  if (met.indexOf("fir") !== -1) html += areaCard("🛫 Fairways en régulation par partie, en % (aire)", srs.map(function (x) { return x.fir; }), { color: "#0b6e4f", zero: 0, unit: "%" }, dates);
+  if (met.indexOf("vpar") !== -1) html += areaCard("📈 Ton score par rapport au par, partie après partie (aire)", srs.map(function (x) { return x.vsPar; }), { color: "#0e8a63", zero: 0, axisX: "parties (ordre chronologique)", axisY: "\u00b1 coups par rapport au par" }, dates);
+  if (met.indexOf("pts") !== -1) html += areaCard("🏅 Points Stableford par partie (aire)", srs.map(function (x) { return x.points; }), { color: "#d9a441", axisX: "parties (ordre chronologique)", axisY: "points Stableford" }, dates);
+  if (met.indexOf("putts") !== -1) html += chartCard("🏌️ Putts par partie (courbe)", srs.map(function (x) { return x.putts; }), { color: "#3d51b5", axisX: "parties (ordre chronologique)", axisY: "nombre de putts" }, dates);
+  if (met.indexOf("gir") !== -1) html += areaCard("🎯 Green en régulation par partie, en % (aire)", srs.map(function (x) { return x.gir; }), { color: "#12a877", zero: 0, unit: "%", axisX: "parties (ordre chronologique)", axisY: "% de greens touch\u00e9s" }, dates);
+  if (met.indexOf("fir") !== -1) html += areaCard("🛫 Fairways en régulation par partie, en % (aire)", srs.map(function (x) { return x.fir; }), { color: "#0b6e4f", zero: 0, unit: "%", axisX: "parties (ordre chronologique)", axisY: "% de fairways touch\u00e9s" }, dates);
   if (met.indexOf("dist") !== -1) {
     var distItems = [
       { label: "Birdie ou mieux", value: ag.dist.albatros + ag.dist.eagle + ag.dist.birdie, color: "#12a877" },
@@ -1323,9 +1479,9 @@ function statsTableauHtml(rounds, myRounds) {
 var PERF_TABS = [
   { key: "tableau", label: "📊 Tableau" },
   { key: "evolution", label: "📈 Évolution" },
-  { key: "depart", label: "🚩 Départ" },
-  { key: "approches", label: "🟩 Approches" },
-  { key: "putt", label: "🏌️ Putting" },
+  { key: "depart", label: "🏌️ Départ" },
+  { key: "approches", label: "🚩 Approches" },
+  { key: "putt", label: "⚪ Putting" },
   { key: "scrambling", label: "🛟 Scrambling" },
   { key: "maitrise", label: "🚧 Maîtrise" },
   { key: "board", label: "🔍 Vue d'ensemble" },
@@ -1589,6 +1745,130 @@ function champStandings(c) {
   return rows;
 }
 
+/* Évolution du classement d'un championnat, compétition par compétition (Lot 3) */
+function champEvolutionData(c) {
+  var metric = uiState.champSort === "brut" ? "brut" : "net"; /* net par défaut, brut si le classement affiché est brut */
+  var compRounds = state.rounds.filter(function (r) {
+    return r.champId === c.id && r.scores && !r.planned && r.type === "competition";
+  }).sort(function (a, b) { return a.date - b.date; });
+  /* une compétition = un jour de cartes (plusieurs cartes le même jour sont regroupées) */
+  var days = [];
+  compRounds.forEach(function (r) {
+    var key = new Date(r.date).toISOString().slice(0, 10);
+    var last = days[days.length - 1];
+    if (last && last.key === key) { last.roundIds.push(r.id); if (!last.named && r.name) { last.name = r.name; last.named = true; } return; }
+    days.push({ key: key, date: r.date, name: r.name || (courseById(r.courseId) || {}).name || "Compétition", named: !!r.name, roundIds: [r.id] });
+  });
+  var ids = [];
+  compRounds.forEach(function (r) { if (ids.indexOf(r.userId) === -1) ids.push(r.userId); });
+  var cum = {}, played = {};
+  ids.forEach(function (id) { cum[id] = 0; played[id] = false; });
+  var snapshots = [];
+  days.forEach(function (day, di) {
+    compRounds.forEach(function (r) {
+      if (new Date(r.date).toISOString().slice(0, 10) !== day.key) return;
+      var v = cardChampVals(r);
+      if (!v) return;
+      cum[r.userId] += metric === "brut" ? v.brut : v.net;
+      played[r.userId] = true;
+    });
+    var actifs = ids.filter(function (id) { return played[id]; })
+      .map(function (id) { return { id: id, val: cum[id] }; })
+      .sort(function (a, b) { return a.val - b.val; }); /* le plus bas total gagne (net/brut) */
+    var positions = {}, lastVal = null, lastPos = 0;
+    actifs.forEach(function (row, i) {
+      if (row.val !== lastVal) { lastPos = i + 1; lastVal = row.val; }
+      positions[row.id] = lastPos;
+    });
+    snapshots.push({ day: day, rows: actifs.map(function (row) { return { id: row.id, val: row.val, pos: positions[row.id] }; }), positions: positions });
+  });
+  return {
+    metric: metric,
+    days: days,
+    ids: ids,
+    series: ids.map(function (id) {
+      return { id: id, player: playerById(id), values: snapshots.map(function (sn) { return sn.positions[id] === undefined ? null : sn.positions[id]; }) };
+    }),
+    snapshots: snapshots,
+  };
+}
+
+function champEvoVisibleIds(ev) {
+  var finalOrder = ev.ids.slice();
+  if (uiState.champEvoHide === null || uiState.champEvoHide === undefined) {
+    if (ev.series.length <= 8) return ev.ids.slice();
+    return finalOrder.slice(0, 8); /* au-delà de 8 joueurs : top 8 du classement final par défaut */
+  }
+  return ev.ids.filter(function (id) { return uiState.champEvoHide.indexOf(id) === -1; });
+}
+
+function champEvoChartHtml(ev) {
+  var vis = champEvoVisibleIds(ev);
+  var maxPos = 1;
+  ev.series.forEach(function (s) { s.values.forEach(function (v) { if (v !== null && v > maxPos) maxPos = v; }); });
+  var W = 340, H = 170, padL = 26, padR = 12, padY = 18;
+  var n = ev.days.length;
+  var xOf = function (di) { return padL + ((W - padL - padR) * di) / (n - 1); };
+  var yOf = function (p) { return maxPos === 1 ? (H - padY) / 2 + padY / 2 : padY + ((H - 2 * padY) * (p - 1)) / (maxPos - 1); };
+  var out = "";
+  for (var p = 1; p <= maxPos; p++) {
+    var gy = yOf(p).toFixed(1);
+    out += '<line class="ce-grid" x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '"/>';
+    out += '<text class="ce-poslbl" x="' + (padL - 6) + '" y="' + (Number(gy) + 3) + '" text-anchor="end">' + p + "</text>";
+  }
+  ev.series.forEach(function (s, si) {
+    if (vis.indexOf(s.id) === -1) return;
+    var col = TAB_COLORS[si % TAB_COLORS.length];
+    var pts = [], dots = "";
+    s.values.forEach(function (v, di) {
+      if (v === null) return;
+      var x = xOf(di).toFixed(1), y = yOf(v).toFixed(1);
+      pts.push(x + "," + y);
+      dots += '<circle class="ce-dot" cx="' + x + '" cy="' + y + '" r="4" fill="' + col + '" data-action="champ-evo-point" data-p="' + s.id + '" data-d="' + di + '" style="cursor:pointer"/>';
+    });
+    if (pts.length >= 2) out += '<polyline fill="none" stroke="' + col + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + pts.join(" ") + '"/>';
+    out += dots;
+  });
+  return '<div class="line-chart champ-evo-chart"><svg viewBox="0 0 ' + W + " " + H + '">' + out + "</svg>" +
+    '<div class="chart-axes"><span>Axe horizontal : compétitions du championnat (' + n + ")</span><span>Axe vertical : position au classement " + (ev.metric === "brut" ? "brut" : "net") + " (1 = premier)</span></div></div>";
+}
+
+function champEvoLegendHtml(ev) {
+  var vis = champEvoVisibleIds(ev);
+  return '<div class="chips evo-legend">' + ev.series.map(function (s, si) {
+    var col = TAB_COLORS[si % TAB_COLORS.length];
+    var on = vis.indexOf(s.id) !== -1;
+    return '<button class="chip' + (on ? " active" : "") + '" data-action="champ-evo-tog" data-id="' + s.id + '">' +
+      '<span class="dot" style="background:' + col + '"></span> ' + esc(s.player.name) + "</button>";
+  }).join("") + "</div>";
+}
+
+function champEvoInfoCardHtml(ev) {
+  if (!uiState.champEvoInfo) return "";
+  var pId = uiState.champEvoInfo.p, dIdx = uiState.champEvoInfo.d;
+  var sn = ev.snapshots[dIdx];
+  var s = ev.series.filter(function (x) { return x.id === pId; })[0];
+  if (!sn || !s || s.values[dIdx] === null) return "";
+  var pos = s.values[dIdx];
+  var html = '<div class="card" style="margin-bottom:12px"><div class="card-title"><span class="dot" style="background:' + TAB_COLORS[ev.series.indexOf(s) % TAB_COLORS.length] + '"></span> ' + esc(s.player.name) +
+    '<button class="tr-del" style="margin-left:auto" data-action="champ-evo-close" title="Fermer">✕</button></div>' +
+    '<div class="player-sub">' + esc(sn.day.name) + " · " + new Date(sn.day.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "</div>" +
+    '<div style="margin:8px 0"><b style="font-size:17px">' + pos + (pos === 1 ? "<small>er</small>" : "<small>e</small>") + "</b> <span class=\"player-sub\">position apr\u00e8s cette comp\u00e9tition (classement " + (ev.metric === "brut" ? "brut" : "net") + ", total " + (sn.rows.filter(function (r) { return r.id === pId; })[0] || {}).val + ")</span></div>";
+  html += '<div class="divider"></div><div class="player-sub" style="margin-bottom:4px">Classement général après cette compétition :</div>';
+  sn.rows.slice(0, 5).forEach(function (row) {
+    html += '<div class="rank-row"><div class="rank-num">' + row.pos + "</div>" + avatarHtml(playerById(row.id), "xs") +
+      '<div class="player-who"><div class="player-name">' + esc(playerById(row.id).name) + "</div></div>" +
+      '<div class="rank-pts">' + row.val + " <small>" + (ev.metric === "brut" ? "coups" : "net") + "</small></div></div>";
+  });
+  var meRow = sn.rows.filter(function (r) { return r.id === pId; })[0];
+  if (meRow && meRow.pos > 5) {
+    html += '<div class="rank-row"><div class="rank-num">' + meRow.pos + "</div>" + avatarHtml(playerById(meRow.id), "xs") +
+      '<div class="player-who"><div class="player-name">' + esc(playerById(meRow.id).name) + "</div></div>" +
+      '<div class="rank-pts">' + meRow.val + " <small>" + (ev.metric === "brut" ? "coups" : "net") + "</small></div></div>";
+  }
+  return html + "</div>";
+}
+
 /* Détail d'un championnat */
 function viewChampDetail() {
   var c = state.champs.filter(function (x) { return x.id === uiState.champId; })[0];
@@ -1627,6 +1907,19 @@ function viewChampDetail() {
   });
   html += "</div>";
   html += '<p style="font-size:11.5px;color:var(--ink-faint);margin:10px 4px;line-height:1.5">Brut = total de coups · Net = coups reçus déduits (index + parcours) · le meilleur total gagne.</p>';
+
+  /* Évolution du classement, compétition par compétition (résultats réels uniquement) */
+  var ev = champEvolutionData(c);
+  html += sectionTitle("📈 Évolution du classement", "");
+  if (ev.days.length < 2) {
+    html += '<div class="card" style="margin-bottom:12px"><div class="player-sub">L\u2019évolution du classement compétition par compétition apparaîtra ici dès que <b>2 compétitions</b> comptées seront enregistrées (' + ev.days.length + " pour le moment).</div></div>";
+  } else {
+    html += champEvoChartHtml(ev);
+    html += champEvoLegendHtml(ev);
+    html += '<div class="player-sub" style="margin:6px 4px 10px">Touche une courbe de la légende pour l\u2019afficher ou la masquer · touche un point pour voir la compétition, la date, la position et le classement général à ce moment.</div>';
+    html += champEvoInfoCardHtml(ev);
+  }
+
   var isOwner2 = g && g.ownerId === state.me;
   if (isOwner2) {
     var counted = state.rounds.filter(function (r) { return r.champId === c.id && r.scores && !r.planned && r.type === "competition"; })
@@ -1713,20 +2006,99 @@ function openChampCreateModal(g) {
 }
 
 
+/* Contenu de l'onglet Classement (Carnet et onglet Groupes) */
+function viewClassementHtml() {
+  var html = rankCatsHtml();
+  /* Sélecteur de championnat : consulter un classement sans quitter la rubrique */
+  var myChamps = (state.champs || []).filter(function (c) {
+    var g = state.groups.filter(function (x) { return x.id === c.groupId; })[0];
+    return g && (g.members.indexOf(state.me) !== -1 || g.ownerId === state.me);
+  });
+  if (myChamps.length) {
+    if (!uiState.classementChamp || !myChamps.some(function (c) { return c.id === uiState.classementChamp; })) uiState.classementChamp = myChamps[0].id;
+    html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🏆 Classement de championnat</div>' +
+      '<select id="classementChamp" class="filter-select" style="width:100%;margin-bottom:8px">' +
+      myChamps.map(function (c) { return '<option value="' + c.id + '"' + (uiState.classementChamp === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") +
+      "</select>";
+    var cSel = myChamps.filter(function (c) { return c.id === uiState.classementChamp; })[0];
+    if (uiState.classementChamp === "@none@") {
+      html += '<div class="player-sub">Sélectionne un championnat pour afficher son classement.</div>';
+    } else {
+      var rowsC = champStandings(cSel);
+      if (!rowsC.length) {
+        html += '<div class="player-sub">Aucune carte comptabilisée pour l’instant dans ce championnat.</div>';
+      } else {
+        html += '<div class="card list-card" style="margin:0 0 8px">';
+        var ordC = ["first", "second", "third"];
+        rowsC.forEach(function (row, i) {
+          html += '<div class="rank-row ' + (i < 3 ? ordC[i] : "") + ' clickable" data-action="player-open" data-id="' + row.player.id + '">' +
+            '<div class="rank-num">' + (i + 1) + "</div>" +
+            avatarHtml(row.player, "sm") +
+            '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + "</div>" +
+            '<div class="player-sub">' + row.n + " carte" + (row.n > 1 ? "s" : "") + "</div></div>" +
+            '<div class="rank-pts">' + champCatTxt(row, "net") + " <small>net</small></div></div>";
+        });
+        html += "</div>";
+      }
+      html += '<div class="player-sub" style="margin-bottom:2px">Classement Net · détail complet, brut et autres catégories dans l’onglet <b>Groupes</b> › ' + esc(cSel.name) + ".</div>";
+    }
+    html += "</div>";
+  } else {
+    html += '<div class="card" style="margin-bottom:12px"><div class="card-title">🏆 Classements de championnat</div><div class="player-sub">Tu ne participes à aucun championnat pour le moment. Crée un groupe dans l’onglet <b>Groupes</b>, lance un championnat, et ton classement apparaîtra ici automatiquement.</div></div>';
+  }
+  if (uiState.rankCat === "points") {
+    var rows = leaderboard();
+    html += '<div class="card list-card">';
+    if (!rows.length) html += '<div class="empty">Aucun joueur</div>';
+    var order = ["first", "second", "third"];
+    rows.forEach(function (row, i) {
+      html += '<div class="rank-row ' + (i < 3 ? order[i] : "") + ' clickable" data-action="player-open" data-id="' + row.player.id + '">' +
+        '<div class="rank-num">' + (i + 1) + "</div>" +
+        avatarHtml(row.player, "sm") +
+        '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.isPro ? ' <span class="pro-badge">PRO</span>' : "") + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + '</div>' +
+        '<div class="player-sub">Index ' + row.player.index.toFixed(1) + " · " + row.rounds + " partie" + (row.rounds > 1 ? "s" : "") + "</div></div>" +
+        '<div class="rank-pts">' + row.points + " <small>pts</small></div></div>";
+    });
+    html += '</div><p style="font-size:11.5px;color:var(--ink-faint);margin:10px 4px;line-height:1.5">Compétition = points Stableford · Amical = 1 pt · Match-play gagné = 3 pts</p>';
+  } else {
+    var rrows = rankRowsFor(uiState.rankCat);
+    html += '<div class="card list-card">';
+    if (!rrows.length) html += '<div class="empty">Pas encore de données pour cette catégorie</div>';
+    var order2 = ["first", "second", "third"];
+    rrows.forEach(function (row, i) {
+      html += '<div class="rank-row ' + (i < 3 ? order2[i] : "") + ' clickable" data-action="player-open" data-id="' + row.player.id + '">' +
+        '<div class="rank-num">' + (i + 1) + "</div>" +
+        avatarHtml(row.player, "sm") +
+        '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + "</div>" +
+        '<div class="player-sub">' + esc(row.sub) + "</div></div>" +
+        '<div class="rank-pts">' + rankValTxt(uiState.rankCat, row.val) + "</div></div>";
+    });
+    html += "</div>" + rankCatNote(uiState.rankCat);
+  }
+  return html;
+}
+
+/* Nouvel onglet principal Groupes : gestion des groupes et classements */
+function viewGroupsPage() {
+  if (uiState.groupsPageTab === undefined) uiState.groupsPageTab = "groupes";
+  var html = '<div class="hello"><h1>Groupes</h1><p>Tes groupes, championnats et classements</p></div>';
+  html += '<div class="segments">' +
+    '<button class="segment ' + (uiState.groupsPageTab !== "classement" ? "active" : "") + '" data-action="groups-page" data-v="groupes">👥 Groupes</button>' +
+    '<button class="segment ' + (uiState.groupsPageTab === "classement" ? "active" : "") + '" data-action="groups-page" data-v="classement">🏆 Classement</button>' +
+    "</div>";
+  if (uiState.groupsPageTab === "classement") return html + viewClassementHtml();
+  if (uiState.champId) return html + viewChampDetail();
+  if (uiState.groupView) return html + viewGroupDetail();
+  return html + viewGroups();
+}
+
 function viewStats() {
   var html = '<div class="hello"><h1>Statistiques</h1><p>Ton centre de performance</p></div>';
   html += '<div class="segments">' +
     '<button class="segment ' + (uiState.statsTab === "cartes" ? "active" : "") + '" data-action="stats-tab" data-tab="cartes">Cartes</button>' +
     '<button class="segment ' + (uiState.statsTab === "classement" ? "active" : "") + '" data-action="stats-tab" data-tab="classement">Classement</button>' +
     '<button class="segment ' + (uiState.statsTab === "stats" ? "active" : "") + '" data-action="stats-tab" data-tab="stats">Statistiques</button>' +
-    '<button class="segment ' + (uiState.statsTab === "groupes" ? "active" : "") + '" data-action="stats-tab" data-tab="groupes">Groupes</button>' +
     "</div>";
-
-  if (uiState.statsTab === "groupes") {
-    if (uiState.champId) return html + viewChampDetail();
-    if (uiState.groupView) return html + viewGroupDetail();
-    return html + viewGroups();
-  }
 
   if (uiState.statsTab === "cartes") {
     var myCards = state.rounds.filter(function (r) { return r.userId === state.me; });
@@ -1755,37 +2127,7 @@ function viewStats() {
   }
 
   if (uiState.statsTab === "classement") {
-    html += rankCatsHtml();
-    if (uiState.rankCat === "points") {
-    var rows = leaderboard();
-    html += '<div class="card list-card">';
-    if (!rows.length) html += '<div class="empty">Aucun joueur</div>';
-    var order = ["first", "second", "third"];
-    rows.forEach(function (row, i) {
-      html += '<div class="rank-row ' + (i < 3 ? order[i] : "") + ' clickable" data-action="player-open" data-id="' + row.player.id + '">' +
-        '<div class="rank-num">' + (i + 1) + "</div>" +
-        avatarHtml(row.player, "sm") +
-        '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.isPro ? ' <span class="pro-badge">PRO</span>' : "") + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + '</div>' +
-        '<div class="player-sub">Index ' + row.player.index.toFixed(1) + " · " + row.rounds + " partie" + (row.rounds > 1 ? "s" : "") + "</div></div>" +
-        '<div class="rank-pts">' + row.points + " <small>pts</small></div></div>";
-    });
-    html += '</div><p style="font-size:11.5px;color:var(--ink-faint);margin:10px 4px;line-height:1.5">Compétition = points Stableford · Amical = 1 pt · Match-play gagné = 3 pts</p>';
-    } else {
-      var rrows = rankRowsFor(uiState.rankCat);
-      html += '<div class="card list-card">';
-      if (!rrows.length) html += '<div class="empty">Pas encore de données pour cette catégorie</div>';
-      var order2 = ["first", "second", "third"];
-      rrows.forEach(function (row, i) {
-        html += '<div class="rank-row ' + (i < 3 ? order2[i] : "") + ' clickable" data-action="player-open" data-id="' + row.player.id + '">' +
-          '<div class="rank-num">' + (i + 1) + "</div>" +
-          avatarHtml(row.player, "sm") +
-          '<div class="player-who"><div class="player-name">' + esc(row.player.name) + (row.player.id === state.me ? ' <span class="pill comp">toi</span>' : "") + '</div>' +
-          '<div class="player-sub">' + esc(row.sub) + "</div></div>" +
-          '<div class="rank-pts">' + rankValTxt(uiState.rankCat, row.val) + "</div></div>";
-      });
-      html += "</div>" + rankCatNote(uiState.rankCat);
-    }
-    return html;
+    return html + viewClassementHtml();
   }
 
   var myRounds = state.rounds.filter(function (r) { return r.userId === state.me; });
@@ -1794,13 +2136,16 @@ function viewStats() {
     return html;
   }
 
-  html += '<div class="chips perf-tabs">';
+  /* Zone 1 — sélection des parties utilisées pour les calculs */
+  html += '<div class="filters-zone"><div class="zone-title">🎛️ Parties analysées</div>';
+  html += statsFiltersHtml(myRounds);
+  html += "</div>";
+  /* Zone 2 — navigation entre les catégories statistiques */
+  html += '<div class="cat-zone"><div class="zone-title">📊 Catégories statistiques</div><div class="chips perf-tabs">';
   PERF_TABS.forEach(function (t) {
     html += '<button class="chip ' + (uiState.perfTab === t.key ? "active" : "") + '" data-action="perf-tab" data-tab="' + t.key + '">' + t.label + "</button>";
   });
-  html += "</div>";
-
-  html += statsFiltersHtml(myRounds);
+  html += "</div></div>";
 
   var rounds = filterRounds(myRounds, {
     period: uiState.statSelIds ? null : uiState.perfPeriod,
@@ -2019,7 +2364,7 @@ function statsEvolution(ag) {
     { label: "Score Brut Ajusté (SBA)", color: "#d9a441", values: sbaVals, ids: ids },
   ];
   var html = cardWide("📈 Évolution des scores — Score brut Stroke Play & Score Brut Ajusté (SBA)",
-    evoChartHtml(items, { area: true }) + evoLegendHtml(items) +
+    evoChartHtml(items, { area: true, axisX: "parties (ordre chronologique)", axisY: "nombre de coups (Stroke Play & SBA)" }) + evoLegendHtml(items) +
     '<div class="note">Touche (ou survole) un point pour afficher la fiche de la partie. Chaque trou du SBA est plafonné au double bogey net : par + coups reçus + 2.</div>');
   var ptColors = srs.map(function (x) { return x.type === "competition" ? "#d9a441" : x.type === "matchplay" ? "#3d51b5" : "#12a877"; });
   var ptsItems = [{ label: "Points Stableford", color: "#12a877", values: srs.map(function (x) { return x.points; }), ids: ids, colors: ptColors }];
@@ -2027,7 +2372,7 @@ function statsEvolution(ag) {
   srs.forEach(function (x) { if (bestPts === null || x.points > bestPts) bestPts = x.points; });
   var lastPts = srs.length ? srs[srs.length - 1].points : null;
   html += cardWide("🏅 Évolution — Points Stableford (graphique indépendant du Stroke Play)",
-    evoChartHtml(ptsItems, {}) +
+    evoChartHtml(ptsItems, { axisX: "parties (ordre chronologique)", axisY: "points Stableford" }) +
     '<div class="evo-legend"><span><span class="dot" style="background:#12a877"></span> Amical</span><span><span class="dot" style="background:#d9a441"></span> Compétition</span><span><span class="dot" style="background:#3d51b5"></span> Match-play</span></div>' +
     '<div class="stat-grid" style="margin-top:10px">' +
     statCard(fmtNum(ag.avgPoints) + " <small>pts</small>", "Moyenne des points") +
@@ -2056,7 +2401,7 @@ function statsPutt(ag) {
     { label: "3 putts", value: Math.max(0, ag.threePutts - ag.putts4), color: "#e8a13c" },
     { label: "4 putts et +", value: ag.putts4, color: "#d9534f" },
   ];
-  html += cardWide("🏌️ Répartition des putts (par trou renseigné)", donutChartHtml(puttItems, "trous"));
+  html += cardWide("🏌️ Répartition des putts (par trou renseigné)", donutChartHtml(puttItems, "trous") + '<div class="chart-axes"><span>Camembert : part de chaque catégorie (1, 2, 3, 4 putts et +) parmi les ' + ag.puttsHoles + ' trous renseignés — un 0 putt enregistré reste compté dans le total</span></div>');
   html += cardWide("⛳ Indicateurs putting",
     '<div class="stat-grid" style="margin-top:4px">' +
     statCard(ag.putts, "Putts total") +
@@ -2079,7 +2424,7 @@ function statsPutt(ag) {
       '<div class="rank-pts">' + fmtNum(gp / gpn) + " <small>putts</small></div></div>"
       : '<div class="chart-empty">Renseigne les putts dans la carte de score pour suivre cette statistique.</div>');
 
-  html += chartCard("Évolution des putts par partie", ag.series.map(function (s) { return s.putts; }), { color: "#3d51b5" }, ag.series.map(function (s) { return s.date; }));
+  html += chartCard("Évolution des putts par partie", ag.series.map(function (s) { return s.putts; }), { color: "#3d51b5", axisX: "parties (ordre chronologique)", axisY: "nombre de putts" }, ag.series.map(function (s) { return s.date; }));
   html += '<p class="note">Astuce : active « Détails par trou » dans la carte de score pour alimenter automatiquement ces statistiques.</p>';
   return html;
 }
@@ -2125,7 +2470,7 @@ function evoChartHtml(items, opts) {
     });
   });
   return '<div class="line-chart evo-chart"><svg viewBox="0 0 ' + W + " " + H + '">' + out + "</svg>" +
-    '<div class="lc-max">' + fmtNum(max) + '</div><div class="lc-min">' + fmtNum(min) + "</div></div>";
+    '<div class="lc-max">' + fmtNum(max) + '</div><div class="lc-min">' + fmtNum(min) + "</div>" + axesCaption(opts) + "</div>";
 }
 
 function evoLegendHtml(items) {
@@ -2199,6 +2544,7 @@ function firSemiGaugeHtml(ag) {
     lrow("Ratés à droite", right, rec, "#c0392b") +
     (unrec ? lrow("Départs non renseignés", unrec, ag.firEligible, "#b9c4bd") : "") +
     "</div>" +
+    '<div class="chart-axes"><span>Catégories : ratés à gauche / fairways touchés / ratés à droite</span><span>Pourcentages calculés sur les ' + rec + " départs renseignés (par 4 et par 5)</span></div>" +
     '<div class="note">' + rec + " départ" + (rec > 1 ? "s" : "") + " renseigné" + (rec > 1 ? "s" : "") + " sur " + ag.firEligible + " éligibles (par 4 et par 5). Les départs non renseignés ne comptent jamais comme des fairways ratés.</div></div>";
 }
 
@@ -2222,7 +2568,8 @@ function girBarsHtml(ag) {
       '<div class="bar" style="height:' + hPct + "%;background:" + x.c + '"></div>' +
       '<span class="bar-label">' + x.l + " <small>" + Math.round(100 * x.n / tot) + "%</small></span></div>";
   });
-  return html + "</div>";
+  return html + "</div>" +
+    '<div class="chart-axes"><span>Axe vertical : nombre de situations renseignées</span><span>Le % est calculé sur les ' + tot + " greens effectivement renseignés</span></div>";
 }
 
 /* Représentation schématique du green (zones de ratés) */
@@ -2254,7 +2601,7 @@ function statsDepart(ag) {
     statCard(ag.firLeft + ag.firRight, "Fairways ratés") +
     "</div>";
   html += cardWide("🚩 Précision au départ — jauge FIR par direction", firSemiGaugeHtml(ag));
-  html += chartCard("Évolution du FIR (%)", ag.series.map(function (x) { return x.fir; }), { color: "#0b6e4f", unit: " %" }, dates);
+  html += chartCard("Évolution du FIR (%)", ag.series.map(function (x) { return x.fir; }), { color: "#0b6e4f", unit: " %", axisX: "parties (ordre chronologique)", axisY: "% de fairways touch\u00e9s" }, dates);
   html += '<p class="note">Règles : les par 3 sont exclus · seuls les départs effectivement renseignés entrent dans les pourcentages · une donnée manquante n’est jamais un fairway raté.</p>';
   return html;
 }
@@ -2278,7 +2625,7 @@ function statsApproches(ag) {
       '<div class="rank-pts">' + Math.round(100 * g.hit / g.n) + "<small>%</small></div></div>";
   });
   html += "</div>";
-  html += chartCard("Évolution du GIR (%)", ag.series.map(function (x) { return x.gir; }), { color: "#0e8a63", unit: " %" }, dates);
+  html += chartCard("Évolution du GIR (%)", ag.series.map(function (x) { return x.gir; }), { color: "#0e8a63", unit: " %", axisX: "parties (ordre chronologique)", axisY: "% de greens touch\u00e9s" }, dates);
   html += '<p class="note">GIR = green atteint avec au moins deux coups de moins que le par · les situations non renseignées sont exclues des calculs.</p>';
   return html;
 }
@@ -2326,15 +2673,15 @@ function statsMaitrise(ag) {
 function statsProgression(ag) {
   var s = ag.series;
   var dates = s.map(function (x) { return x.date; });
-  var html = chartCard("Score vs par, partie après partie", s.map(function (x) { return x.vsPar; }), { color: "#0e8a63" }, dates);
-  html += chartCard("Putts par partie", s.map(function (x) { return x.putts; }), { color: "#3d51b5" }, dates);
-  html += chartCard("Greens en régulation (%)", s.map(function (x) { return x.gir; }), { color: "#12a877", unit: " %" }, dates);
-  html += chartCard("Fairways en régulation (%)", s.map(function (x) { return x.fir; }), { color: "#d9a441", unit: " %" }, dates);
-  html += chartCard("Birdies par partie", s.map(function (x) { return x.birdies; }), { color: "#12a877" }, dates);
-  html += chartCard("Doubles bogey et +", s.map(function (x) { return x.doubles; }), { color: "#d9534f" }, dates);
+  var html = chartCard("Score vs par, partie après partie", s.map(function (x) { return x.vsPar; }), { color: "#0e8a63", axisX: "parties (ordre chronologique)", axisY: "\u00b1 coups par rapport au par" }, dates);
+  html += chartCard("Putts par partie", s.map(function (x) { return x.putts; }), { color: "#3d51b5", axisX: "parties (ordre chronologique)", axisY: "nombre de putts" }, dates);
+  html += chartCard("Greens en régulation (%)", s.map(function (x) { return x.gir; }), { color: "#12a877", unit: " %", axisX: "parties (ordre chronologique)", axisY: "% de greens touch\u00e9s" }, dates);
+  html += chartCard("Fairways en régulation (%)", s.map(function (x) { return x.fir; }), { color: "#d9a441", unit: " %", axisX: "parties (ordre chronologique)", axisY: "% de fairways touch\u00e9s" }, dates);
+  html += chartCard("Birdies par partie", s.map(function (x) { return x.birdies; }), { color: "#12a877", axisX: "parties (ordre chronologique)", axisY: "nombre de birdies" }, dates);
+  html += chartCard("Doubles bogey et +", s.map(function (x) { return x.doubles; }), { color: "#d9534f", axisX: "parties (ordre chronologique)", axisY: "nombre de doubles bogeys ou +" }, dates);
 
   var idx = s.map(function (x) { return x.index; });
-  if (idx.some(function (v) { return v !== null; })) html += chartCard("Index au départ des parties", idx, { color: "#0b6e4f" }, dates);
+  if (idx.some(function (v) { return v !== null; })) html += chartCard("Index au départ des parties", idx, { color: "#0b6e4f", axisX: "parties (ordre chronologique)", axisY: "valeur de l\u2019index" }, dates);
 
   var insights = computeInsights(ag, 5);
   if (insights.length) {
@@ -2413,6 +2760,7 @@ function viewProDossier() {
 function viewFriends() {
   var q = uiState.friendsQuery.toLowerCase();
   var html = '<div class="hello"><h1>Partenaires</h1><p>Ta communauté Pitcher</p></div>';
+  html += '<div class="actions-row" style="margin:0 0 12px"><button class="btn btn-ghost btn-block" data-action="scroll-to" data-target="sec-pro">🎓 Suivi du Pro</button></div>';
   html += '<div class="searchbar">' + ico("search") + '<input id="friendSearch" type="text" placeholder="Rechercher un ami…" value="' + esc(uiState.friendsQuery) + '" data-action-input="friend-search"></div>';
 
   var friends = state.friendIds.map(playerById).filter(function (p) {
@@ -2496,13 +2844,12 @@ function viewProfil() {
 
   /* Tuiles d'accès rapide : un domaine par écran, plus de longues pages à dérouler */
   var curTab = uiState.profilTab || "profil";
-  if (curTab === "pro") curTab = "profil"; /* la tuile Mon pro renvoie vers Partenaires */
+  /* le suivi du pro vit dans l'onglet Partenaires (plus de tuile Mon pro ici) */
   var PTABS = [
     { k: "profil", ico: "👤", label: "Mon profil" },
     { k: "recompenses", ico: "🏆", label: "Récompenses" },
     { k: "parcours", ico: "⛳", label: "Parcours" },
     { k: "sac", ico: "🎒", label: "Mon sac" },
-    { k: "pro", ico: "🎓", label: "Mon pro" },
     { k: "reglages", ico: "⚙️", label: "Réglages" },
   ];
   html += '<div class="tiles">' + PTABS.map(function (t) {
@@ -2614,8 +2961,29 @@ function viewProfil() {
       '<div class="friend-actions">' +
       '<button class="iconbtn fav ' + (isFav(c.id) ? "on" : "") + '" style="width:32px;height:32px;font-size:16px" title="Favori" data-action="fav-toggle" data-id="' + c.id + '">' + (isFav(c.id) ? "★" : "☆") + "</button>" +
       (c.custom ? '<button class="iconbtn" style="width:32px;height:32px" title="Supprimer" data-action="course-delete" data-id="' + c.id + '">' + ico("trash") + "</button>" : "") +
+      (isAdmin() ? '<button class="iconbtn" style="width:32px;height:32px" title="Modifier la fiche (admin)" data-action="course-edit-open" data-id="' + c.id + '">✏️</button>' : "") +
+      (!isAdmin() ? '<button class="iconbtn" style="width:32px;height:32px" title="Demander une correction" data-action="course-request-open" data-id="' + c.id + '">📝</button>' : "") +
       "</div></div>";
   });
+  var pendingReqs = (state.courseRequests || []).filter(function (q) { return q.status === "pending"; });
+  if (isAdmin() && pendingReqs.length) {
+    html += '<div class="card" style="margin:12px 0"><div class="card-title">📝 Demandes de correction<span class="card-hint">' + pendingReqs.length + " en attente</span></div>";
+    pendingReqs.forEach(function (q) {
+      var cc = courseById(q.courseId);
+      var who = playerById(q.by);
+      html += '<div class="req-row"><div class="player-who"><div class="player-name">' + esc(cc ? cc.name : "?") + " \u2014 " + esc(q.field) + (q.hole ? " (trou " + q.hole + ")" : "") + "</div>" +
+        '<div class="player-sub">' + (q.wrong ? "Actuel : " + esc(q.wrong) + " \u00b7 " : "") + "Propos\u00e9 : <b>" + esc(q.proposed) + "</b>" + (q.comment ? " \u00b7 " + esc(q.comment) : "") + " \u00b7 par " + esc(who.name) + "</div></div>" +
+        '<div class="friend-actions"><button class="btn btn-ghost btn-sm" data-action="course-request-accept" data-id="' + q.id + '">Accepter</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="course-request-refuse" data-id="' + q.id + '">Refuser</button></div></div>';
+    });
+    html += "</div>";
+  }
+  var myReqs = (state.courseRequests || []).filter(function (q) { return q.by === state.me; });
+  if (myReqs.length) {
+    html += '<div class="note" style="margin:8px 4px">Tes demandes de correction : ' + myReqs.map(function (q) {
+      return esc((courseById(q.courseId) || {}).name || "?") + " (" + (q.status === "pending" ? "en attente" : q.status === "accepted" ? "accept\u00e9e \u2713" : "refus\u00e9e") + ")";
+    }).join(" \u00b7 ") + "</div>";
+  }
   html += '</div><button class="btn btn-ghost btn-block" style="margin-top:10px;margin-bottom:6px" data-action="add-course">＋ Ajouter un parcours</button>';
 
   } else if (curTab === "sac") {
@@ -3981,9 +4349,9 @@ function scoreGridHtml(course) {
       out += '</div><div class="sg-r"><span class="sg-lbl">Raté</span>';
       for (var hgm = b[0]; hgm < b[1]; hgm++) {
         var gmv = wizard.details[hgm].gm || null;
-        var gmlbl = gmv === "short" ? "C" : gmv === "long" ? "L" : gmv === "left" ? "←" : gmv === "right" ? "→" : "–";
+        var gmlbl = gmv === "short" ? "↓" : gmv === "long" ? "↑" : gmv === "left" ? "←" : gmv === "right" ? "→" : "–";
         out += '<button class="sg-fw' + (hgm % 2 ? " alt" : "") + (gmv ? " " + gmv : "") + (hgm === wizard.selHole ? " sel" : "") +
-          '" title="Direction du green manqué : court (C) / long (L) / gauche / droite (toucher pour changer)" data-action="girmiss-cycle" data-hole="' + hgm + '">' + gmlbl + "</button>";
+          '" title="Direction du green manqué : court (↓) / long (↑) / gauche (←) / droite (→) — toucher pour changer" data-action="girmiss-cycle" data-hole="' + hgm + '">' + gmlbl + "</button>";
       }
     }
     }
@@ -4656,6 +5024,31 @@ document.addEventListener("click", function (e) {
   else if (action === "add-course") openAddCourse();
   else if (action === "ac-holes") { uiState.acHoles = Number(id); uiState.acName = val("acName") || uiState.acName; uiState.acCity = val("acCity") || uiState.acCity; uiState.acCountry = document.getElementById("acCountry") ? document.getElementById("acCountry").value : uiState.acCountry; uiState.acCr = document.getElementById("acCr") ? document.getElementById("acCr").value : (uiState.acCr || ""); uiState.acSlope = document.getElementById("acSlope") ? document.getElementById("acSlope").value : (uiState.acSlope || ""); uiState.acSi = document.getElementById("acSi") ? document.getElementById("acSi").value : (uiState.acSi || ""); openModal(acFormHtml()); }
   else if (action === "ac-save") saveCustomCourse();
+  else if (action === "course-edit-open") courseEditOpen(el.dataset.id);
+  else if (action === "course-edit-save") saveCourseEdit();
+  else if (action === "course-request-open") openCourseRequest(el.dataset.id);
+  else if (action === "course-request-save") saveCourseRequest();
+  else if (action === "course-request-accept") {
+    var qAcc = (state.courseRequests || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (qAcc && qAcc.status === "pending") {
+      var okApply = applyCourseChange(qAcc);
+      qAcc.status = okApply ? "accepted" : "refused";
+      if (okApply) notify("📝", "Ta demande de correction sur <b>" + esc((courseById(qAcc.courseId) || {}).name || "parcours") + "</b> a \u00e9t\u00e9 accept\u00e9e : la fiche est mise \u00e0 jour.", "correction");
+      saveState();
+      render();
+      toast(okApply ? "Correction appliqu\u00e9e \u00e0 la fiche de r\u00e9f\u00e9rence" : "Valeur propos\u00e9e invalide \u2014 demande refus\u00e9e");
+    }
+  }
+  else if (action === "course-request-refuse") {
+    var qRef = (state.courseRequests || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (qRef && qRef.status === "pending") {
+      qRef.status = "refused";
+      notify("📝", "Ta demande de correction sur <b>" + esc((courseById(qRef.courseId) || {}).name || "parcours") + "</b> a \u00e9t\u00e9 refus\u00e9e par un administrateur.", "correction");
+      saveState();
+      render();
+      toast("Demande refus\u00e9e");
+    }
+  }
   else if (action === "course-delete") {
     var used = state.rounds.some(function (r) { return r.courseId === id; });
     if (used) { toast("Impossible : des parties sont enregistrées sur ce parcours"); return; }
@@ -4740,7 +5133,7 @@ document.addEventListener("click", function (e) {
   }
 
   /* Stats & segments */
-  else if (action === "stats-tab") { uiState.statsTab = el.dataset.tab; if (el.dataset.tab === "groupes") { uiState.groupView = null; uiState.champId = null; } render(); }
+  else if (action === "stats-tab") { uiState.statsTab = el.dataset.tab; render(); }
   else if (action === "profil-tab") { if (el.dataset.v === "pro") { uiState.profilTab = "profil"; currentView = "amis"; render(); } else { uiState.profilTab = el.dataset.v; render(); } }
   else if (action === "scroll-to") { var stEl = document.getElementById(el.dataset.target); if (stEl) stEl.scrollIntoView({ behavior: "smooth", block: "start" }); }
   else if (action === "dash-scope") { uiState.dashScope = el.dataset.v; render(); }
@@ -4766,12 +5159,32 @@ document.addEventListener("click", function (e) {
     if (!uiState.statSelTmp) uiState.statSelTmp = uiState.statSelIds ? uiState.statSelIds.slice() : [];
     var six = uiState.statSelTmp.indexOf(sid);
     if (six === -1) uiState.statSelTmp.push(sid); else uiState.statSelTmp.splice(six, 1);
-    render();
+    /* mise à jour en place : la liste ne se recharge pas, on reste à la même position */
+    var row2 = document.querySelector('.sel-row[data-id="' + sid + '"]');
+    if (row2) {
+      var on2 = uiState.statSelTmp.indexOf(sid) !== -1;
+      row2.classList.toggle("on", on2);
+      var cb2 = row2.querySelector(".cbx");
+      if (cb2) cb2.textContent = on2 ? "\u2713" : "";
+      var ab2 = document.querySelector('[data-action="stat-sel-apply"]');
+      if (ab2) ab2.textContent = "Appliquer la sélection (" + uiState.statSelTmp.length + ")";
+    } else render();
   }
   else if (action === "stat-sel-all") {
     var allIds = state.rounds.filter(function (r) { return r.userId === state.me; }).map(function (r) { return r.id; });
     uiState.statSelTmp = el.dataset.v === "1" ? allIds : [];
-    render();
+    /* mise à jour en place de toutes les lignes cochables, sans recharger */
+    var rows3 = document.querySelectorAll(".sel-row");
+    if (rows3.length) {
+      rows3.forEach(function (rw) {
+        var on3 = uiState.statSelTmp.indexOf(rw.dataset.id) !== -1;
+        rw.classList.toggle("on", on3);
+        var cb3 = rw.querySelector(".cbx");
+        if (cb3) cb3.textContent = on3 ? "\u2713" : "";
+      });
+      var ab3 = document.querySelector('[data-action="stat-sel-apply"]');
+      if (ab3) ab3.textContent = "Appliquer la sélection (" + uiState.statSelTmp.length + ")";
+    } else render();
   }
   else if (action === "stat-sel-apply") {
     uiState.statSelIds = (uiState.statSelTmp || []).slice();
@@ -5355,7 +5768,8 @@ document.addEventListener("click", function (e) {
     });
     saveState(); closeModal(); toast("Groupe créé · invitations envoyées 📨"); render();
   }
-  else if (action === "group-open") { uiState.groupView = el.dataset.id; uiState.champId = null; render(); }
+  else if (action === "groups-page") { uiState.groupsPageTab = el.dataset.v; render(); }
+    else if (action === "group-open") { uiState.groupView = el.dataset.id; uiState.champId = null; render(); }
   else if (action === "group-back") { uiState.groupView = null; uiState.champId = null; render(); }
   else if (action === "group-rename") { var gr = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0]; if (gr) openGroupRenameModal(gr); }
   else if (action === "group-rename-save") {
@@ -5420,8 +5834,23 @@ document.addEventListener("click", function (e) {
     state.champs.unshift({ id: uid("ch"), groupId: el.dataset.id, name: chName, start: sTs, end: eTs });
     saveState(); closeModal(); toast("Championnat lancé 🏆"); render();
   }
-  else if (action === "champ-open") { uiState.champId = el.dataset.id; render(); }
+  else if (action === "champ-open") { uiState.champId = el.dataset.id; uiState.champEvoHide = null; uiState.champEvoInfo = null; render(); }
   else if (action === "champ-back") { uiState.champId = null; render(); }
+  else if (action === "champ-evo-tog") {
+    var pid = el.dataset.id;
+    if (uiState.champEvoHide === null || uiState.champEvoHide === undefined) {
+      /* materialiser la liste auto (top 8 par defaut) puis basculer */
+      var evT = champEvolutionData(state.champs.filter(function (x) { return x.id === uiState.champId; })[0]);
+      uiState.champEvoHide = evT.series.length > 8 ? evT.ids.slice(8) : [];
+    }
+    var hi = uiState.champEvoHide.indexOf(pid);
+    if (hi === -1) uiState.champEvoHide.push(pid);
+    else uiState.champEvoHide.splice(hi, 1);
+    uiState.champEvoInfo = null;
+    render();
+  }
+  else if (action === "champ-evo-point") { uiState.champEvoInfo = { p: el.dataset.p, d: Number(el.dataset.d) }; render(); }
+  else if (action === "champ-evo-close") { uiState.champEvoInfo = null; render(); }
   else if (action === "champ-sort") { uiState.champSort = el.dataset.v; render(); }
   else if (action === "champ-manage") { uiState.champManage = !uiState.champManage; render(); }
   else if (action === "champ-card-add") {
@@ -5527,6 +5956,8 @@ document.addEventListener("change", function (e) {
   else if (e.target.id === "chou2" && wizard) { wizard.chou2 = e.target.value || null; if (wizard.chou1 === wizard.chou2) wizard.chou1 = null; if (wizard.renardKey === "p2" && !wizard.chou2) wizard.renardKey = "me"; render(); }
   else if (e.target.id === "chou3" && wizard) { wizard.chou3 = e.target.value || null; render(); }
   else if (e.target.id === "objMetric") { uiState.objMetric = e.target.value; }
+  else if (e.target.id === "classementChamp") { uiState.classementChamp = e.target.value; render(); }
+  else if (e.target.id === "courseEditCourse") { courseEditOpen(e.target.value); }
 });
 
 /* Touche Entrée : valider les formulaires de connexion / inscription */

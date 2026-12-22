@@ -55,7 +55,7 @@ section(1, "Navigation & vues");
 ["accueil", "stats", "jouer", "amis", "profil"].forEach((v) => { nav(v); ok(viewText().length > 50, "1c: vue " + v + " rendue"); });
 nav("profil");
 ok(/Niveau & XP/i.test(viewText()), "1d: Vestiaire affiche le bloc Niveau & XP");
-ok($$('.tile').length === 6, "1e: tuiles d'accès rapide du Vestiaire (6 domaines)");
+ok($$('.tile').length === 5, "1e: tuiles d'accès rapide du Vestiaire (5 domaines, Mon pro supprimé)");
 click($('[data-action="profil-tab"][data-v="reglages"]'));
 ok(/Format de partie par défaut/.test(viewText()) && /Se déconnecter|Réinitialiser/.test(viewText()), "1f: onglet Réglages — réglages et déconnexion");
 click($('[data-action="profil-tab"][data-v="recompenses"]'));
@@ -75,10 +75,12 @@ ok(!/Aucun parcours ne correspond/.test(viewText()), "1h-quater: recherche parco
 click($('[data-action="add-course"]'));
 ok(/Course Rating/.test($("#modal-root").textContent) && /Slope/.test($("#modal-root").textContent) && /SI par trou/.test($("#modal-root").textContent), "1h-form: formulaire parcours complet (trous, par, CR, Slope, SI)");
 w.closeModal();
-click($('[data-action="profil-tab"][data-v="pro"]'));
-ok(/Partenaires/.test(viewText()), "1i: tuile Mon pro → vue Partenaires");
+nav("amis");
 ok(/Suivi de mon pro/.test(viewText()), "1j: Partenaires — bloc Suivi de mon pro (désignation des pros)");
 ok($$('[data-action="pro-toggle"]').length > 0, "1k: Partenaires — activation du suivi par ami");
+ok($$('[data-action="scroll-to"][data-target="sec-pro"]').length === 1, "1i: bouton Suivi du Pro dans l'en-tête de Partenaires");
+nav("profil");
+ok(!/data-v="pro"/.test(viewText()), "1i-bis: plus de tuile Mon pro dans le Vestiaire");
 nav("accueil");
 ok($$('[data-action="scroll-to"]').length >= 3, "1l: Club-House — navigation de section (En attente / Pronostics / Fil)");
 
@@ -158,8 +160,8 @@ section(4, "Pronostics match-play uniquement");
 ["p1", "p2", "f1", "f2"].forEach((id) => {
   if (!w.state.players.some((p) => p.id === id)) w.state.players.push({ id: id, name: id === "f1" ? "Fanny Test" : id === "f2" ? "Felix Test" : "Paul " + id, index: 10, friend: true, progPts: 0, progStats: { played: 0, won: 0 } });
 });
-if (!w.state.groups.some((g) => g.id === "gt1")) w.state.groups.push({ id: "gt1", name: "Groupe Test", members: ["me", "p1", "f1"] });
-if (!w.state.groups.some((g) => g.id === "gt2")) w.state.groups.push({ id: "gt2", name: "Groupe Test 2", members: ["me", "p2", "f2"] });
+if (!w.state.groups.some((g) => g.id === "gt1")) w.state.groups.push({ id: "gt1", name: "Groupe Test", ownerId: "me", members: ["me", "p1", "f1"], pending: [] });
+if (!w.state.groups.some((g) => g.id === "gt2")) w.state.groups.push({ id: "gt2", name: "Groupe Test 2", ownerId: "me", members: ["me", "p2", "f2"], pending: [] });
 w.saveState();
 /* match play planifié 1v1, ouvert aux pronostics (groupes multiples) */
 const matchRound = {
@@ -533,6 +535,228 @@ const perfBtns = $$('[data-action="perf-tab"]');
 ok(perfBtns.length === w.PERF_TABS.length, "15c: les " + w.PERF_TABS.length + " onglets de catégories statistiques sont tous présents");
 click(cmBtns[1]);
 ok(w.uiState.compileMetrics.indexOf("pts") !== -1 || w.uiState.compileMetrics.indexOf("vpar") !== -1, "15d: un choix de graphique reste cliquable (sélection mise à jour)");
+
+/* ---------- Section 16 : Lot 1 \u2014 onglet Groupes, zones statistiques, sélection sans saut ---------- */
+section(16, "Lot 1 : onglet Groupes, refonte Statistiques, Vestiaire/Partenaires");
+
+/* 16a : le nouvel onglet Groupes est accessible depuis la nav */
+nav("groupes");
+ok(/Groupes/.test(viewText()) && /Groupe Test/.test(viewText()), "16a: onglet Groupes \u2014 liste des groupes rendue");
+ok($$('[data-action="groups-page"]').length === 2, "16b: deux segments Groupes / Classement dans l'onglet Groupes");
+
+/* 16c : segment Classement de l'onglet Groupes \u2014 message si aucun championnat */
+click($('[data-action="groups-page"][data-v="classement"]'));
+ok(/Tu ne participes \u00e0 aucun championnat/.test(viewText()), "16c: Classement \u2014 message explicatif sans championnat");
+
+/* 16d : le Carnet garde Cartes / Classement / Statistiques, sans segment Groupes */
+nav("stats");
+w.uiState.statsTab = "cartes";
+w.render();
+ok(!/\[data-action="stats-tab"\]\[data-v="groupes"\]/.test(w.document.getElementById("view").innerHTML), "16d: plus de segment Groupes dans le Carnet");
+const segs16 = $$('[data-action="stats-tab"]').map((b) => b.dataset.tab);
+ok(JSON.stringify(segs16) === JSON.stringify(["cartes","classement","stats"]), "16e: Carnet \u2014 segments Cartes / Classement / Statistiques");
+
+/* 16f : zone des filtres (parties analys\u00e9es) AVANT la navigation des cat\u00e9gories */
+w.uiState.statsTab = "stats";
+w.render();
+const fz = w.document.querySelector(".filters-zone");
+const cz = w.document.querySelector(".cat-zone");
+ok(!!fz && !!cz, "16f: deux zones distinctes (Parties analys\u00e9es / Cat\u00e9gories statistiques)");
+ok(!!fz && !!cz && fz.compareDocumentPosition(cz) & w.Node.DOCUMENT_POSITION_FOLLOWING, "16g: la zone des filtres pr\u00e9c\u00e8de la navigation des cat\u00e9gories");
+ok(/Parties analys\u00e9es/.test(fz ? fz.textContent : "") && /Cat\u00e9gories statistiques/.test(cz ? cz.textContent : ""), "16h: titres des deux zones pr\u00e9sents");
+
+/* 16i : s\u00e9lection manuelle \u2014 le clic sur une ligne ne recharge pas la liste */
+w.uiState.statSelOpen = true;
+w.uiState.statSelTmp = null;
+w.render();
+const row16 = w.document.querySelector(".sel-row[data-id]");
+ok(!!row16, "16i: panneau de s\u00e9lection manuelle ouvert avec des lignes");
+if (row16) {
+  const before16 = row16.className;
+  const cbx16 = row16.querySelector(".cbx");
+  click(row16.querySelector('[data-action="stat-sel-tog"]') || row16);
+  const after16 = w.document.querySelector(".sel-row[data-id=\"" + row16.dataset.id + "\"]");
+  ok(after16 === row16 && w.document.body.contains(row16), "16j: le m\u00eame n\u0153ud DOM reste apr\u00e8s le clic (pas de rechargement de la liste)");
+  ok(after16.className !== before16, "16k: la ligne bascule visuellement (coch\u00e9e)");
+  ok(cbx16 && /\u2713/.test(cbx16.textContent), "16l: la case affiche la coche");
+}
+
+/* 16m : s\u00e9lecteur de championnat pr\u00e9sent dans le Classement du Carnet d\u00e8s qu'un championnat existe */
+w.state.groups.push({ id: "g16", name: "Groupe test 16", ownerId: "me", members: ["me", "p1"], pending: [] });
+w.state.champs.push({ id: "c16", name: "Championnat test 16", groupId: "g16", start: "2026-01-01", end: "2026-12-31" });
+w.state.rounds.push({ id: "r16a", userId: "me", courseId: "gc1", type: "competition", champId: "c16", date: w.Date.now() - 86400000 * 3, index: 14.2, scores: [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4], details: null, oppScores: null });
+w.state.rounds.push({ id: "r16b", userId: "p1", courseId: "gc1", type: "competition", champId: "c16", date: w.Date.now() - 86400000 * 3, index: 10, scores: [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5], details: null, oppScores: null });
+w.uiState.groupsPageTab = "classement";
+nav("groupes");
+ok(!!w.document.getElementById("classementChamp"), "16m: s\u00e9lecteur de championnat dans le Classement de l'onglet Groupes");
+const sel16 = w.document.getElementById("classementChamp");
+sel16.value = "c16";
+sel16.dispatchEvent(new w.Event("change", { bubbles: true }));
+ok(w.uiState.classementChamp === "c16", "16n: le changement de championnat met \u00e0 jour uiState.classementChamp");
+ok(/Championnat test 16/.test(viewText()), "16o: le classement du championnat choisi est affich\u00e9");
+/* nettoyage */
+w.state.groups = w.state.groups.filter((g) => g.id !== "g16");
+w.state.champs = w.state.champs.filter((c) => c.id !== "c16");
+w.state.rounds = w.state.rounds.filter((r) => r.id !== "r16a" && r.id !== "r16b");
+w.render();
+
+/* ---------- Section 17 : Lot 2 \u2014 fusion parcours, admin, axes, ic\u00f4nes, fl\u00e8ches ---------- */
+section(17, "Lot 2 : parcours (fusion, admin, demandes), axes et ic\u00f4nes");
+
+/* 17a : fusion mg5 \u2192 bougy, historique pr\u00e9serv\u00e9 */
+ok(!w.getCourses().some((c) => c.id === "mg5"), "17a: la fiche doublon mg5 n'existe plus");
+ok(w.state.rounds.every((r) => r.courseId !== "mg5"), "17b: aucune carte ne pointe vers mg5");
+ok(w.getCourses().some((c) => c.id === "bougy") && w.state.rounds.some((r) => r.courseId === "bougy"), "17c: la fiche de r\u00e9f\u00e9rence bougy existe avec son historique");
+
+/* 17d : administrateur et modification de fiche */
+ok(w.isAdmin() === true, "17d: state.me est administrateur par d\u00e9faut");
+w.state.courseOverrides = {};
+const gc1base = w.courseById("gc1").slope;
+w.courseEditOpen("gc1");
+ok(/Modifier le parcours/.test(w.document.getElementById("modal-root").textContent), "17e: modale admin de modification ouverte");
+w.document.getElementById("ceSlope").value = "130";
+w.saveCourseEdit();
+ok(w.getCourses().some((c) => c.id === "gc1" && c.slope === 130), "17f: la modification admin s'applique via courseOverrides");
+ok(w.courseById("gc1").slope === 130 && w.state.rounds.every((r) => r.courseId !== "gc1" || typeof r.scores !== "undefined"), "17g: les cartes historiques ne sont pas alt\u00e9r\u00e9es");
+
+/* 17h : utilisateur classique \u2014 bouton demande de correction */
+w.state.admins = [];
+w.state.courseOverrides = {};
+w.render();
+nav("profil");
+w.uiState.profileTab = "parcours";
+w.render();
+ok($$('[data-action="course-request-open"]').length >= 1, "17h: bouton demande de correction visible pour un utilisateur classique");
+ok($$('[data-action="course-edit-open"]').length === 0, "17i: pas de bouton admin pour un utilisateur classique");
+
+/* 17j : une demande peut \u00eatre soumise puis refus\u00e9e (rien ne change) */
+w.state.courseRequests = [];
+w.openCourseRequest("gc1");
+w.document.getElementById("reqProposed").value = "126";
+w.document.getElementById("reqWrong").value = "123";
+w.saveCourseRequest();
+ok(w.state.courseRequests.length === 1 && w.state.courseRequests[0].status === "pending", "17j: demande de correction enregistr\u00e9e (en attente)");
+const req17 = w.state.courseRequests[0];
+w.state.admins = ["me"];
+w.render();
+nav("profil");
+w.uiState.profileTab = "parcours";
+w.render();
+click($('[data-action="course-request-refuse"][data-id="' + req17.id + '"]'));
+ok(req17.status === "refused" && w.courseById("gc1").slope === gc1base, "17k: refus \u2014 la fiche n'est pas modifi\u00e9e");
+
+/* 17l : une demande valide accept\u00e9e met \u00e0 jour la fiche (sans toucher aux cartes) */
+w.state.courseRequests = [];
+w.openCourseRequest("gc1");
+w.document.getElementById("reqField").value = "Course Rating (CR)";
+w.document.getElementById("reqProposed").value = "71,5";
+w.saveCourseRequest();
+const req17b = w.state.courseRequests[0];
+w.render();
+nav("profil");
+w.uiState.profileTab = "parcours";
+w.render();
+click($('[data-action="course-request-accept"][data-id="' + req17b.id + '"]'));
+ok(req17b.status === "accepted" && w.courseById("gc1").cr === 71.5, "17l: acceptation \u2014 la fiche de r\u00e9f\u00e9rence est mise \u00e0 jour");
+w.state.courseOverrides = {};
+w.state.courseRequests = [];
+w.state.admins = ["me"];
+
+/* 17m : axes des graphiques \u2014 captions pr\u00e9sentes */
+const cap17 = w.axesCaption({ axisX: "parties", axisY: "points" });
+ok(/Axe horizontal : parties/.test(cap17) && /Axe vertical : points/.test(cap17), "17m: caption d'axes g\u00e9n\u00e9r\u00e9e");
+ok(w.axesCaption({}) === "" && w.axesCaption() === "", "17n: pas de caption quand aucun axe n'est fourni");
+
+/* 17o : ic\u00f4nes des cat\u00e9gories statistiques */
+const labels17 = w.PERF_TABS.map((t) => t.label).join("|");
+ok(["\u26AA Putting", "\u{1F6A9} Approches", "\u{1F3CC}\uFE0F D\u00e9part"].every((s17) => labels17.indexOf(s17) !== -1), "17o: ic\u00f4nes Putting (balle), Approches (drapeau), D\u00e9part (golfeur)");
+
+/* 17p : fl\u00e8ches court/long sur la carte de score (donn\u00e9es inchang\u00e9es) */
+w.startWizard();
+w.wizard.step = 3;
+w.wizard.detail = true;
+w.wizard.scores = gc1.pars.slice();
+w.wizard.details = gc1.pars.map(() => ({ p: null, f: null, pen: 0, b: 0, g: null, gm: null }));
+w.currentView = "scorecard";
+w.render();
+const gmBtn17 = $('[data-action="girmiss-cycle"][data-hole="0"]');
+ok(gmBtn17 && gmBtn17.getAttribute("title").indexOf("court (\u2193)") !== -1, "17p: aide \u2014 court (\u2193) / long (\u2191)");
+click(gmBtn17);
+ok($('[data-action="girmiss-cycle"][data-hole="0"]').textContent.indexOf("\u2193") !== -1, "17q: le rat\u00e9 court affiche la fl\u00e8che \u2193");
+w.wizard = null;
+
+/* ---------- Section 18 : Lot 3 \u2014 \u00e9volution du classement de championnat ---------- */
+section(18, "Lot 3 : \u00e9volution du classement d'un championnat");
+
+/* donnees : groupe + championnat + 2 competitions (2 jours) pour 3 joueurs */
+w.state.groups.push({ id: "g18", name: "Groupe 18", ownerId: "me", members: ["me", "p1", "p2"], pending: [] });
+w.state.champs.push({ id: "c18", name: "Championnat 18", groupId: "g18", start: "2026-01-01", end: "2026-12-31" });
+const d18a = w.Date.now() - 86400000 * 10, d18b = w.Date.now() - 86400000 * 3;
+w.state.rounds.push({ id: "e18a", userId: "me", courseId: "gc1", type: "competition", champId: "c18", date: d18a, index: 14.2, scores: w.courseById("gc1").pars.slice(), details: null, oppScores: null });
+w.state.rounds.push({ id: "e18b", userId: "p1", courseId: "gc1", type: "competition", champId: "c18", date: d18a, index: 10, scores: w.courseById("gc1").pars.map((p) => p + 1), details: null, oppScores: null });
+w.state.rounds.push({ id: "e18c", userId: "me", courseId: "gc1", type: "competition", champId: "c18", date: d18b, index: 14.2, scores: w.courseById("gc1").pars.slice(), details: null, oppScores: null });
+w.state.rounds.push({ id: "e18d", userId: "p1", courseId: "gc1", type: "competition", champId: "c18", date: d18b, index: 10, scores: w.courseById("gc1").pars.slice(), details: null, oppScores: null });
+w.state.rounds.push({ id: "e18e", userId: "p2", courseId: "gc1", type: "competition", champId: "c18", date: d18b, index: 18, scores: w.courseById("gc1").pars.map((p) => p + 2), details: null, oppScores: null });
+w.uiState.champSort = "net";
+w.uiState.champEvoHide = null;
+w.uiState.champEvoInfo = null;
+
+/* donnees d'evolution : jours, series, positions */
+const ev18 = w.champEvolutionData(w.state.champs.filter((c) => c.id === "c18")[0]);
+ok(ev18.days.length === 2, "18a: 2 comp\u00e9titions d\u00e9tect\u00e9es (2 jours distincts)");
+ok(ev18.series.length === 3, "18b: 3 courbes (3 joueurs ayant jou\u00e9)");
+const meS18 = ev18.series.filter((s) => s.id === "me")[0];
+ok(meS18.values[0] === 1 && meS18.values[1] === 2, "18c: positions r\u00e9elles (me 1er puis 2e)");
+const p1S18 = ev18.series.filter((s) => s.id === "p1")[0];
+ok(p1S18.values[0] === 2 && p1S18.values[1] === 3, "18d: p1 2e puis 3e (cumul net)");
+const p2S18 = ev18.series.filter((s) => s.id === "p2")[0];
+ok(p2S18.values[0] === null && p2S18.values[1] === 1, "18e: p2 absent en comp\u00e9tition 1 (null), 1er ensuite");
+
+/* rendu du detail du championnat */
+w.uiState.champId = "c18";
+w.uiState.groupsPageTab = "groupes";
+w.uiState.groupView = null;
+nav("groupes");
+ok(/\u00c9volution du classement/.test(viewText()), "18f: section \u00c9volution du classement dans le d\u00e9tail du championnat");
+ok($$('[data-action="champ-evo-point"]').length >= 5, "18g: points cliquables sur les courbes (5 points de donn\u00e9es)");
+ok($$('[data-action="champ-evo-tog"]').length === 3, "18h: l\u00e9gende \u2014 3 courbes affichables/masquables");
+ok(/Axe horizontal : comp\u00e9titions/.test(viewText()) && /position au classement/.test(viewText()), "18i: axes explicites (comp\u00e9titions / position)");
+
+/* clic sur un point : fiche interactive */
+click($('[data-action="champ-evo-point"][data-p="me"][data-d="1"]'));
+ok(/Classement g\u00e9n\u00e9ral apr\u00e8s cette comp\u00e9tition/.test(viewText()) && /Championnat 18|Signal de Bougy|Golf/.test(viewText()), "18j: fiche au toucher d'un point (comp\u00e9tition, date, classement g\u00e9n\u00e9ral)");
+click($('[data-action="champ-evo-close"]'));
+ok(!/Classement g\u00e9n\u00e9ral apr\u00e8s cette comp\u00e9tition/.test(viewText()), "18k: la fiche se ferme");
+
+/* masquer une courbe */
+click($('[data-action="champ-evo-tog"][data-id="p1"]'));
+ok(w.uiState.champEvoHide.indexOf("p1") !== -1, "18l: la courbe p1 est masqu\u00e9e");
+click($('[data-action="champ-evo-tog"][data-id="p1"]'));
+ok(w.uiState.champEvoHide.indexOf("p1") === -1, "18m: la courbe p1 est r\u00e9affich\u00e9e");
+
+/* reouverture du championnat : reset */
+click($('[data-action="champ-evo-tog"][data-id="p2"]'));
+w.uiState.champId = null;
+w.uiState.groupsPageTab = "groupes";
+w.uiState.groupView = "g18";
+w.render();
+click($('[data-action="champ-open"][data-id="c18"]'));
+ok(w.uiState.champEvoHide === null && w.uiState.champEvoInfo === null, "18n: r\u00e9initialisation de l'affichage \u00e0 l'ouverture du championnat");
+
+/* message si moins de 2 comp\u00e9titions */
+w.state.rounds = w.state.rounds.filter((r) => r.id !== "e18c" && r.id !== "e18d" && r.id !== "e18e");
+w.uiState.champId = "c18";
+w.uiState.champEvoHide = null;
+w.render();
+ok(/2 comp\u00e9titions/.test(viewText()) && /appara\u00eetra/.test(viewText()), "18o: message explicatif avec une seule comp\u00e9tition compt\u00e9e");
+
+/* nettoyage */
+w.state.rounds = w.state.rounds.filter((r) => r.id !== "e18a" && r.id !== "e18b");
+w.state.champs = w.state.champs.filter((c) => c.id !== "c18");
+w.state.groups = w.state.groups.filter((g) => g.id !== "g18");
+w.uiState.champId = null;
+w.uiState.champSort = "net";
+w.render();
 
 /* ---------- résultat ---------- */
 console.log("\n========================================");

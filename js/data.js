@@ -472,6 +472,26 @@ function loadState() {
       if (!s.trophies) s.trophies = [];
       if (!s.groups) s.groups = [];
       if (!s.champs) s.champs = [];
+      (s.groups || []).forEach(function (g) {
+        if (!g.admins) g.admins = [];            /* administrateurs distincts du createur */
+        if (g.logo === undefined) g.logo = null; /* logo du groupe (dataURL) */
+        if (!g.events) g.events = [];            /* calendrier du groupe */
+        if (!g.docs) g.docs = [];                /* documents (PDF/JPEG/PNG, dataURL) */
+      });
+      (s.champs || []).forEach(function (c) {
+        if (c.desc === undefined) c.desc = "";
+        if (c.format === undefined) c.format = "";
+        if (c.rules === undefined) c.rules = "";   /* reglement */
+        if (!c.courses) c.courses = [];
+        if (!c.status) c.status = "encours";
+        if (!c.regMode) c.regMode = "ouvert";      /* ouvert | invitation */
+        if (!c.regValid) c.regValid = "auto";      /* auto | manuel */
+        if (c.regOpen === undefined) c.regOpen = null;
+        if (c.regClose === undefined) c.regClose = null;
+        if (c.regMax === undefined) c.regMax = 0;
+        if (!c.regs) c.regs = [];                  /* [{pid, status:"in"|"pending"|"refuse", date}] */
+        if (c.bracket === undefined) c.bracket = null;
+      });
       if (!s.proVis) s.proVis = [];
       if (!s.proNotes) s.proNotes = [];
       if (!s.objectives) s.objectives = [];

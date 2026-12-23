@@ -546,7 +546,7 @@ ok($$('[data-action="groups-page"]').length === 2, "16b: deux segments Groupes /
 
 /* 16c : segment Classement de l'onglet Groupes \u2014 message si aucun championnat */
 click($('[data-action="groups-page"][data-v="classement"]'));
-ok(/Tu ne participes \u00e0 aucun championnat/.test(viewText()), "16c: Classement \u2014 message explicatif sans championnat");
+ok(/Tu ne participes \u00e0 aucun championnat/.test(viewText()), "16c: Classement (onglet Groupes) \u2014 message explicatif sans championnat");
 
 /* 16d : le Carnet garde Cartes / Classement / Statistiques, sans segment Groupes */
 nav("stats");
@@ -554,7 +554,7 @@ w.uiState.statsTab = "cartes";
 w.render();
 ok(!/\[data-action="stats-tab"\]\[data-v="groupes"\]/.test(w.document.getElementById("view").innerHTML), "16d: plus de segment Groupes dans le Carnet");
 const segs16 = $$('[data-action="stats-tab"]').map((b) => b.dataset.tab);
-ok(JSON.stringify(segs16) === JSON.stringify(["cartes","classement","stats"]), "16e: Carnet \u2014 segments Cartes / Classement / Statistiques");
+ok(JSON.stringify(segs16) === JSON.stringify(["cartes","stats"]), "16e: Carnet \u2014 segments Cartes / Statistiques (le classement vit dans l'onglet Groupes)");
 
 /* 16f : zone des filtres (parties analys\u00e9es) AVANT la navigation des cat\u00e9gories */
 w.uiState.statsTab = "stats";
@@ -756,6 +756,107 @@ w.state.champs = w.state.champs.filter((c) => c.id !== "c18");
 w.state.groups = w.state.groups.filter((g) => g.id !== "g18");
 w.uiState.champId = null;
 w.uiState.champSort = "net";
+w.render();
+
+
+/* ---------- Section 19 : groupes avancés — droits, inscriptions, tableaux, pronostics anonymes, calendrier, documents ---------- */
+section(19, "Groupes avancés : droits, inscriptions, tableaux Match Play, pronostics anonymes, calendrier, documents");
+
+/* 19a : droits administrateur */
+w.state.groups.push({ id: "g19", name: "Groupe 19", ownerId: "me", members: ["me", "p1", "p2", "p3"], pending: [], admins: [], logo: null, events: [], docs: [] });
+w.state.champs.push({ id: "c19", groupId: "g19", name: "Championnat 19", start: Date.now() + 86400e3, end: Date.now() + 30 * 86400e3, desc: "Test desc", format: "Match play", rules: "", courses: [], status: "inscriptions", regMode: "ouvert", regValid: "manuel", regOpen: null, regClose: null, regMax: 0, regs: [], bracket: null });
+const g19 = w.state.groups.filter((g) => g.id === "g19")[0];
+const c19 = w.state.champs.filter((c) => c.id === "c19")[0];
+ok(w.isAdminOf(g19) === true, "19a: le créateur est administrateur du groupe");
+ok(w.isAdminOf({ ownerId: "p1", admins: [] }) === false, "19b: un membre simple n'est pas administrateur");
+
+/* 19c-19e : inscriptions (validation manuelle, désinscription avant le début) */
+ok(w.champRegister(c19, "me") === "pending", "19c: inscription en validation manuelle -> en attente");
+ok(w.champRegister(c19, "me") === "deja", "19d: inscription unique (pas de doublon)");
+w.champRegister(c19, "p1"); w.champRegister(c19, "p2");
+ok(w.champRegCount(c19) === 0, "19e: aucune inscription confirmée tant que non validée");
+w.champRegOf(c19, "me").status = "in"; w.champRegOf(c19, "p1").status = "in";
+ok(w.champRegPlayers(c19).length === 2, "19f: validation manuelle par l'admin -> 2 inscrits");
+ok(w.champUnregister(c19, "p1") === true, "19g: désinscription possible avant le début");
+c19.start = Date.now() - 3600e3;
+ok(w.champUnregister(c19, "p2") === false, "19h: désinscription refusée après le début");
+c19.start = Date.now() + 30 * 86400e3;
+
+/* 19i-19m : tableau individuel avec exemptions + propagation + correction */
+const parts19 = ["me", "p1", "p2", "p3", "u2"].map((pid) => ({ a: pid }));
+const b19 = w.buildBracket(parts19, true); /* têtes de série protégées : ordre conservé */
+ok(b19.rounds.length === 3 && b19.rounds[0].length === 4, "19i: 5 participants -> tableau de 8 (4 matches au 1er tour, 3 tours)");
+const byes19 = b19.rounds[0].filter((m) => m.bye);
+ok(byes19.length === 3, "19j: 3 exemptions (byes) au premier tour");
+ok(byes19.every((m) => m.res && m.res.bye && m.res.label === "Exempt"), "19k: les exemptions qualifient sans être des victoires");
+const live19 = b19.rounds[0].filter((m) => m.a && m.b && !m.bye);
+ok(live19.length === 1, "19l: un seul vrai match au premier tour (5 joueurs)");
+const liveId19 = live19[0].id;
+
+/* 19o-19p : pronostics anonymes créés dès que le match existe (avant résultat) */
+c19.bracket = b19; c19.bracket.pronoDeadline = Date.now() + 86400e3;
+w.state.pronos = [];
+w.matchPronosTick(c19);
+const prono19 = w.state.pronos.filter((p) => p.targetType === "champmatch" && p.targetId === liveId19)[0];
+ok(!!prono19, "19o: un pronostic est créé pour le match du tableau");
+ok(prono19.hide === true && prono19.audience.mode === "groupe" && prono19.choices.length === 2, "19p: pronostic anonyme, audience = membres du groupe, 2 choix");
+prono19.picks["p2"] = live19[0].a; /* p2 (non joueur du match) pronostique */
+ok(w.pronoParticipants(prono19).indexOf("p2") === -1, "19q: conflit d'intérêts — les joueurs du match ne sont pas pronostiqueurs éligibles");
+const ptsBefore19 = w.playerById("p2").progPts || 0;
+
+ok(w.applyBracketResult(c19, liveId19, live19[0].a, "3&2", "me") === "ok", "19m: résultat validé (3&2)");
+const mAfter19 = c19.bracket.rounds[0].filter((m) => m.id === liveId19)[0];
+ok(mAfter19.winner === live19[0].a, "19n: le vainqueur est propagé au tour suivant");
+w.matchPronosSettle(c19, mAfter19);
+ok(prono19.status === "settled" && prono19.settled.key === live19[0].a, "19r: pronostic validé depuis le résultat officiel du match");
+ok((w.playerById("p2").progPts || 0) === ptsBefore19 + 10, "19s: +10 points virtuels (une seule fois)");
+
+/* 19t : correction du résultat -> recalcul sans double attribution */
+const other19 = live19[0].b;
+w.applyBracketResult(c19, liveId19, other19, "2&1", "me");
+const mCorr19 = c19.bracket.rounds[0].filter((m) => m.id === liveId19)[0];
+ok(mCorr19.winner === other19 && c19.bracket.history.some((h) => h.txt.indexOf("Correction") === 0), "19t: correction propagée + historique conservé");
+w.matchPronosSettle(c19, mCorr19);
+ok(prono19.settled.key === other19, "19u: pronostic recalculé après correction");
+ok((w.playerById("p2").progPts || 0) === ptsBefore19, "19v: points corrigés sans double attribution (10 retirés)");
+
+/* 19w : tableau Foursome — équipes de 2, un joueur une seule fois */
+const fs19 = w.buildBracket([{ a: "me", b: "p1" }, { a: "p2", b: "p3" }, { a: "u2", b: "u3" }], false);
+ok(fs19.kind === "foursome" && fs19.parts.length === 3, "19w: tableau Foursome — 3 équipes de 2");
+ok(fs19.parts.every((p) => p.a && p.b), "19x: chaque équipe compte bien 2 joueurs");
+const seenIds19 = [];
+let dupOk19 = true;
+fs19.parts.forEach((p) => { [p.a, p.b].forEach((pid) => { if (seenIds19.indexOf(pid) !== -1) dupOk19 = false; seenIds19.push(pid); }); });
+ok(dupOk19, "19y: aucun joueur n'appartient à deux équipes");
+
+/* 19z-19aa : calendrier du groupe */
+w.uiState.groupView = "g19";
+g19.events = [{ id: "ev19", name: "Sortie test", date: Date.now() + 3 * 86400e3, time: "09:00", courseId: "gc1", format: "Stableford", desc: "Test", champId: null }];
+w.uiState.calMode = "mois"; w.uiState.calMonth = w.calMonthStart(Date.now());
+nav("groupes"); w.render();
+ok(w.document.querySelector(".cal-grid") !== null, "19z: grille du calendrier affichée en vue mois");
+ok(/Sortie test/.test(viewText()), "19aa: l'événement est listé dans le calendrier");
+w.uiState.calMode = "liste"; w.render();
+ok(/Sortie test/.test(viewText()) && /Stableford/.test(viewText()), "19ab: vue liste avec parcours et formule");
+
+/* 19ac-19ad : documents — validation du type réel et contrôle d'accès */
+ok(w.docMagicOk("reglement.pdf", "data:application/pdf;base64,JVBERi0xLjQ=") === true, "19ac: un vrai PDF (magic %PDF) est accepté");
+ok(w.docMagicOk("faux.pdf", "data:application/pdf;base64,SGVsbG8=") === false, "19ad: un fichier renommé .pdf sans magic PDF est refusé");
+ok(w.docMagicOk("photo.png", "data:image/png;base64,iVBORw0KGgo=") === true, "19ae: PNG accepté");
+ok(w.docMagicOk("note.txt", "data:text/plain;base64,SGVsbG8=") === false, "19af: les autres formats sont refusés");
+g19.docs = [{ id: "d19", kind: "champ", refId: "c19", name: "Reglement.pdf", size: 1024, dataUrl: "data:application/pdf;base64,JVBERi0xLjQ=", comment: "Règlement", by: "me", date: Date.now() }];
+ok(w.groupDocsOf(g19, "champ", "c19").length === 1, "19ag: document attaché au championnat");
+ok(g19.ownerId === "me" && (g19.admins || []).length === 0, "19ah: seul le créateur (admin) gère les documents");
+
+/* 19ai : le Carnet n'a plus le doublon classement */
+nav("stats"); w.uiState.statsTab = "cartes"; w.render();
+ok($$('[data-action="stats-tab"]').map((b) => b.dataset.tab).join(",") === "cartes,stats", "19ai: Carnet — segments Cartes / Statistiques (classement uniquement dans l'onglet Groupes)");
+
+/* 19aj : nettoyage */
+w.state.groups = w.state.groups.filter((g) => g.id !== "g19");
+w.state.champs = w.state.champs.filter((c) => c.id !== "c19");
+w.state.pronos = [];
+w.uiState.groupView = null; w.uiState.champId = null;
 w.render();
 
 /* ---------- résultat ---------- */

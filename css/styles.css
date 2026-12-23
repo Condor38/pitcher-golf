@@ -1539,3 +1539,27 @@ html, body {
 .champ-evo-chart .ce-poslbl { font-size: 9px; fill: var(--ink-faint, #8a94a0); }
 .champ-evo-chart .ce-dot { stroke: #fff; stroke-width: 1.5; }
 .evo-legend .chip .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+/* ==================== Groupes : logo, calendrier, tableau Match Play, documents ==================== */
+.grp-head { display: flex; align-items: center; gap: 12px; margin: 0 4px 14px; }
+.grp-head h2 { margin: 0; flex: 1; min-width: 0; }
+.grp-logo { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold, #c9a34e); background: #fff; flex: none; }
+.grp-logo-def { display: flex; align-items: center; justify-content: center; font-size: 24px; background: linear-gradient(135deg, #f3ecd8, #e7f0e3); }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 10px; }
+.cal-dow { text-align: center; font-size: 10px; font-weight: 700; color: var(--ink-faint, #999); padding: 2px 0; }
+.cal-day { position: relative; text-align: center; font-size: 11.5px; padding: 5px 0; border-radius: 8px; background: rgba(0,0,0,0.03); }
+.cal-day.empty { background: transparent; }
+.cal-day.today { background: var(--gold, #c9a34e); color: #fff; font-weight: 700; }
+.cal-dot { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); width: 5px; height: 5px; border-radius: 50%; background: #3d7a4e; }
+.brk-match { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px dashed rgba(0,0,0,0.07); }
+.brk-match:last-child { border-bottom: none; }
+.brk-side { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 10px; background: rgba(0,0,0,0.035); min-width: 0; }
+.brk-side.win { background: rgba(61,122,78,0.14); font-weight: 700; }
+.brk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.brk-score { font-size: 11px; color: var(--ink-faint, #888); flex: none; }
+.brk-vs { font-size: 10px; color: var(--ink-faint, #999); flex: none; }
+.bt-row-2 { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.bt-row-2 select { flex: 1; min-width: 0; }
+.doc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px dashed rgba(0,0,0,0.07); }
+.doc-row:last-child { border-bottom: none; }

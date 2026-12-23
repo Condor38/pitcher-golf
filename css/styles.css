@@ -1563,3 +1563,14 @@ html, body {
 .bt-row-2 select { flex: 1; min-width: 0; }
 .doc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px dashed rgba(0,0,0,0.07); }
 .doc-row:last-child { border-bottom: none; }
+
+/* ----- Assistant de creation de championnat (7 etapes) ----- */
+.cw-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 4px 12px; }
+.cw-step { font-size: 10.5px; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,0.05); color: var(--ink-faint, #8aa19a); white-space: nowrap; }
+.cw-step.on { background: var(--green-700, #0b6e4f); color: #fff; font-weight: 700; }
+.cw-ser-row { border: 1px solid var(--line, #e3ebe6); border-radius: 12px; padding: 8px; margin-bottom: 8px; background: rgba(255,255,255,0.6); }
+.cw-recap { border: 1px solid var(--line, #e3ebe6); border-radius: 12px; overflow: hidden; }
+.cw-rec-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border-bottom: 1px dashed var(--line, #e3ebe6); font-size: 12px; }
+.cw-rec-row:last-child { border-bottom: none; }
+.cw-rec-row b { flex: none; color: var(--green-700, #0b6e4f); font-weight: 700; }
+.cw-rec-row span { text-align: right; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

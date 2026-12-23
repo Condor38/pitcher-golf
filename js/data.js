@@ -491,6 +491,25 @@ function loadState() {
         if (c.regMax === undefined) c.regMax = 0;
         if (!c.regs) c.regs = [];                  /* [{pid, status:"in"|"pending"|"refuse", date}] */
         if (c.bracket === undefined) c.bracket = null;
+        /* Formule sportive obligatoire : derivee de l'ancien champ format (texte libre) si absente */
+        if (!c.formula) {
+          var fmt = String(c.format || "").toLowerCase();
+          c.formula = fmt.indexOf("stableford") !== -1 ? "stableford-net" : fmt.indexOf("match") !== -1 ? "match-indiv" : "stroke-net";
+        }
+        if (c.formulaLocked === undefined) c.formulaLocked = false; /* verrou definitif des la premiere manche */
+        if (!c.series) c.series = [];              /* series [{id, name, idxMin, idxMax, formula, order}] */
+        if (!c.comps) c.comps = [];                /* competitions [{id, name, date, courseId, note}] */
+        if (!c.seriesMode) c.seriesMode = "fixe";  /* fixe | reevalue */
+        if (!c.seriesHistory) c.seriesHistory = [];/* historique des modifications/reaffectations de series */
+        if (c.idxMin === undefined) c.idxMin = null;  /* index minimum autorise (eligibilite) */
+        if (c.idxMax === undefined) c.idxMax = null;  /* index maximum autorise (eligibilite) */
+        (c.regs || []).forEach(function (r) {
+          if (r.idxRef === undefined) r.idxRef = null;    /* index de reference conserve a l'inscription */
+          if (r.serieId === undefined) r.serieId = null;  /* serie affectee (auto par index ou reaffectation) */
+          if (r.serieDate === undefined) r.serieDate = null;
+          if (r.duo === undefined) r.duo = null;          /* pid du partenaire (Foursome) */
+          if (!r.serieLog) r.serieLog = [];               /* tracabilite des changements de serie */
+        });
       });
       if (!s.proVis) s.proVis = [];
       if (!s.proNotes) s.proNotes = [];

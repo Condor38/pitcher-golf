@@ -859,6 +859,168 @@ w.state.pronos = [];
 w.uiState.groupView = null; w.uiState.champId = null;
 w.render();
 
+/* ---------- section 20 : formules, séries, compétitions, assistant de création ---------- */
+section(20, "Championnats : formule obligatoire et verrouillée, séries, compétitions, assistant 7 étapes");
+
+/* joueurs et groupe dédiés */
+["p5", "p6"].forEach((id) => {
+  if (!w.state.players.some((p) => p.id === id)) w.state.players.push({ id: id, name: id === "p5" ? "Paula Cinq" : "Paul Six", index: id === "p5" ? 8 : 20, friend: true, progPts: 0, progStats: { played: 0, won: 0 } });
+});
+w.state.groups.push({ id: "g20", name: "Groupe 20", ownerId: "me", members: ["me", "p5", "p6", "p1"], pending: [], admins: [], logo: null, events: [], docs: [] });
+w.saveState();
+const g20 = w.state.groups.filter((g) => g.id === "g20")[0];
+const p5 = w.state.players.filter((p) => p.id === "p5")[0];
+const p6 = w.state.players.filter((p) => p.id === "p6")[0];
+
+/* 20a-20b : raccourci Championnats + ancre dans la page groupe */
+w.uiState.groupView = "g20"; nav("groupes");
+ok($$('[data-action="champ-scroll"]').some((b) => b.dataset.target === "sec-champs"), "20a: raccourci Championnats en haut de la page groupe");
+ok(w.document.getElementById("sec-champs") !== null, "20b: ancre de la liste des championnats présente");
+
+/* 20c-20i : assistant de création en 7 étapes, formule obligatoire */
+w.openChampCreateModal(g20);
+ok(w.document.getElementById("cwName") !== null, "20c: assistant ouvert à l'étape 1 (nom)");
+click($$('[data-action="champ-wiz-next"]')[0]);
+ok(w.document.getElementById("cwName") !== null, "20d: sans nom, impossible de passer à l'étape 2");
+w.document.getElementById("cwName").value = "Championnat 20";
+click($$('[data-action="champ-wiz-next"]')[0]);
+ok($$('[data-action="champ-wiz-formula"]').length === 6, "20e: étape 2 — les 6 formules réellement supportées sont proposées");
+click($$('[data-action="champ-wiz-next"]')[0]);
+ok($$('[data-action="champ-wiz-formula"]').length === 6, "20f: sans formule, impossible de continuer (formule obligatoire)");
+click($$('[data-action="champ-wiz-formula"]').filter((b) => b.dataset.v === "stroke-net")[0]);
+for (let i = 0; i < 5; i++) click($$('[data-action="champ-wiz-next"]')[0]);
+ok(w.document.querySelectorAll(".cw-rec-row").length >= 5, "20g: étape 7 — récapitulatif avant création");
+click($$('[data-action="champ-wiz-create"]')[0]);
+const c20 = w.state.champs.filter((c) => c.name === "Championnat 20")[0];
+ok(c20 && c20.formula === "stroke-net" && c20.format === "Stroke Play net", "20h: championnat créé avec sa formule (Stroke Play net)");
+ok(c20.formulaLocked === false && w.champFormulaLocked(c20) === false, "20i: formule modifiable tant que rien n'a commencé");
+
+/* 20j-20k : éligibilité par index */
+c20.idxMax = 12;
+ok(w.champEligibility(c20, p6) === "idxmax" && w.champEligibility(c20, p5) === "ok", "20j: index au-delà de la limite -> non éligible, vérifié à l'inscription");
+c20.idxMax = null; c20.idxMin = null;
+
+/* 20l-20u : séries (intervalles d'index, formule propre, réaffectation tracée) */
+c20.series = [
+  { id: "s20a", name: "1re série", idxMin: null, idxMax: 15, formula: "stroke-net", order: 0 },
+  { id: "s20b", name: "2e série", idxMin: 15.1, idxMax: 25, formula: "stableford-net", order: 1 },
+];
+ok(w.serieForIndex(c20, 8) && w.serieForIndex(c20, 8).id === "s20a", "20l: index 8 -> 1re série");
+ok(w.serieForIndex(c20, 20) && w.serieForIndex(c20, 20).id === "s20b", "20m: index 20 -> 2e série");
+ok(w.serieForIndex(c20, 30) === null, "20n: index hors des intervalles -> aucune série (zone sans série explicite)");
+ok(w.seriesOverlap(c20) === false, "20o: intervalles sans chevauchement");
+c20.series[0].idxMax = 16;
+ok(w.seriesOverlap(c20) === true, "20p: chevauchement d'intervalles détecté");
+c20.series[0].idxMax = 15;
+ok(w.champRegister(c20, "p5") === "in", "20q: inscription acceptée");
+const rg5 = w.champRegOf(c20, "p5");
+ok(rg5.serieId === "s20a" && rg5.idxRef === 8, "20r: série affectée automatiquement par index, index de référence conservé");
+w.champRegister(c20, "p6");
+ok(w.champRegOf(c20, "p6").serieId === "s20b", "20s: index 20 -> 2e série à l'inscription");
+ok(w.champReassign(c20, "p6", "s20a", null, "me") === "justification", "20t: réaffectation manuelle sans justification refusée");
+ok(w.champReassign(c20, "p6", "s20a", "décision du comité", "me") === "ok" && c20.seriesHistory.length === 1, "20u: réaffectation justifiée, tracée dans l'historique");
+w.champReassign(c20, "p6", "s20b", "retour à sa série", "me");
+
+/* 20v-20w : verrouillage de la formule dès la première carte comptée */
+const gc20 = w.courseById("gc1");
+w.state.rounds.push({ id: "rl20", userId: "p5", courseId: "gc1", type: "competition", champId: c20.id, compId: null, date: Date.now(), index: 8, scores: gc20.pars.slice(), putts: zeros(), fir: zeros(), gir: zeros(), details: null });
+ok(w.champFormulaLocked(c20) === true, "20v: formule verrouillée dès la première manche comptée");
+w.uiState.champId = c20.id; w.uiState.champTab = null; nav("groupes");
+ok(/verrouill/i.test(viewText()), "20w: indication visuelle « formule verrouillée » affichée");
+
+/* 20x-20ab : Match Play — résultat de duel pur, aucune statistique Stroke Play */
+ok(["5&4", "4&3", "3&2", "2&1", "1 Up", "AS (play-off)"].every((sc) => w.MP_SCORES.indexOf(sc) !== -1), "20x: résultats de duel classiques disponibles");
+w.state.champs.push({ id: "c20m", groupId: "g20", name: "MP 20", start: Date.now(), end: Date.now() + 30 * 86400e3, format: "Match Play individuel", formula: "match-indiv", formulaLocked: false, rules: "", courses: [], series: [], comps: [], seriesHistory: [], status: "inscriptions", regMode: "ouvert", regValid: "auto", regOpen: null, regClose: null, regMax: 0, regs: [], bracket: null });
+const c20m = w.state.champs.filter((c) => c.id === "c20m")[0];
+ok(w.champCompAdd(c20m, { name: "Étape 1", date: Date.now() }) === "formule", "20y: aucune compétition de cartes dans un championnat Match Play");
+const b20 = w.buildBracket([{ a: "me" }, { a: "p1" }], false);
+c20m.bracket = b20;
+const m20 = b20.rounds[0][0];
+ok(w.applyBracketResult(c20m, m20.id, m20.a, "5&4", "me") === "ok", "20z: résultat du duel 5&4 validé");
+ok(c20m.formulaLocked === true, "20za: championnat Match Play verrouillé après le premier résultat");
+ok(m20.res.winner === m20.a && m20.res.label === "5&4" && !("brut" in m20.res) && !("net" in m20.res), "20zb: seul le duel est enregistré (vainqueur + 5&4), aucune statistique Stroke Play");
+
+/* 20ac-20ae : Foursome — inscription en duo, refus hors Foursome */
+w.state.champs.push({ id: "c20f", groupId: "g20", name: "Foursome 20", start: Date.now(), end: Date.now() + 30 * 86400e3, format: "Foursome Match Play", formula: "match-foursome", formulaLocked: false, rules: "", courses: [], series: [], comps: [], seriesHistory: [], status: "inscriptions", regMode: "ouvert", regValid: "auto", regOpen: null, regClose: null, regMax: 0, regs: [], bracket: null });
+const c20f = w.state.champs.filter((c) => c.id === "c20f")[0];
+ok(w.champRegister(c20f, "p5", "p6") === "in", "20ac: inscription en duo acceptée en Foursome");
+ok(w.champRegOf(c20f, "p5").duo === "p6" && w.champRegOf(c20f, "p6").duo === "p5", "20ad: les deux partenaires sont reliés");
+ok(w.champRegister(c20, "p1", "p6") === "formule", "20ae: inscription en duo refusée hors Foursome");
+
+/* 20af-20ag : Stableford — points calculés sur la carte (brut et net) */
+w.state.rounds.push({ id: "rc20", userId: "p5", courseId: "gc1", type: "competition", champId: c20.id, compId: null, date: Date.now(), index: 8, scores: gc20.pars.map((par) => par + 1), putts: zeros(), fir: zeros(), gir: zeros(), details: null });
+const rc20 = w.state.rounds.filter((r) => r.id === "rc20")[0];
+ok(w.cardChampSf(rc20, false) === 18, "20af: Stableford brut — 18 bogeys = 18 points");
+let recvSum = 0;
+for (let h = 0; h < 18; h++) recvSum += w.strokesReceived(8, gc20, h);
+ok(w.cardChampSf(rc20, true) === 18 + recvSum, "20ag: Stableford net — coups reçus ajoutés trou par trou");
+
+/* 20ah-20ak : compétitions multiples, classements par compétition et par série */
+c20.comps = [
+  { id: "k20a", name: "Compétition A", date: Date.now() - 86400e3, courseId: "gc1", note: "" },
+  { id: "k20b", name: "Compétition B", date: Date.now(), courseId: "gc1", note: "" },
+];
+w.state.rounds.filter((r) => r.id === "rl20")[0].compId = "k20a";
+ok(w.compCountedRounds(c20, "k20a").length === 1 && w.compCountedRounds(c20, "k20b").length === 0, "20ah: cartes rattachées à la bonne compétition");
+const stA = w.champStandings(c20, { compId: "k20a" });
+ok(stA.length === 1 && stA[0].player.id === "p5", "20ai: classement limité aux cartes de la compétition");
+w.state.rounds.push({ id: "rp20", userId: "p6", courseId: "gc1", type: "competition", champId: c20.id, compId: "k20b", date: Date.now(), index: 18, scores: gc20.pars.map((par) => par + 2), putts: zeros(), fir: zeros(), gir: zeros(), details: null });
+const stB = w.champStandings(c20, { serieId: "s20b" });
+let expSfn = 0;
+for (let h = 0; h < 18; h++) expSfn += w.stablefordHole(gc20.pars[h] + 2, gc20.pars[h], w.strokesReceived(18, gc20, h));
+ok(stB.length === 1 && stB[0].player.id === "p6", "20aj: classement par série — seuls les inscrits de la série");
+ok(stB[0].sfb === 0 && stB[0].sfn === expSfn, "20ak: jamais de mélange — coups Stroke Play et points Stableford séparés");
+
+/* 20al : règle « série réévaluée » — réaffectation automatique à l'ajout d'une carte */
+p5.index = 20; c20.seriesMode = "reevalue";
+w.state.rounds.push({ id: "rp20b", userId: "p5", courseId: "gc1", type: "competition", champId: null, compId: null, date: Date.now(), index: 20, scores: gc20.pars.slice(), putts: zeros(), fir: zeros(), gir: zeros(), details: null });
+w.uiState.champId = c20.id; w.uiState.champTab = "general"; nav("groupes");
+click($$('[data-action="champ-manage"]')[0]);
+click($$('[data-action="champ-card-add"][data-id="rp20b"]')[0]);
+ok(w.champRegOf(c20, "p5").serieId === "s20b" && w.champRegOf(c20, "p5").serieLog.length === 1, "20al: série réévaluée automatiquement à la compétition (tracée)");
+p5.index = 8; c20.seriesMode = "fixe";
+
+/* 20am-20ao : modification de série — correction justifiée, formule verrouillée */
+const histBefore = c20.seriesHistory.length;
+ok(w.champSerieEdit(c20, "s20a", { name: "1re série" }, null, "me") === "justification", "20am: série commencée — correction sans justification refusée");
+ok(w.champSerieEdit(c20, "s20a", { name: "1re série" }, "erreur de saisie validée par le comité", "me") === "ok" && c20.seriesHistory.length === histBefore + 1, "20an: correction exceptionnelle justifiée, historisée");
+ok(w.champSerieEdit(c20, "s20a", { formula: "stableford-net" }, "justification", "me") === "formuleverrouillee", "20ao: la formule d'une série commencée ne peut plus changer");
+
+/* 20ap-20au : onglets de la page championnat */
+w.uiState.champId = c20.id; w.uiState.champTab = null; nav("groupes");
+const tabs20 = $$('[data-action="champ-tab"]').map((b) => b.dataset.v).join(",");
+ok(tabs20 === "general,comps,series,classements", "20ap: 4 onglets (Général, Compétitions, Séries, Classements)");
+click($$('[data-action="champ-tab"]').filter((b) => b.dataset.v === "comps")[0]);
+ok(/Compétition A/.test(viewText()), "20aq: onglet Compétitions — les compétitions de la saison");
+click($$('[data-action="champ-tab"]').filter((b) => b.dataset.v === "series")[0]);
+ok(/1re série/.test(viewText()), "20ar: onglet Séries — noms, intervalles et formules");
+click($$('[data-action="champ-tab"]').filter((b) => b.dataset.v === "classements")[0]);
+ok(/2e série/.test(viewText()), "20as: onglet Classements — un classement par série");
+w.uiState.champId = "c20m"; w.uiState.champTab = null; w.render();
+const tabsM = $$('[data-action="champ-tab"]').map((b) => b.dataset.v).join(",");
+ok(tabsM === "general,classements", "20at: Match Play — pas d'onglets Compétitions/Séries");
+click($$('[data-action="champ-tab"]').filter((b) => b.dataset.v === "classements")[0]);
+ok(/duel/i.test(viewText()), "20au: classements Match Play — résultat du duel uniquement");
+
+/* 20av-20ax : modale de modification — formule modifiable avant le début, verrouillée ensuite */
+w.openChampEditModal(c20f);
+ok(w.document.getElementById("ceFormula") !== null, "20av: formule modifiable tant que rien n'a commencé");
+w.document.getElementById("ceFormula").value = "stroke-net";
+click($$('[data-action="champ-edit-save"][data-id="c20f"]')[0]);
+ok(c20f.formula === "stroke-net", "20aw: formule changée avant le début");
+w.openChampEditModal(c20m);
+ok(w.document.getElementById("ceFormula") === null, "20ax: formule verrouillée — plus de sélecteur, même pour l'administrateur");
+w.closeModal();
+
+/* 20ay : nettoyage */
+w.state.groups = w.state.groups.filter((g) => g.id !== "g20");
+w.state.champs = w.state.champs.filter((c) => c.id !== "c20" && c.id !== "c20m" && c.id !== "c20f");
+w.state.rounds = w.state.rounds.filter((r) => ["rl20", "rc20", "rp20", "rp20b"].indexOf(r.id) === -1);
+w.state.players = w.state.players.filter((p) => p.id !== "p5" && p.id !== "p6");
+w.state.pronos = [];
+w.uiState.groupView = null; w.uiState.champId = null; w.uiState.champTab = null; w.uiState.champManage = false; w.uiState.champWiz = null;
+w.closeModal(); w.render();
+
 /* ---------- résultat ---------- */
 console.log("\n========================================");
 console.log("RESULTAT : " + PASS + " PASS / " + FAIL + " FAIL");

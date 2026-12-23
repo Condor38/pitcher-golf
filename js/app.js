@@ -58,7 +58,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "tableau", tabYear: "all", tabQuery: "", compileMetrics: ["vpar", "pts", "dist", "mind"], perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", statSelIds: null, statSelOpen: false, statSelTmp: null, perfChamp: "all", evoInfo: null, rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null, objForm: false, objFreq: "week", objMetric: "rounds", objTarget: 1, acCountry: "", champTab: null, champWiz: null };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "tableau", tabYear: "all", tabQuery: "", compileMetrics: ["vpar", "pts", "dist", "mind"], perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", statSelIds: null, statSelOpen: false, statSelTmp: null, perfChamp: "all", evoInfo: null, rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null, objForm: false, objFreq: "week", objMetric: "rounds", objTarget: 1, acCountry: "", champTab: null, champWiz: null, calPersMonth: null, calPersDay: null, groupPanel: null };
 /* Ressenti de partie : 4 réponses humoristiques, facultatif, jamais utilisé pour le score ni les badges de performance */
 var MOODS = [
   "Aujourd\u2019hui, le parcours m\u2019a d\u00e9roul\u00e9 le tapis rouge !",
@@ -168,6 +168,7 @@ function render() {
   else if (currentView === "stats") view.innerHTML = viewStats();
   else if (currentView === "groupes") view.innerHTML = viewGroupsPage();
   else if (currentView === "amis") view.innerHTML = viewFriends();
+  else if (currentView === "calendrier") view.innerHTML = viewCalendrier();
   else if (currentView === "profil") view.innerHTML = viewProfil();
   else if (currentView === "scorecard") view.innerHTML = viewScorecard();
   else if (currentView === "round") view.innerHTML = viewRound();
@@ -2040,6 +2041,94 @@ function pronoRankingHtml(g) {
   return html;
 }
 
+/* ==================== CALENDRIER PERSONNEL (onglet principal) ==================== */
+/* Vue consolidée : aucune donnée n'est stockée ni dupliquée. Sources uniques :
+   - mes parties (state.rounds où je suis l'auteur, prévues ou jouées) ;
+   - les événements des groupes dont je suis membre (g.events) ;
+   - les compétitions des championnats de mes groupes où mon inscription est validée ou en attente.
+   Toute modification de la source (date, annulation, désinscription) se répercute automatiquement. */
+function myCalEvents() {
+  var me = state.me;
+  var out = [];
+  (state.rounds || []).forEach(function (r) {
+    if (r.userId !== me) return;
+    out.push({ key: "r:" + r.id, date: r.date, time: null, title: r.name || (r.planned ? "Partie prévue" : "Partie"),
+      type: "partie", course: r.courseId ? courseById(r.courseId) : null, group: null, champ: null,
+      status: r.planned ? "prévue" : "jouée", desc: r.planned ? "Partie planifiée — enregistre ta carte après le jeu." : "" });
+  });
+  state.groups.filter(function (g) { return g.ownerId === me || g.members.indexOf(me) !== -1; }).forEach(function (g) {
+    (g.events || []).forEach(function (e) {
+      out.push({ key: "e:" + e.id, date: e.date, time: e.time || null, title: e.name, type: "groupe",
+        course: e.courseId ? courseById(e.courseId) : null, group: g, champ: null,
+        status: "membre du groupe", desc: e.desc || "", format: e.format || "" });
+    });
+    state.champs.filter(function (c2) { return c2.groupId === g.id; }).forEach(function (c2) {
+      var reg = champRegOf(c2, me);
+      if (!reg || (reg.status !== "in" && reg.status !== "pending")) return;
+      champComps(c2).forEach(function (k) {
+        out.push({ key: "k:" + k.id, date: k.date, time: null, title: k.name, type: "championnat",
+          course: k.courseId ? courseById(k.courseId) : null, group: g, champ: c2,
+          status: reg.status === "in" ? "inscrit" : "en attente", desc: k.note || "", formula: champFormulaLabel(c2) });
+      });
+    });
+  });
+  return out;
+}
+function calTypeLabel(t) { return t === "partie" ? "Partie" : t === "groupe" ? "Groupe" : "Championnat"; }
+function calPersBase() {
+  if (!uiState.calPersMonth) uiState.calPersMonth = calMonthStart(Date.now());
+  return uiState.calPersMonth;
+}
+function calPersGridHtml(events) {
+  var base = new Date(calPersBase());
+  var start = calMonthStart(calPersBase());
+  var offset = (new Date(start).getDay() + 6) % 7; /* lundi = 0 */
+  var daysInMonth = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+  var evDays = {};
+  events.forEach(function (it) {
+    var d = new Date(it.date);
+    if (d.getFullYear() === base.getFullYear() && d.getMonth() === base.getMonth()) {
+      if (!evDays[d.getDate()]) evDays[d.getDate()] = [];
+      evDays[d.getDate()].push(it);
+    }
+  });
+  var today = new Date();
+  var html = '<div class="cal-nav"><button class="btn btn-ghost btn-sm" data-action="cal-pers-prev">‹</button><b>' + base.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) + '</b><button class="btn btn-ghost btn-sm" data-action="cal-pers-next">›</button></div>';
+  html += '<div class="cal-grid">';
+  ["L", "M", "M", "J", "V", "S", "D"].forEach(function (l) { html += '<div class="cal-dow">' + l + "</div>"; });
+  for (var i = 0; i < offset; i++) html += '<div class="cal-day empty"></div>';
+  for (var d2 = 1; d2 <= daysInMonth; d2++) {
+    var isToday = d2 === today.getDate() && base.getMonth() === today.getMonth() && base.getFullYear() === today.getFullYear();
+    var evs = evDays[d2] || [];
+    var tip = evs.length ? evs.map(function (e) { return e.title; }).join(" · ") : ""; /* aperçu au survol (ordinateur) */
+    html += '<div class="cal-day clickable' + (isToday ? " today" : "") + (uiState.calPersDay === d2 ? " sel" : "") + '" data-action="cal-pers-day" data-d="' + d2 + '"' + (tip ? ' title="' + esc(tip) + '"' : "") + ">" + d2 + (evs.length ? '<span class="cal-dot"></span>' : "") + "</div>";
+  }
+  html += "</div>";
+  return { html: html, evDays: evDays };
+}
+function viewCalendrier() {
+  var evs = myCalEvents();
+  var grid = calPersGridHtml(evs);
+  var html = '<div class="hello"><h1>Calendrier</h1></div>';
+  html += '<div class="player-sub" style="margin:0 2px 10px">Tes parties, les événements de tes groupes et les compétitions des championnats où tu es inscrit — réunis automatiquement au même endroit, sans doublon.</div>';
+  html += '<div class="card" style="margin-bottom:12px">' + grid.html + "</div>";
+  /* Panneau de détails SOUS le calendrier */
+  var dSel = uiState.calPersDay;
+  var evsSel = dSel ? (grid.evDays[dSel] || []) : [];
+  html += '<div class="card" style="margin-bottom:12px"><div class="card-title">📅 Détails' +
+    (dSel ? '<span class="card-hint">' + dSel + " " + new Date(calPersBase()).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) + "</span>" : '<span class="card-hint">sélectionne un jour</span>') + "</div>";
+  if (!dSel) html += '<div class="player-sub">Touche ou clique un jour (les jours avec un point comportent des événements) pour afficher les détails ici.</div>';
+  else if (!evsSel.length) html += '<div class="player-sub">Aucun événement ce jour-là.</div>';
+  evsSel.forEach(function (it) {
+    html += '<div class="trophy-row clickable" data-action="calev-open" data-g="' + (it.group ? it.group.id : "") + '" data-e="' + it.key + '"><div class="tr-main"><div class="tr-name">' + esc(it.title) + ' <span class="pill comp">' + calTypeLabel(it.type) + "</span></div>" +
+      '<div class="tr-sub">' + (it.time ? "🕘 " + esc(it.time) + " · " : "") + (it.course ? "⛳ " + esc(it.course.name) + " · " : "") + (it.group ? "👥 " + esc(it.group.name) + " · " : "") + (it.champ ? "🏆 " + esc(it.champ.name) + " · " : "") + (it.formula ? esc(it.formula) + " · " : it.format ? esc(it.format) + " · " : "") + "participation : " + esc(it.status) + "</div>" +
+      (it.desc ? '<div class="tr-sub">' + esc(it.desc) + "</div>" : "") +
+      '</div><div class="rank-pts">›</div></div>';
+  });
+  html += "</div>";
+  return html;
+}
+
 /* ==================== GROUPES & CHAMPIONNATS (Carnet) ==================== */
 
 /* Liste des groupes + invitations reçues */
@@ -2168,17 +2257,19 @@ function viewGroupDetail() {
   var admin = isAdminOf(g);
   var html = '<div class="backbar"><button class="btn-back" data-action="group-back">' + ico("back") + "</button></div>";
   html += groupHeadHtml(g);
-  if (admin) html += '<div class="actions-row" style="margin:0 0 14px">' +
-    '<button class="btn btn-ghost btn-sm" data-action="group-rename" data-id="' + g.id + '">✏️ Renommer</button>' +
-    '<button class="btn btn-ghost btn-sm" data-action="group-invite-open" data-id="' + g.id + '">+ Inviter</button>' +
-    '<button class="btn btn-primary btn-sm" data-action="champ-create-open" data-id="' + g.id + '">\ud83c\udfc6 Cr\u00e9er un championnat</button></div>';
-
-  /* Raccourcis de la page groupe : Championnats, Calendrier, Documents */
+  if (g.desc) html += '<div class="player-sub" style="margin:-6px 2px 12px;white-space:pre-wrap">' + esc(g.desc) + "</div>";
+  /* Boutons principaux de la page groupe : Modifier le groupe, Membres, Créer un championnat, Mes championnats */
+  html += '<div class="actions-row" style="margin:0 0 14px;flex-wrap:wrap">';
+  if (admin) html += '<button class="btn btn-ghost btn-sm" data-action="group-rename" data-id="' + g.id + '">✏️ Modifier le groupe</button>';
+  html += '<button class="btn btn-ghost btn-sm" data-action="group-panel">👥 Membres</button>';
+  if (admin) html += '<button class="btn btn-primary btn-sm" data-action="champ-create-open" data-id="' + g.id + '">🏆 Créer un championnat</button>';
+  html += '<button class="btn btn-primary btn-sm" data-action="champ-scroll" data-target="sec-champs">🏆 Mes championnats (' + state.champs.filter(function (cG) { return cG.groupId === g.id; }).length + ')</button></div>';
   html += '<div class="actions-row" style="margin:0 0 14px">' +
-    '<button class="btn btn-primary btn-sm" data-action="champ-scroll" data-target="sec-champs">\ud83c\udfc6 Championnats (' + state.champs.filter(function (cG) { return cG.groupId === g.id; }).length + ')</button>' +
-    '<button class="btn btn-ghost btn-sm" data-action="champ-scroll" data-target="sec-cal">\ud83d\udcc5 Calendrier</button>' +
-    '<button class="btn btn-ghost btn-sm" data-action="champ-scroll" data-target="sec-docs">\ud83d\udcce Documents</button></div>';
+    '<button class="btn btn-ghost btn-sm" data-action="champ-scroll" data-target="sec-cal">📅 Calendrier</button>' +
+    '<button class="btn btn-ghost btn-sm" data-action="champ-scroll" data-target="sec-docs">📎 Documents</button></div>';
 
+  if (uiState.groupPanel === "membres") {
+  html += (admin ? '<div class="actions-row" style="margin:0 0 14px"><button class="btn btn-ghost btn-sm" data-action="group-invite-open" data-id="' + g.id + '">+ Inviter</button></div>' : "");
   html += sectionTitle("Membres (" + g.members.length + ")", "le créateur et les administrateurs gèrent le groupe · quitter le groupe ne supprime jamais tes cartes ni tes résultats");
   html += '<div class="card list-card">';
   g.members.forEach(function (id, idx) {
@@ -2213,6 +2304,7 @@ function viewGroupDetail() {
   }
   if (!admin) {
     html += '<div class="actions-row" style="margin:0 0 14px"><button class="btn btn-danger btn-sm" data-action="group-leave" data-id="' + g.id + '">Quitter le groupe</button></div>';
+  }
   }
   var champs = state.champs.filter(function (c) { return c.groupId === g.id; });
   html += '<span id="sec-champs"></span>';
@@ -2255,8 +2347,8 @@ function cardChampVals(r) {
 }
 
 var CHAMP_CATS = [
-  { key: "net", label: "Net", note: "Classement Net : coups re\u00e7us d\u00e9duits (index + parcours), le plus bas total gagne." },
   { key: "brut", label: "Brut", note: "Classement Brut : total de coups sans ajustement, le plus bas gagne." },
+  { key: "net", label: "Net", note: "Classement Net : coups re\u00e7us d\u00e9duits (index + parcours), le plus bas total gagne." },
   { key: "birdies", label: "Birdies", note: "Plus grand nombre de birdies cumul\u00e9s sur les cartes compt\u00e9es." },
   { key: "pars", label: "Pars", note: "Plus grand nombre de pars cumul\u00e9s sur les cartes compt\u00e9es." },
   { key: "eagles", label: "Eagles", note: "Plus grand nombre d\u2019eagles (et mieux) cumul\u00e9s." },
@@ -2564,7 +2656,7 @@ function champTabsOf(c) {
   tabs.push({ key: "classements", label: "Classements" });
   return tabs;
 }
-function champDefaultTab(c) { return champFormula(c).kind === "match" ? "general" : "classements"; }
+function champDefaultTab(c) { return "general"; /* ouverture par défaut sur la synthèse Général */ }
 /* Liste de classement reutilisable (championnat, competition, serie) */
 function champRowsHtml(c, rows, metric) {
   var order = ["first", "second", "third"];
@@ -2639,6 +2731,20 @@ function viewChampDetail() {
     /* Inscriptions */
     html += champRegsHtml(c, g, admin);
 
+    /* Liste chronologique des événements du championnat : même source de données que le calendrier du groupe */
+    var gChEv = state.groups.filter(function (x) { return x.id === c.groupId; })[0];
+    var evChampList = champComps(c).map(function (k) { return { kind: "comp", date: k.date, name: k.name, id: k.id }; })
+      .concat((gChEv ? (gChEv.events || []) : []).filter(function (e) { return e.champId === c.id; }).map(function (e) { return { kind: "ev", date: e.date, name: e.name, id: e.id }; }))
+      .sort(function (a, b) { return a.date - b.date; });
+    html += sectionTitle("📅 Événements", "liste chronologique — créés ici, visibles aussi dans le calendrier du groupe et le calendrier personnel des inscrits");
+    html += '<div class="card" style="margin-bottom:12px">';
+    if (admin && gChEv) html += '<button class="btn btn-ghost btn-sm" style="margin-bottom:8px" data-action="event-create-open" data-id="' + gChEv.id + '" data-champ="' + c.id + '">+ Créer un événement du championnat</button>';
+    if (!evChampList.length) html += '<div class="player-sub">Aucune compétition ni événement programmé pour le moment.</div>';
+    evChampList.forEach(function (it) {
+      html += '<div class="trophy-row clickable" data-action="' + (it.kind === "comp" ? "champ-ev-comp" : "calev-open") + '" ' + (it.kind === "comp" ? "" : 'data-g="' + c.groupId + '" data-e="' + it.id + '"') + '><div class="tr-main"><div class="tr-name">' + esc(it.name) + '</div><div class="tr-sub">' + new Date(it.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" }) + " · " + (it.kind === "comp" ? "🏆 compétition" : "📅 événement") + '</div></div><div class="rank-pts">›</div></div>';
+    });
+    html += "</div>";
+
     /* Tableau Match Play (formules Match Play uniquement, ou tableau existant) */
     if (c.bracket || f.kind === "match") html += champBracketHtml(c, admin);
 
@@ -2705,6 +2811,18 @@ function viewChampDetail() {
       var nR = compCountedRounds(c, k.id).length;
       html += '<div class="card" style="margin-bottom:12px"><div class="card-title">\ud83c\udfc6 ' + esc(k.name) + '<span class="card-hint">' + new Date(k.date).toLocaleDateString("fr-FR") + "</span></div>";
       html += '<div class="player-sub" style="margin-bottom:6px">' + (cc ? "\u26f3 " + esc(cc.name) + " \u00b7 " : "") + esc(f.label) + " \u00b7 " + nR + " carte" + (nR > 1 ? "s" : "") + (k.note ? " \u00b7 " + esc(k.note) : "") + "</div>";
+      /* Statut de la compétition + inscription directement depuis sa page (terminée = résultats seulement) */
+      var dKs = new Date(k.date); dKs.setHours(23, 59, 59, 999);
+      var dK0 = new Date(k.date); dK0.setHours(0, 0, 0, 0);
+      var nowK = new Date();
+      var stK = dKs < nowK ? "Terminée" : (dK0 <= nowK ? "En cours" : "À venir");
+      var regMeK = champRegOf(c, state.me);
+      var regTxtK = "Statut : " + stK;
+      if (stK === "Terminée") regTxtK += " · résultats ci-dessous";
+      else if (regMeK && (regMeK.status === "in" || regMeK.status === "pending")) regTxtK += " · tu es inscrit ✓";
+      else if (c.status === "inscriptions") regTxtK += ' · <button class="btn btn-primary btn-sm" data-action="reg-join">' + (c.regValid === "manuel" ? "Demander mon inscription" : "M'inscrire") + "</button>";
+      else regTxtK += " · " + esc(champStatusInfo(c).label);
+      html += '<div class="player-sub" style="margin-bottom:6px">' + regTxtK + "</div>";
       var rowsK = champStandings(c, { compId: k.id, metric: f.metric });
       if (rowsK.length) html += champRowsHtml(c, rowsK, f.metric);
       else html += '<div class="player-sub">Aucune carte rattach\u00e9e : assigne les cartes depuis l\u2019onglet G\u00e9n\u00e9ral (gestion des cartes).</div>';
@@ -2817,10 +2935,11 @@ function openGroupCreateModal() {
   openModal(html);
 }
 
-/* Modale de renommage */
+/* Modale « Modifier le groupe » : nom + présentation (le logo garde son bouton dédié, les documents leur section) */
 function openGroupRenameModal(g) {
-  openModal('<div class="sheet-title">Renommer le groupe</div><div class="form-grid">' +
+  openModal('<div class="sheet-title">Modifier le groupe</div><div class="form-grid">' +
     '<div class="field"><label>Nom du groupe</label><input id="grRename" value="' + esc(g.name) + '"></div>' +
+    '<div class="field"><label>Présentation / informations générales</label><textarea id="grDesc" rows="3">' + esc(g.desc || "") + "</textarea></div>" +
     '<button class="btn btn-primary btn-lg btn-block" data-action="group-rename-save" data-id="' + g.id + '">Enregistrer</button></div>');
 }
 
@@ -3173,7 +3292,7 @@ function openMatchResultModal(c, mid) {
 }
 
 /* Modale d'événement du calendrier */
-function openEventModal(g, ev) {
+function openEventModal(g, ev, defaultChampId) {
   var courses = getCourses();
   var champs = state.champs.filter(function (x) { return x.groupId === g.id; });
   var dISO = function (ts) { if (!ts) return todayISO(); var d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
@@ -3187,7 +3306,7 @@ function openEventModal(g, ev) {
     '<div class="field"><label>Formule de jeu</label><input id="evFormat" value="' + (ev ? esc(ev.format || "") : "") + '" placeholder="Ex. Stableford · Scramble · Match play"></div>' +
     '<div class="field"><label>Description / commentaires</label><textarea id="evDesc" rows="2">' + (ev ? esc(ev.desc || "") : "") + "</textarea></div>" +
     '<div class="field"><label>Associer à un championnat (facultatif)</label><select id="evChamp"><option value="">— événement indépendant —</option>' +
-    champs.map(function (cc) { return '<option value="' + cc.id + '"' + (ev && ev.champId === cc.id ? " selected" : "") + ">" + esc(cc.name) + "</option>"; }).join("") + "</select></div>" +
+    champs.map(function (cc) { return '<option value="' + cc.id + '"' + ((ev ? ev.champId === cc.id : defaultChampId === cc.id) ? " selected" : "") + ">" + esc(cc.name) + "</option>"; }).join("") + "</select></div>" +
     '<button class="btn btn-primary btn-lg btn-block" data-action="event-save" data-id="' + g.id + '">' + (ev ? "Enregistrer" : "📅 Créer l'événement") + "</button></div>");
 }
 
@@ -6992,8 +7111,12 @@ document.addEventListener("click", function (e) {
   else if (action === "group-rename-save") {
     var grn = val("grRename");
     var gR = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
-    if (gR && grn) { gR.name = grn; saveState(); }
-    closeModal(); render(); toast("Groupe renommé ✓");
+    if (gR && grn) {
+      gR.name = grn;
+      gR.desc = val("grDesc") || "";
+      saveState();
+    }
+    closeModal(); render(); toast("Groupe modifié ✓");
   }
   else if (action === "group-inv-accept") {
     var gA = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
@@ -7074,6 +7197,7 @@ document.addEventListener("click", function (e) {
     if (tS && typeof tS.scrollIntoView === "function") { try { tS.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (eS) { tS.scrollIntoView(); } }
   }
   else if (action === "champ-tab") { uiState.champTab = el.dataset.v; render(); }
+  else if (action === "champ-ev-comp") { uiState.champTab = "comps"; render(); }
   else if (action === "champ-evo-tog") {
     var pid = el.dataset.id;
     if (uiState.champEvoHide === null || uiState.champEvoHide === undefined) {
@@ -7096,8 +7220,6 @@ document.addEventListener("click", function (e) {
     var cAdd = state.champs.filter(function (x) { return x.id === uiState.champId; })[0];
     var gA2 = cAdd ? state.groups.filter(function (x) { return x.id === cAdd.groupId; })[0] : null;
     if (rAdd && cAdd && gA2 && isAdminOf(gA2)) {
-      rAdd.champId = cAdd.id;
-      cAdd.formulaLocked = true; /* premiere carte comptee : la formule devient definitivement verrouillee */
       /* rattachement automatique a la competition du meme jour (meme parcours si connu) */
       if (!rAdd.compId && (cAdd.comps || []).length) {
         var dK2 = new Date(rAdd.date); dK2.setHours(12, 0, 0, 0);
@@ -7107,6 +7229,20 @@ document.addEventListener("click", function (e) {
         })[0];
         if (sameK) rAdd.compId = sameK.id;
       }
+      /* Règle : une carte ne compte dans le championnat que si elle correspond à une compétition
+         officiellement paramétrée, pour un joueur dont l'inscription est validée.
+         Les parties amicales ne sont jamais intégrées automatiquement. */
+      var rgAdd = champRegOf(cAdd, rAdd.userId);
+      if (!rgAdd || rgAdd.status !== "in") {
+        toast("Carte non comptée : " + (rgAdd ? "l'inscription de ce joueur n'est pas encore validée" : "ce joueur n'est pas inscrit à ce championnat") + ". Les parties amicales ne sont jamais intégrées automatiquement.");
+        return;
+      }
+      if ((cAdd.comps || []).length && !rAdd.compId) {
+        toast("Carte non comptée : aucune compétition du championnat ne correspond à cette carte (même date et parcours attendus). Paramètre la compétition puis associe la carte.");
+        return;
+      }
+      rAdd.champId = cAdd.id;
+      cAdd.formulaLocked = true; /* premiere carte comptee : la formule devient definitivement verrouillee */
       /* regle des series reevaluees : reaffectation automatique a l'index du jour, toujours tracee */
       if (cAdd.seriesMode === "reevalue" && (cAdd.series || []).length) {
         var pA2 = playerById(rAdd.userId);
@@ -7449,7 +7585,7 @@ document.addEventListener("click", function (e) {
   }
   else if (action === "event-create-open") {
     var gEv = state.groups.filter(function (x) { return x.id === el.dataset.id; })[0];
-    if (gEv && isAdminOf(gEv)) openEventModal(gEv, null);
+    if (gEv && isAdminOf(gEv)) openEventModal(gEv, null, el.dataset.champ || null);
   }
   else if (action === "event-edit-open") {
     var gEe = state.groups.filter(function (x) { return x.id === uiState.groupView; })[0];
@@ -7475,6 +7611,27 @@ document.addEventListener("click", function (e) {
     }
     saveState(); closeModal(); render(); toast("Événement enregistré 📅");
   }
+  else if (action === "group-panel") { uiState.groupPanel = uiState.groupPanel === "membres" ? null : "membres"; render(); }
+  else if (action === "calev-open") {
+    var keyC = el.dataset.e || "";
+    if (keyC.indexOf("r:") === 0) {
+      uiState.roundId = keyC.slice(2);
+      currentView = "scorecard";
+      render();
+    } else if (keyC.indexOf("k:") === 0) {
+      var kcEv = state.champs.filter(function (x) { return (x.comps || []).some(function (k) { return k.id === keyC.slice(2); }); })[0];
+      if (kcEv) { uiState.champId = kcEv.id; uiState.champTab = "comps"; uiState.groupView = kcEv.groupId; currentView = "groupes"; render(); }
+    } else {
+      uiState.groupView = el.dataset.g;
+      currentView = "groupes";
+      render();
+      var tCal = document.getElementById("sec-cal");
+      if (tCal && typeof tCal.scrollIntoView === "function") { try { tCal.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (eCal) { tCal.scrollIntoView(); } }
+    }
+  }
+  else if (action === "cal-pers-day") { uiState.calPersDay = parseInt(el.dataset.d, 10); render(); }
+  else if (action === "cal-pers-prev") { var mPv = new Date(calPersBase()); mPv.setMonth(mPv.getMonth() - 1); uiState.calPersMonth = calMonthStart(mPv.getTime()); uiState.calPersDay = null; render(); }
+  else if (action === "cal-pers-next") { var mNx = new Date(calPersBase()); mNx.setMonth(mNx.getMonth() + 1); uiState.calPersMonth = calMonthStart(mNx.getTime()); uiState.calPersDay = null; render(); }
   else if (action === "event-del") {
     var gEd = state.groups.filter(function (x) { return x.id === uiState.groupView; })[0];
     var evD = gEd ? (gEd.events || []).filter(function (x) { return x.id === el.dataset.id; })[0] : null;

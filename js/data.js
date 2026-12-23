@@ -222,7 +222,7 @@ var COURSES = [
   },
   {
     id: "bougy",
-    name: "Golf Club La Côte — Signal de Bougy",
+    name: "Golf Park Signal de Bougie",
     city: "Bougy-Villars — Suisse 🇨🇭",
     pars: [5, 4, 4, 3, 4, 4, 3, 4, 4, 4, 3, 4, 4, 4, 4, 5, 3, 4],
     hcp: [11, 1, 7, 13, 9, 3, 17, 15, 5, 14, 18, 10, 16, 8, 12, 6, 4, 2],

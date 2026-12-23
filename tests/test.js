@@ -475,7 +475,7 @@ w.wizard = null;
 /* ---------- 14. Parcours réel Signal de Bougy + cartes du Championnat du Club ---------- */
 console.log("\n14. Parcours Signal de Bougy (La Côte) et cartes du Championnat du Club");
 const bougy = w.courseById("bougy");
-ok(bougy && bougy.id === "bougy" && bougy.name.indexOf("La Côte") !== -1 && bougy.name.indexOf("Signal de Bougy") !== -1, "14a: parcours « Golf Club La Côte — Signal de Bougy » dans la base");
+ok(bougy && bougy.id === "bougy" && bougy.name === "Golf Park Signal de Bougie", "14a: parcours « Golf Park Signal de Bougie » dans la base (appellation d’origine, fiche renommée, id inchangé)");
 ok(bougy.pars.length === 18 && bougy.pars.reduce((a, p) => a + p, 0) === 70, "14b: par 70 (18 trous)");
 ok(bougy.hcp.length === 18 && bougy.hcp.slice().sort((a, b) => a - b).every((v, i) => v === i + 1), "14c: SI = permutation 1-18");
 ok(bougy.cr === 68.4 && bougy.slope === 123 && bougy.meters.reduce((a, m) => a + m, 0) === 5481, "14d: CR 68.4, Slope 123, 5481 m");
@@ -514,7 +514,7 @@ w.currentView = "stats";
 w.uiState.statsTab = "cartes";
 w.render();
 const tv14 = viewText();
-ok(/Championnat du Club/.test(tv14) && /Signal de Bougy/.test(tv14), "14n: cartes visibles dans le Carnet (nom + parcours)");
+ok(/Championnat du Club/.test(tv14) && /Signal de Bougie/.test(tv14), "14n: cartes visibles dans le Carnet (nom + parcours)");
 ok(/86/.test(tv14) && /72/.test(tv14), "14o: scores 86 et 72 affichés dans le Carnet");
 
 /* ---------- 15. Mes graphiques : tous les choix visibles et sélectionnables ---------- */
@@ -714,6 +714,7 @@ ok(p2S18.values[0] === null && p2S18.values[1] === 1, "18e: p2 absent en comp\u0
 
 /* rendu du detail du championnat */
 w.uiState.champId = "c18";
+w.uiState.champTab = "classements"; /* ouverture par défaut = Général ; on teste ici l'onglet Classements */
 w.uiState.groupsPageTab = "groupes";
 w.uiState.groupView = null;
 nav("groupes");
@@ -746,6 +747,7 @@ ok(w.uiState.champEvoHide === null && w.uiState.champEvoInfo === null, "18n: r\u
 /* message si moins de 2 comp\u00e9titions */
 w.state.rounds = w.state.rounds.filter((r) => r.id !== "e18c" && r.id !== "e18d" && r.id !== "e18e");
 w.uiState.champId = "c18";
+w.uiState.champTab = "classements";
 w.uiState.champEvoHide = null;
 w.render();
 ok(/2 comp\u00e9titions/.test(viewText()) && /appara\u00eetra/.test(viewText()), "18o: message explicatif avec une seule comp\u00e9tition compt\u00e9e");
@@ -1019,6 +1021,146 @@ w.state.rounds = w.state.rounds.filter((r) => ["rl20", "rc20", "rp20", "rp20b"].
 w.state.players = w.state.players.filter((p) => p.id !== "p5" && p.id !== "p6");
 w.state.pronos = [];
 w.uiState.groupView = null; w.uiState.champId = null; w.uiState.champTab = null; w.uiState.champManage = false; w.uiState.champWiz = null;
+w.closeModal(); w.render();
+
+/* ---------- section 21 : navigation Calendrier, page groupe simplifiée, championnat Général, cartes maîtrisées ---------- */
+section(21, "Onglet Calendrier (agrégation sans doublon), page groupe simplifiée, ouverture sur Général, cartes de championnat maîtrisées, Brut avant Net");
+
+/* 21a : parcours renommé, historique intact */
+const bougy21 = w.courseById("bougy");
+ok(bougy21 && bougy21.name === "Golf Park Signal de Bougie", "21a: parcours « Golf Park Signal de Bougie » (appellation d'origine, fiche renommée)");
+ok(bougy21.pars.length === 18 && w.state.rounds.some((r) => r.courseId === "bougy"), "21b: données historiques du parcours conservées (18 trous, cartes existantes)");
+
+/* 21c : onglet Calendrier entre Partenaires et Vestiaire */
+const idxHtml21 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const navPos21 = (name) => idxHtml21.indexOf('data-nav="' + name + '"');
+ok(navPos21("calendrier") > navPos21("amis") && navPos21("calendrier") < navPos21("profil"), "21c: onglet Calendrier entre Partenaires et Vestiaire");
+nav("calendrier");
+ok(w.currentView === "calendrier" && w.document.querySelector(".cal-grid") !== null, "21d: vue Calendrier avec grille du mois");
+ok(w.document.querySelector(".cal-grid .cal-day.today") !== null, "21e: mois courant affiché par défaut (jour actuel marqué)");
+click($$('[data-action="cal-pers-next"]')[0]);
+click($$('[data-action="cal-pers-prev"]')[0]);
+ok(w.document.querySelector(".cal-grid .cal-day.today") !== null, "21f: navigation mois précédent/suivant");
+
+/* groupe et données de test */
+["p21"].forEach((id) => {
+  if (!w.state.players.some((p) => p.id === id)) w.state.players.push({ id: id, name: "Paula Une", index: 12, friend: true, progPts: 0, progStats: { played: 0, won: 0 } });
+});
+w.state.groups.push({ id: "g21", name: "Groupe 21", ownerId: "me", members: ["me", "p21", "u2"], pending: [], admins: [], logo: null, events: [], docs: [] });
+w.saveState();
+const g21 = w.state.groups.filter((g) => g.id === "g21")[0];
+const p21 = w.state.players.filter((p) => p.id === "p21")[0];
+
+/* 21g-21k : agrégation automatique — partie, événement de groupe, compétition où inscrit */
+const now21 = new Date();
+let dayDate21 = new Date(now21.getTime() + 2 * 86400e3);
+if (dayDate21.getMonth() !== now21.getMonth()) dayDate21 = new Date(now21.getFullYear(), now21.getMonth() + 1, 0, 9, 0, 0);
+dayDate21.setHours(9, 0, 0, 0);
+const dayTs = dayDate21.getTime();
+const dayNum = dayDate21.getDate();
+w.state.rounds.push({ id: "r21", userId: "me", courseId: "gc1", type: "amical", name: "Partie 21", date: dayTs, index: 14.2, scores: zeros(), putts: zeros(), fir: zeros(), gir: zeros(), details: null, oppScores: null });
+g21.events.push({ id: "e21", name: "Sortie 21", date: dayTs, time: "10:00", courseId: "gc1", format: "Stableford", desc: "Conviviale", champId: null, by: "me", created: Date.now() });
+w.state.champs.push({ id: "c21", groupId: "g21", name: "Championnat 21", start: Date.now(), end: Date.now() + 30 * 86400e3, format: "Stroke Play net", formula: "stroke-net", formulaLocked: false, rules: "", courses: [], series: [], comps: [{ id: "k21", name: "Étape 21", date: dayTs, courseId: "gc1", note: "" }], seriesHistory: [], status: "inscriptions", regMode: "ouvert", regValid: "auto", regOpen: null, regClose: null, regMax: 0, regs: [], bracket: null });
+const c21 = w.state.champs.filter((c) => c.id === "c21")[0];
+ok(w.myCalEvents().filter((e) => e.key === "r:r21").length === 1, "21g: ma partie apparaît automatiquement dans le calendrier");
+ok(w.myCalEvents().filter((e) => e.key === "e:e21").length === 1, "21h: l'événement de mon groupe apparaît automatiquement");
+ok(w.myCalEvents().filter((e) => e.key === "k:k21").length === 0, "21i: compétition sans inscription validée → absente du calendrier personnel");
+ok(w.champRegister(c21, "me") === "in" && w.myCalEvents().filter((e) => e.key === "k:k21").length === 1, "21j: compétition où je suis inscrit → apparaît automatiquement");
+w.champRegister(c21, "p21");
+ok(w.myCalEvents().filter((e) => e.key === "k:k21").length === 1, "21k: aucune duplication après d'autres inscriptions (source unique)");
+
+/* 21l-21p : sélection d'un jour → détails sous le calendrier, clic → page d'origine */
+nav("calendrier");
+click(w.document.querySelector('[data-action="cal-pers-day"][data-d="' + dayNum + '"]'));
+const panel21 = viewText();
+ok(/Détails/.test(panel21) && /Partie 21/.test(panel21) && /Sortie 21/.test(panel21) && /Étape 21/.test(panel21), "21l: sélection du jour — liste des événements sous le calendrier");
+ok(/Partie/.test(panel21) && /Groupe/.test(panel21) && /Championnat/.test(panel21), "21m: type de chaque événement affiché");
+ok(/participation : inscrit/.test(panel21) && /Stableford/.test(panel21), "21n: statut de participation, groupe, formule affichés");
+click($$('[data-action="calev-open"][data-e="k:k21"]')[0]);
+ok(w.currentView === "groupes" && w.uiState.champId === "c21" && w.uiState.champTab === "comps", "21o: clic sur une compétition → page Compétitions du championnat");
+nav("calendrier");
+click(w.document.querySelector('[data-action="calev-open"][data-e="r:r21"]'));
+ok(w.currentView === "scorecard", "21p: clic sur une partie → la carte dans le Carnet");
+nav("calendrier");
+click(w.document.querySelector('[data-action="calev-open"][data-e="e:e21"]'));
+ok(w.currentView === "groupes" && w.uiState.groupView === "g21", "21q: clic sur un événement de groupe → page du groupe");
+
+/* 21r-21u : liste chronologique des événements du championnat (même source de données) */
+w.uiState.champId = "c21"; w.uiState.champTab = null; nav("groupes");
+ok(/Événements/.test(viewText()) && /Étape 21/.test(viewText()), "21r: liste chronologique (date + intitulé) dans le championnat");
+click($$('[data-action="event-create-open"]')[0]);
+ok(w.document.getElementById("evName") !== null && w.document.getElementById("evChamp").value === "c21", "21s: l'administrateur crée un événement pré-associé au championnat");
+w.document.getElementById("evName").value = "Repas de fin de saison";
+w.document.getElementById("evDate").value = "2030-06-15";
+click($$('[data-action="event-save"]')[0]);
+ok(g21.events.some((e) => e.name === "Repas de fin de saison" && e.champId === "c21"), "21t: l'événement créé vit dans le calendrier du groupe avec sa référence championnat");
+ok(/Repas de fin de saison/.test(viewText()) && w.myCalEvents().some((e) => e.title === "Repas de fin de saison"), "21u: visible dans la liste du championnat et le calendrier personnel — une seule source, aucun doublon");
+
+/* 21v-21ab : page groupe simplifiée — 4 boutons principaux */
+w.uiState.groupView = "g21"; w.uiState.champId = null; w.uiState.groupPanel = null; nav("groupes");
+ok($$('[data-action="group-rename"]').length === 1 && /Modifier le groupe/.test(viewText()), "21v: bouton Modifier le groupe (administrateur)");
+ok($$('[data-action="group-panel"]').length === 1 && /Membres/.test(viewText()), "21w: bouton Membres");
+ok($$('[data-action="champ-create-open"]').length === 1 && /Créer un championnat/.test(viewText()), "21x: bouton Créer un championnat conservé");
+ok(/Mes championnats/.test(viewText()), "21y: accès « Mes championnats » (liste des championnats du groupe)");
+const memPat21 = "Membres \\(" + g21.members.length + "\\)";
+ok(!(new RegExp(memPat21)).test(viewText()), "21z: liste des membres masquée par défaut");
+click($$('[data-action="group-panel"]')[0]);
+ok((new RegExp(memPat21)).test(viewText()) && /Paula Une/.test(viewText()) && $$('[data-action="group-invite-open"]').length === 1, "21aa: bouton Membres → liste + Inviter (administrateur)");
+click($$('[data-action="group-panel"]')[0]);
+ok(!(new RegExp(memPat21)).test(viewText()), "21ab: le panneau Membres se referme");
+click($$('[data-action="group-rename"]')[0]);
+ok(w.document.getElementById("grRename") !== null && w.document.getElementById("grDesc") !== null, "21ac: modale Modifier le groupe — nom + présentation");
+w.document.getElementById("grRename").value = "Groupe 21 rebaptisé";
+w.document.getElementById("grDesc").value = "Le groupe des vendredis";
+click($$('[data-action="group-rename-save"]')[0]);
+ok(g21.name === "Groupe 21 rebaptisé" && g21.desc === "Le groupe des vendredis", "21ad: nom et présentation enregistrés");
+w.uiState.groupView = "g21"; nav("groupes");
+ok(/Le groupe des vendredis/.test(viewText()), "21ae: présentation affichée sous le nom du groupe");
+g21.name = "Groupe 21"; g21.desc = "";
+
+/* 21af-21aj : ouverture sur Général, compétitions avec statut et inscription */
+w.uiState.champId = "c21"; w.uiState.champTab = null; w.uiState.groupView = "g21"; nav("groupes");
+ok($$('[data-action="champ-tab"]').filter((b) => b.dataset.v === "general")[0].classList.contains("active") && /Championnat 21/.test(viewText()), "21af: ouverture par défaut sur l'onglet Général");
+ok(/Alex Martin/.test(viewText()) && /Paula Une/.test(viewText()), "21ag: liste des inscrits facilement accessible sur Général");
+click($$('[data-action="champ-tab"]').filter((b) => b.dataset.v === "comps")[0]);
+ok(/Statut : à venir/i.test(viewText()) || /Statut : À venir/.test(viewText()), "21ah: statut affiché pour chaque compétition");
+ok(/tu es inscrit/.test(viewText()), "21ai: déjà inscrit → statut clair, pas de bouton de ré-inscription");
+w.state.champs.push({ id: "c21b", groupId: "g21", name: "Championnat 21b", start: Date.now(), end: Date.now() + 30 * 86400e3, format: "Stroke Play net", formula: "stroke-net", formulaLocked: false, rules: "", courses: [], series: [], comps: [{ id: "k21b", name: "Étape 21b", date: dayTs, courseId: "gc1", note: "" }], seriesHistory: [], status: "inscriptions", regMode: "ouvert", regValid: "auto", regOpen: null, regClose: null, regMax: 0, regs: [], bracket: null });
+const c21b = w.state.champs.filter((c) => c.id === "c21b")[0];
+w.uiState.champId = "c21b"; w.uiState.champTab = "comps"; w.render();
+ok(/M'inscrire/.test(viewText()), "21aj: inscription possible directement depuis la page de la compétition (inscriptions ouvertes)");
+click($$('[data-action="reg-join"]')[0]);
+ok(w.champRegOf(c21b, "me") && w.champRegOf(c21b, "me").status === "in", "21ak: l'inscription depuis la compétition fonctionne (membre, éligible)");
+c21b.comps[0].date = Date.now() - 5 * 86400e3;
+w.uiState.champTab = "comps"; w.render();
+ok(/Terminée/.test(viewText()) && !/M'inscrire/.test(viewText()), "21al: compétition terminée → résultats, aucun formulaire d'inscription");
+
+/* 21am-21ao : cartes de championnat maîtrisées par l'administrateur */
+w.state.rounds.push({ id: "rx21", userId: "me", courseId: "gc1", type: "competition", champId: null, compId: null, date: Date.now() + 40 * 86400e3, index: 14.2, scores: w.courseById("gc1").pars.slice(), putts: zeros(), fir: zeros(), gir: zeros(), details: null });
+w.state.rounds.push({ id: "ry21", userId: "u2", courseId: "gc1", type: "competition", champId: null, compId: null, date: dayTs, index: 12, scores: w.courseById("gc1").pars.slice(), putts: zeros(), fir: zeros(), gir: zeros(), details: null });
+w.state.rounds.push({ id: "rz21", userId: "me", courseId: "gc1", type: "competition", champId: null, compId: null, date: dayTs, index: 14.2, scores: w.courseById("gc1").pars.slice(), putts: zeros(), fir: zeros(), gir: zeros(), details: null });
+w.uiState.champId = "c21"; w.uiState.champTab = "general"; w.render();
+click($$('[data-action="champ-manage"]')[0]);
+click($$('[data-action="champ-card-add"][data-id="rx21"]')[0]);
+const rx21 = w.state.rounds.filter((r) => r.id === "rx21")[0];
+ok(rx21.champId === null && rx21.compId === null, "21am: carte sans compétition correspondante refusée (aucune partie amicale intégrée d'office)");
+click($$('[data-action="champ-card-add"][data-id="ry21"]')[0]);
+const ry21 = w.state.rounds.filter((r) => r.id === "ry21")[0];
+ok(ry21.champId === null, "21an: joueur non inscrit → carte refusée même à la bonne date");
+click($$('[data-action="champ-card-add"][data-id="rz21"]')[0]);
+const rz21 = w.state.rounds.filter((r) => r.id === "rz21")[0];
+ok(rz21.champId === "c21" && rz21.compId === "k21", "21ao: l'administrateur compte une carte conforme (rattachée à la compétition du jour)");
+
+/* 21ap : classements — Brut avant Net */
+ok(w.CHAMP_CATS[0].key === "brut" && w.CHAMP_CATS[1].key === "net", "21ap: boutons de classement — Brut avant Net");
+
+/* nettoyage */
+w.state.groups = w.state.groups.filter((g) => g.id !== "g21");
+w.state.champs = w.state.champs.filter((c) => c.id !== "c21" && c.id !== "c21b");
+w.state.rounds = w.state.rounds.filter((r) => ["r21", "rx21", "ry21", "rz21"].indexOf(r.id) === -1);
+w.state.players = w.state.players.filter((p) => p.id !== "p21");
+w.state.pronos = [];
+w.uiState.groupView = null; w.uiState.champId = null; w.uiState.champTab = null; w.uiState.groupPanel = null; w.uiState.calPersDay = null; w.uiState.champManage = false;
 w.closeModal(); w.render();
 
 /* ---------- résultat ---------- */

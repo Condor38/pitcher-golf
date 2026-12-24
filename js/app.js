@@ -71,7 +71,7 @@ var wizard = null;
 
 /* ---------- Utilitaires ---------- */
 function esc(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 /* Badge mis en avant par un joueur (affiché à côté de son pseudo) */
 /* Cartes en compétition : seules comptent pour les badges de performance et la progression */
@@ -3473,9 +3473,9 @@ function viewStats() {
   }
 
   /* Zone 1 — sélection des parties utilisées pour les calculs */
-  html += '<div class="filters-zone"><div class="zone-title">🎛️ Parties analysées</div>';
+  html += '<details class="filters-zone"' + (uiState.filtersOpen ? " open" : "") + '><summary><span class="zone-title">🎛️ Filtrer les parties analysées</span></summary>';
   html += statsFiltersHtml(myRounds);
-  html += "</div>";
+  html += "</details>";
   /* Zone 2 — navigation entre les catégories statistiques */
   html += '<div class="cat-zone"><div class="zone-title">📊 Catégories statistiques</div><div class="chips perf-tabs">';
   PERF_TABS.forEach(function (t) {
@@ -8564,3 +8564,8 @@ function rankRowsFor(cat) {
 /* Hydratation des icônes statiques puis rendu initial */
 hydrateIcons();
 render();
+
+/* Mémorise l'ouverture des filtres entre deux rendus */
+document.addEventListener("toggle", function (e) {
+  if (e.target.matches && e.target.matches("details.filters-zone")) uiState.filtersOpen = e.target.open;
+}, true);

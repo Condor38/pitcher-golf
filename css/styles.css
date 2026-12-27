@@ -173,7 +173,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
   height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--line);
@@ -1589,3 +1589,6 @@ html, body {
 /* Filtres statistiques repliables */
 .filters-zone summary { cursor: pointer; min-height: 32px; display: list-item; align-content: center; }
 .filters-zone summary .zone-title { display: inline; }
+
+.navbtn .navlabel { font-size: 11px; }
+.segments.subnav { margin-bottom: 14px; }

@@ -1189,7 +1189,7 @@ nav("profil");
 ok(/pause/.test(viewText()), "22e: onglet Récompenses -> message humoristique de pause");
 var cssSrc = fs.readFileSync(path.join(ROOT, "css/styles.css"), "utf8");
 var appSrc = fs.readFileSync(path.join(ROOT, "js/app.js"), "utf8");
-ok(/\.tbadge \{/.test(cssSrc) && (cssSrc.match(/^\.badge \{/gm) || []).length === 1, "22f: CSS — un seul .badge (cloche), trophées renommés .tbadge");
+ok(/\.tbadge \{/.test(cssSrc) && (cssSrc.match(/^\.badge \{/gm) || []).length === 0 && /\.bell \.badge \{/.test(cssSrc), "22f: CSS — trophées renommés .tbadge, pastille scopée .bell .badge");
 ok(/flex-wrap: wrap/.test(cssSrc) && /\.pending-actions \{[^}]*flex: 1 0 100%/.test(cssSrc), "22g: CSS — boutons Accepter/Refuser sous le texte des invitations");
 ok(/pass\.length < 6/.test(appSrc), "22h: mot de passe minimum 6 caractères");
 w.uiState.profilTab = "reglages";

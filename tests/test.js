@@ -41,6 +41,12 @@ function ok(cond, label) {
 }
 function section(n, t) { console.log("\n== Section " + n + " : " + t + " =="); }
 
+/* Vague 1 — les tests valident les fonctionnalités complètes : interrupteurs remis à true
+   (la configuration par défaut de la version de test les masque — voir section 22). */
+w.CONFIG.SHOW_PRONOS = true;
+w.CONFIG.SHOW_REWARDS = true;
+w.uiState.statFiltersOpen = true;
+
 /* ---------- démarrage : session démo ---------- */
 w.render();
 click($('[data-action="auth-demo"]'));
@@ -1162,6 +1168,51 @@ w.state.players = w.state.players.filter((p) => p.id !== "p21");
 w.state.pronos = [];
 w.uiState.groupView = null; w.uiState.champId = null; w.uiState.champTab = null; w.uiState.groupPanel = null; w.uiState.calPersDay = null; w.uiState.champManage = false;
 w.closeModal(); w.render();
+
+/* ---------- Section 22 : vague 1 — configuration de test, masquages, filtres repliables ---------- */
+section(22, "Vague 1 : configuration de test, masquages, filtres repliables, avis");
+w.CONFIG.SHOW_PRONOS = false;
+w.CONFIG.SHOW_REWARDS = false;
+w.uiState.statFiltersOpen = false;
+if (!w.state.rounds.some(function (r) { return r.userId === w.state.me && !r.planned; })) {
+  w.state.rounds.push({ id: "r22", userId: w.state.me, courseId: "gc1", type: "amical", date: Date.now() - 3600e3, index: 14.2, scores: w.courseById("gc1").pars.slice(), details: null, oppScores: null });
+}
+nav("accueil");
+ok(/Version de test/.test(viewText()), "22a: bandeau version de test à l'accueil");
+nav("accueil");
+ok(!$("#sec-pronos"), "22b: section Pronostics masquée chez les partenaires");
+nav("profil");
+ok(!$('[data-action="profil-tab"][data-v="recompenses"]'), "22c: tuile Récompenses masquée dans le Vestiaire");
+ok(!/Niveau & XP/.test(viewText()), "22d: carte Niveau & XP masquée dans Mon profil");
+w.uiState.profilTab = "recompenses";
+nav("profil");
+ok(/pause/.test(viewText()), "22e: onglet Récompenses -> message humoristique de pause");
+var cssSrc = fs.readFileSync(path.join(ROOT, "css/styles.css"), "utf8");
+var appSrc = fs.readFileSync(path.join(ROOT, "js/app.js"), "utf8");
+ok(/\.tbadge \{/.test(cssSrc) && (cssSrc.match(/^\.badge \{/gm) || []).length === 1, "22f: CSS — un seul .badge (cloche), trophées renommés .tbadge");
+ok(/flex-wrap: wrap/.test(cssSrc) && /\.pending-actions \{[^}]*flex: 1 0 100%/.test(cssSrc), "22g: CSS — boutons Accepter/Refuser sous le texte des invitations");
+ok(/pass\.length < 6/.test(appSrc), "22h: mot de passe minimum 6 caractères");
+w.uiState.profilTab = "reglages";
+nav("profil");
+ok(/Donner mon avis/.test(viewText()), "22i: bouton Donner mon avis présent dans Réglages");
+click($('[data-action="feedback-open"]'));
+ok(/Formulaire en cours/.test($("#toast-root") ? $("#toast-root").textContent : ""), "22j: lien provisoire -> message d'attente (URL à renseigner)");
+w.uiState.profilTab = "profil";
+w.uiState.statsTab = "stats";
+nav("stats");
+ok($('[data-action="stat-filters-toggle"]') && !$('[data-action="perf-period"]'), "22k: filtres des statistiques repliés par défaut (bouton Modifier)");
+click($('[data-action="stat-filters-toggle"]'));
+ok(!!$('[data-action="perf-period"]'), "22l: clic Modifier -> filtres dépliés, puces de période visibles");
+click($('[data-action="stat-filters-toggle"]'));
+ok(!$('[data-action="perf-period"]'), "22m: re-clic -> filtres repliés à nouveau");
+w.CONFIG.SHOW_PRONOS = true;
+w.CONFIG.SHOW_REWARDS = true;
+w.uiState.statFiltersOpen = true;
+nav("profil");
+ok(!!$('[data-action="profil-tab"][data-v="recompenses"]') && /Niveau & XP/.test(viewText()), "22n: SHOW_REWARDS=true réaffiche la tuile Récompenses et les XP");
+nav("accueil");
+ok(!!$("#sec-pronos"), "22o: SHOW_PRONOS=true réaffiche la section Pronostics");
+w.state.rounds = w.state.rounds.filter(function (r) { return r.id !== "r22"; });
 
 /* ---------- résultat ---------- */
 console.log("\n========================================");

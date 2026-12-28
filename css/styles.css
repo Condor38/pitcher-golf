@@ -260,12 +260,12 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
 
 /* ---------- Actions en attente ---------- */
 .pending {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
 }
 .pending .ptext { flex: 1; min-width: 0; }
 .pending .ptitle { font-weight: 700; font-size: 14px; }
 .pending .psub { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
-.pending-actions { display: flex; gap: 8px; }
+.pending-actions { display: flex; gap: 8px; flex: 1 0 100%; justify-content: flex-end; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .chip-tag {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 10.5px; font-weight: 700;
@@ -814,16 +814,16 @@ input, select, textarea { font-family: inherit; font-size: 15px; color: var(--in
 .fw-btn.on { background: var(--green-600); border-color: var(--green-600); color: #fff; }
 
 /* Mérites (badges du profil) */
-.badge-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.badge {
+.tbadge-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tbadge {
   background: var(--card); border-radius: var(--radius); padding: 12px 8px; text-align: center;
   box-shadow: var(--shadow); border: 1.5px solid transparent;
 }
-.badge .b-emoji { font-size: 24px; line-height: 1; }
-.badge .b-name { font-size: 11.5px; font-weight: 800; margin-top: 5px; color: var(--ink); }
-.badge .b-desc { font-size: 9.5px; color: var(--ink-soft); margin-top: 2px; line-height: 1.35; }
-.badge.earned { border-color: var(--gold); background: linear-gradient(180deg, #fff8ea, #fff); }
-.badge.locked { opacity: 0.45; filter: grayscale(0.85); }
+.tbadge .b-emoji { font-size: 24px; line-height: 1; }
+.tbadge .b-name { font-size: 11.5px; font-weight: 800; margin-top: 5px; color: var(--ink); }
+.tbadge .b-desc { font-size: 9.5px; color: var(--ink-soft); margin-top: 2px; line-height: 1.35; }
+.tbadge.earned { border-color: var(--gold); background: linear-gradient(180deg, #fff8ea, #fff); }
+.tbadge.locked { opacity: 0.45; filter: grayscale(0.85); }
 
 /* Posts record dans le fil */
 .pill.record { background: var(--green-50); color: var(--green-700); }

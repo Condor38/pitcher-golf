@@ -1253,6 +1253,35 @@ nav("stats");
 ok($$('[data-action="perf-tab"]').length === 10, "23o: STATS_FULL=true réaffiche les 10 catégories");
 w.state.rounds = w.state.rounds.filter(function (r) { return r.id !== "r23"; });
 
+/* ---------- Section 24 : neutralisation des guillemets (esc) ---------- */
+section(24, "Neutralisation des guillemets dans les champs saisis");
+var appSrc24 = fs.readFileSync(path.join(ROOT, "js/app.js"), "utf8");
+ok(appSrc24.indexOf('&quot;') !== -1 && appSrc24.indexOf("&#39;") !== -1, "24a: esc() échappe les guillemets doubles et apostrophes");
+ok(w.esc('a"b<c') === "a&quot;b&lt;c", "24b: esc() neutralise guillemet et chevron");
+ok(w.esc("L\u2019\u00e9t\u00e9 d'Alice") === "L\u2019\u00e9t\u00e9 d&#39;Alice", "24c: esc() neutralise l'apostrophe");
+ok(w.esc("A&B") === "A&amp;B", "24d: échappement & inchangé");
+/* Injection dans un attribut value : la requête de recherche contient des guillemets */
+w.uiState.friendsQuery = 'x" autofocus onfocus="alert(1)';
+nav("amis");
+var inp24 = $("#friendSearch");
+ok(!!inp24 && inp24.value === w.uiState.friendsQuery, "24e: value intact malgré les guillemets (attribut non cassé)");
+ok(!!inp24 && inp24.getAttribute("onfocus") === null && inp24.getAttribute("autofocus") === null, "24f: aucun attribut injecté dans le champ");
+w.uiState.friendsQuery = "";
+/* Nom de groupe avec guillemets et balise : affichage en texte sûr + modale de renommage */
+var g24 = { id: "g24", name: 'Gr"oupe <b>Secret</b>', ownerId: "me", members: ["me"], pending: [], admins: [], logo: null, events: [], docs: [] };
+w.state.groups.push(g24);
+w.uiState.groupView = "g24";
+nav("groupes");
+ok(viewText().indexOf('Gr"oupe <b>Secret</b>') !== -1 && !$("#view b[href]"), "24g: nom de groupe affiché en texte (balise échappée)");
+click($('[data-action="group-rename"]'));
+var rin24 = $("#grRename");
+ok(!!rin24 && rin24.value === g24.name, "24h: champ renommage du groupe intact (guillemets et balise)");
+ok(!!rin24 && rin24.getAttribute("onfocus") === null, "24i: aucun attribut injecté dans la modale");
+w.closeModal();
+w.state.groups = w.state.groups.filter(function (g) { return g.id !== "g24"; });
+w.uiState.groupView = null;
+nav("accueil");
+
 /* ---------- résultat ---------- */
 console.log("\n========================================");
 console.log("RESULTAT : " + PASS + " PASS / " + FAIL + " FAIL");

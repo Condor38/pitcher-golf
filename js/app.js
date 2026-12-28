@@ -8,8 +8,11 @@
 var CONFIG = {
   SHOW_REWARDS: false,
   SHOW_PRONOS: false,
+  STATS_FULL: false,   /* catégories statistiques avancées (Scrambling, Maîtrise, Vue d'ensemble, Ma progression) */
   FEEDBACK_URL: ""
 };
+/* Hook de rendu post-affichage (graphiques interactifs, ex. dispersion des départs) */
+var viewPostRender = null;
 
 /* ---------- Icônes SVG ---------- */
 var ICONS = {
@@ -67,7 +70,7 @@ function scoreBadge(diff) {
 /* ---------- État d'interface ---------- */
 var currentView = "accueil";
 var lastRenderedView = null;
-var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "stats", perfTab: "tableau", tabYear: "all", tabQuery: "", compileMetrics: ["vpar", "pts", "dist", "mind"], perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", statSelIds: null, statSelOpen: false, statSelTmp: null, perfChamp: "all", evoInfo: null, rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null, objForm: false, objFreq: "week", objMetric: "rounds", objTarget: 1, acCountry: "", champTab: null, champWiz: null, calPersMonth: null, calPersDay: null, groupPanel: null, statFiltersOpen: false };
+var uiState = { roundId: null, playerId: null, playerBack: "amis", statsTab: "cartes", perfTab: "tableau", tabYear: "all", tabQuery: "", compileMetrics: ["vpar", "pts", "gir"], perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", profilTab: "profil", groupView: null, champId: null, champSort: "net", champManage: false, proStudentId: null, authTab: null, acHoles: 18, acName: "", acCity: "", dashScope: "round", statSelIds: null, statSelOpen: false, statSelTmp: null, perfChamp: "all", evoInfo: null, rankCat: "points", progYear: "total", chartMetric: "fir", chartA: null, chartB: null, objForm: false, objFreq: "week", objMetric: "rounds", objTarget: 1, acCountry: "", champTab: null, champWiz: null, calPersMonth: null, calPersDay: null, groupPanel: null, statFiltersOpen: false, perfCourseExcl: [], dispCourse: null };
 /* Ressenti de partie : 4 réponses humoristiques, facultatif, jamais utilisé pour le score ni les badges de performance */
 var MOODS = [
   "Aujourd\u2019hui, le parcours m\u2019a d\u00e9roul\u00e9 le tapis rouge !",
@@ -193,6 +196,7 @@ function render() {
   var n = unreadCount();
   badge.classList.toggle("hidden", n === 0);
   badge.textContent = n;
+  if (viewPostRender) { var fpr = viewPostRender; viewPostRender = null; try { fpr(); } catch (epr) { /* graphique non bloquant */ } }
   if (currentView !== lastRenderedView) { window.scrollTo(0, 0); var scv = document.getElementById("view"); if (scv) scv.scrollTop = 0; lastRenderedView = currentView; }
 }
 
@@ -1479,6 +1483,7 @@ function statsTableauHtml(rounds, myRounds) {
   var ag = aggregateStats(sel);
   var srs = ag.series;
   var dates = srs.map(function (x) { return x.date; });
+  if (!CONFIG.STATS_FULL) html += kpisBoardHtml(ag);
   var met = uiState.compileMetrics || [];
 
   html += sectionTitle("📊 Mes graphiques");
@@ -1521,11 +1526,15 @@ var PERF_TABS = [
   { key: "depart", label: "🏌️ Départ" },
   { key: "approches", label: "🚩 Approches" },
   { key: "putt", label: "⚪ Putting" },
-  { key: "scrambling", label: "🛟 Scrambling" },
-  { key: "maitrise", label: "🚧 Maîtrise" },
-  { key: "board", label: "🔍 Vue d'ensemble" },
-  { key: "match", label: "⚔️ Match play" },
-  { key: "progression", label: "🚀 Ma progression" },
+  { key: "match", label: "\u2694\ufe0f Match play" },
+];
+
+/* Catégories avancées : masquées par défaut (CONFIG.STATS_FULL) pour épurer la vue */
+var PERF_TABS_FULL = [
+  { key: "scrambling", label: "\ud83d\udedf Scrambling" },
+  { key: "maitrise", label: "\ud83d\udea7 Ma\u00eetrise" },
+  { key: "board", label: "\ud83d\udd0d Vue d'ensemble" },
+  { key: "progression", label: "\ud83d\ude80 Ma progression" },
 ];
 
 function statsFiltersHtml(myRounds) {
@@ -1542,13 +1551,16 @@ function statsFiltersHtml(myRounds) {
   html += '<button class="chip' + (manual ? " active" : "") + '" data-action="stat-sel-open">\u2611 S\u00e9lection manuelle' + (manual ? " \u00b7 " + uiState.statSelIds.length : "") + "</button>";
   html += "</div>";
   if (uiState.statSelOpen) html += statSelPanelHtml(myRounds);
+  var exclC = uiState.perfCourseExcl || [];
   html += '<div class="filter-bar">';
-  html += '<select id="statCourse" class="filter-select"><option value="all">Tous les parcours</option>';
+  html += '<div class="chips crs-chips" style="flex:1 0 100%">';
+  html += '<button class="chip sm ' + (!exclC.length ? "active" : "") + '" data-action="perf-course-all" title="Réinclure tous les parcours joués">⛳ Tous</button>';
   getCourses().forEach(function (c) {
     if (!used[c.id]) return;
-    html += '<option value="' + c.id + '"' + (uiState.perfCourse === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>";
+    var on = exclC.indexOf(c.id) === -1;
+    html += '<button class="chip sm ' + (on ? "active" : "") + '" data-action="perf-course-tog" data-c="' + c.id + '" title="' + esc(c.name) + (on ? " — cliquer pour exclure" : " — cliquer pour réinclure") + '">' + (on ? "\u2713 " : "\u2717 ") + esc(c.name) + "</button>";
   });
-  html += "</select>";
+  html += "</div>";
   var champKeys = Object.keys(champIds);
   if (champKeys.length) {
     html += '<select id="statChamp" class="filter-select"><option value="all">Toutes les comp\u00e9titions</option>' +
@@ -3487,12 +3499,13 @@ function viewStats() {
 
   /* Zone 1 — sélection des parties utilisées pour les calculs */
   var fLbl = uiState.statSelIds ? uiState.statSelIds.length + " partie(s) sélectionnée(s)" : ({ "5": "5 dernières", "10": "10 dernières", "20": "20 dernières", season: "Saison", all: "Toutes" })[uiState.perfPeriod] || "Toutes";
-  html += '<div class="filters-zone"><div class="zone-title">🎛️ Parties analysées<span class="card-hint">' + fLbl + '</span><button class="chip sm" style="margin-left:auto" data-action="stat-filters-toggle">' + (uiState.statFiltersOpen ? "Masquer" : "Modifier") + "</button></div>";
+  html += '<div class="filters-zone"><div class="zone-title">🎛️ Filtre \u2014 Parties analys\u00e9es<span class="card-hint">' + fLbl + '</span><button class="chip sm" style="margin-left:auto" data-action="stat-filters-toggle">' + (uiState.statFiltersOpen ? "Masquer" : "Modifier") + "</button></div>";
   if (uiState.statFiltersOpen) html += statsFiltersHtml(myRounds);
   html += "</div>";
   /* Zone 2 — navigation entre les catégories statistiques */
   html += '<div class="cat-zone"><div class="zone-title">📊 Catégories statistiques</div><div class="chips perf-tabs">';
-  PERF_TABS.forEach(function (t) {
+  var tabsVis = CONFIG.STATS_FULL ? PERF_TABS.concat(PERF_TABS_FULL) : PERF_TABS;
+  tabsVis.forEach(function (t) {
     html += '<button class="chip ' + (uiState.perfTab === t.key ? "active" : "") + '" data-action="perf-tab" data-tab="' + t.key + '">' + t.label + "</button>";
   });
   html += "</div></div>";
@@ -3500,6 +3513,7 @@ function viewStats() {
   var rounds = filterRounds(myRounds, {
     period: uiState.statSelIds ? null : uiState.perfPeriod,
     courseId: uiState.perfCourse,
+    courseExcl: uiState.perfCourseExcl || [],
     format: uiState.perfFormat,
     type: uiState.perfType,
     champ: uiState.perfChamp,
@@ -3514,7 +3528,7 @@ function viewStats() {
 
   if (uiState.perfTab === "tableau") html += statsTableauHtml(rounds, myRounds);
   else if (uiState.perfTab === "evolution") html += statsEvolution(ag);
-  else if (uiState.perfTab === "depart") html += statsDepart(ag);
+  else if (uiState.perfTab === "depart") html += statsDepart(ag, rounds);
   else if (uiState.perfTab === "approches") html += statsApproches(ag);
   else if (uiState.perfTab === "putt") html += statsPutt(ag);
   else if (uiState.perfTab === "scrambling") html += statsScrambling(ag);
@@ -3595,21 +3609,24 @@ function statsMatch(rounds) {
 }
 
 /* ----- Vue d'ensemble ----- */
-function statsBoard(ag, rounds) {
-  var html = '<div class="stat-grid">' +
+function kpisBoardHtml(ag) {
+  return '<div class="stat-grid">' +
     statCard(ag.count, "Parties") +
     statCard(ag.holesPlayed, "Trous joués") +
     statCard(signed(ag.avgVsPar), "Score moyen vs par") +
     statCard(signed(ag.avgVsParPerHole), "vs par / trou") +
     statCard(ag.best ? ag.best.points + " <small>pts</small>" : "–", "Meilleure carte") +
     statCard(fmtNum(ag.avgPoints) + " <small>pts</small>", "Moyenne Stableford") +
-    "</div>";
-
-  html += '<div class="gauge-row">' +
+    "</div>" +
+    '<div class="gauge-row">' +
     gaugeHtml(ag.girPct, "GIR", "#0e8a63") +
     gaugeHtml(ag.firPct, "FIR", "#3d51b5") +
     gaugeHtml(ag.parOrBetter, "Par ou mieux", "#d9a441") +
     "</div>";
+}
+
+function statsBoard(ag, rounds) {
+  var html = kpisBoardHtml(ag);
 
   if (ag.sgAvg) {
     html += '<div class="stat-card wide"><div class="card-title">Strokes gagnés <small>(vs joueur scratch)</small></div>' +
@@ -3943,13 +3960,33 @@ function greenZonesHtml(ag) {
 }
 
 /* ----- Départ (FIR) ----- */
-function statsDepart(ag) {
+function statsDepart(ag, rounds) {
   var dates = ag.series.map(function (x) { return x.date; });
   var html = '<div class="stat-grid">' +
     statCard(ag.firPct === null ? "–" : ag.firPct + "<small>%</small>", "Fairways touchés") +
     statCard(ag.firRecorded + "/" + ag.firEligible, "Départs renseignés") +
     statCard(ag.firLeft + ag.firRight, "Fairways ratés") +
     "</div>";
+  /* Dispersion des départs trou par trou (gauche / fairway / droite) — module js/dispersion.js */
+  var dspC = [];
+  (rounds || []).forEach(function (r) { if (r.details && r.details.length && dspC.indexOf(r.courseId) === -1) dspC.push(r.courseId); });
+  if (dspC.length) {
+    if (!uiState.dispCourse || dspC.indexOf(uiState.dispCourse) === -1) uiState.dispCourse = dspC[0];
+    var crsD = courseById(uiState.dispCourse);
+    var roundsD = rounds.filter(function (r) { return r.courseId === uiState.dispCourse && r.details; });
+    html += '<div class="stat-card wide"><div class="card-title">\ud83c\udfaf Dispersion des d\u00e9parts<span class="card-hint">gauche \u00b7 fairway \u00b7 droite</span></div>';
+    if (dspC.length > 1) {
+      html += '<div class="chips" style="margin-bottom:6px">' + dspC.map(function (cid) {
+        var cc = courseById(cid);
+        return '<button class="chip sm ' + (cid === uiState.dispCourse ? "active" : "") + '" data-action="disp-course" data-c="' + cid + '">' + esc(cc ? cc.name : "Parcours") + "</button>";
+      }).join("") + "</div>";
+    }
+    html += '<div id="dsp-host"></div></div>';
+    viewPostRender = function () {
+      var host = document.getElementById("dsp-host");
+      if (host && typeof renderDispersion === "function") renderDispersion(host, roundsD, crsD ? crsD.pars : []);
+    };
+  }
   html += cardWide("🚩 Précision au départ — jauge FIR par direction", firSemiGaugeHtml(ag));
   html += chartCard("Évolution du FIR (%)", ag.series.map(function (x) { return x.fir; }), { color: "#0b6e4f", unit: " %", axisX: "parties (ordre chronologique)", axisY: "% de fairways touch\u00e9s" }, dates);
   html += '<p class="note">Règles : les par 3 sont exclus · seuls les départs effectivement renseignés entrent dans les pourcentages · une donnée manquante n’est jamais un fairway raté.</p>';
@@ -7005,7 +7042,7 @@ document.addEventListener("click", function (e) {
     state.settings.notifPrefs[el.dataset.t] = state.settings.notifPrefs[el.dataset.t] === false ? true : false;
     saveState(); render();
   }
-  else if (action === "reset-demo") { resetState(); uiState = { statsTab: "stats", perfTab: "tableau", tabYear: "all", tabQuery: "", compileMetrics: ["vpar", "pts", "dist", "mind"], perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", statSelIds: null, statSelOpen: false, statSelTmp: null, perfChamp: "all", evoInfo: null }; currentView = "accueil"; render(); closeModal(); toast("Données de démonstration réinitialisées"); }
+  else if (action === "reset-demo") { resetState(); uiState = { statsTab: "cartes", perfTab: "tableau", tabYear: "all", tabQuery: "", compileMetrics: ["vpar", "pts", "gir"], perfPeriod: "all", perfCourse: "all", perfFormat: "all", perfType: "all", wizCourseFilter: "all", friendsQuery: "", statSelIds: null, statSelOpen: false, statSelTmp: null, perfChamp: "all", evoInfo: null }; currentView = "accueil"; render(); closeModal(); toast("Données de démonstration réinitialisées"); }
   else if (action === "edit-profile") openEditProfile();
   else if (action === "profile-save") {
     var nameIn = document.getElementById("editName");
@@ -7033,7 +7070,15 @@ document.addEventListener("click", function (e) {
     });
     saveState(); closeModal(); render(); toast("Profil mis à jour ✓");
   }
-    else if (action === "stat-filters-toggle") { uiState.statFiltersOpen = !uiState.statFiltersOpen; render(); }
+    else if (action === "perf-course-tog") {
+    var exC = uiState.perfCourseExcl = uiState.perfCourseExcl || [];
+    var ciC = exC.indexOf(el.dataset.c);
+    if (ciC === -1) exC.push(el.dataset.c); else exC.splice(ciC, 1);
+    render();
+  }
+  else if (action === "perf-course-all") { uiState.perfCourseExcl = []; render(); }
+  else if (action === "disp-course") { uiState.dispCourse = el.dataset.c; render(); }
+  else if (action === "stat-filters-toggle") { uiState.statFiltersOpen = !uiState.statFiltersOpen; render(); }
   else if (action === "feedback-open") {
     if (CONFIG.FEEDBACK_URL) { try { window.open(CONFIG.FEEDBACK_URL, "_blank"); } catch (e2) {} }
     else toast("Formulaire en cours d’installation — le lien arrive très bientôt !");

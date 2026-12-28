@@ -155,6 +155,7 @@ function filterRounds(rounds, f) {
   var out = rounds.slice().sort(function (a, b) { return b.date - a.date; });
   if (f) {
     if (f.courseId && f.courseId !== "all") out = out.filter(function (r) { return r.courseId === f.courseId; });
+    else if (f.courseExcl && f.courseExcl.length) out = out.filter(function (r) { return f.courseExcl.indexOf(r.courseId) === -1; });
     if (f.format === "9") out = out.filter(function (r) { return courseById(r.courseId).pars.length === 9; });
     if (f.format === "18") out = out.filter(function (r) { return courseById(r.courseId).pars.length === 18; });
     if (f.type && f.type !== "all") out = out.filter(function (r) { return r.type === f.type; });

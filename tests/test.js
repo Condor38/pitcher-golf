@@ -19,7 +19,7 @@ const dom = new JSDOM(`<!DOCTYPE html><html><body>
 </body></html>`, { url: "http://localhost/", runScripts: "outside-only", pretendToBeVisual: true });
 const w = dom.window;
 
-["js/data.js", "js/logic.js", "js/stats.js", "js/app.js"].forEach((f) => {
+["js/data.js", "js/logic.js", "js/stats.js", "js/dispersion.js", "js/app.js"].forEach((f) => {
   w.eval(fs.readFileSync(path.join(ROOT, f), "utf8"));
 });
 
@@ -46,6 +46,8 @@ function section(n, t) { console.log("\n== Section " + n + " : " + t + " =="); }
 w.CONFIG.SHOW_PRONOS = true;
 w.CONFIG.SHOW_REWARDS = true;
 w.uiState.statFiltersOpen = true;
+w.CONFIG.STATS_FULL = true;   /* les sections existantes valident les 10 catégories complètes */
+w.uiState.compileMetrics = ["vpar", "pts", "dist", "mind"];   /* défaut historique des graphiques pour les sections 12-15 */
 
 /* ---------- démarrage : session démo ---------- */
 w.render();
@@ -538,7 +540,7 @@ console.log("DBG cm=" + cmBtns.length + " perf=" + $$('[data-action="perf-tab"]'
 ok(cmBtns.length === w.TAB_METRICS.length, "15a: les " + w.TAB_METRICS.length + " choix de graphiques sont tous présents dans la page (aucun coupé)");
 ok(cmBtns.every((b) => w.document.body.contains(b) && b.textContent.length > 0), "15b: chaque choix de graphique est rendu avec son libellé");
 const perfBtns = $$('[data-action="perf-tab"]');
-ok(perfBtns.length === w.PERF_TABS.length, "15c: les " + w.PERF_TABS.length + " onglets de catégories statistiques sont tous présents");
+ok(perfBtns.length === (w.CONFIG.STATS_FULL ? w.PERF_TABS.length + w.PERF_TABS_FULL.length : w.PERF_TABS.length), "15c: tous les onglets de catégories statistiques sont présents");
 click(cmBtns[1]);
 ok(w.uiState.compileMetrics.indexOf("pts") !== -1 || w.uiState.compileMetrics.indexOf("vpar") !== -1, "15d: un choix de graphique reste cliquable (sélection mise à jour)");
 
@@ -1213,6 +1215,43 @@ ok(!!$('[data-action="profil-tab"][data-v="recompenses"]') && /Niveau & XP/.test
 nav("accueil");
 ok(!!$("#sec-pronos"), "22o: SHOW_PRONOS=true réaffiche la section Pronostics");
 w.state.rounds = w.state.rounds.filter(function (r) { return r.id !== "r22"; });
+
+/* ---------- Section 23 : carnet sur les Cartes, filtre des parcours, dispersion, épuration ---------- */
+section(23, "Carnet par défaut sur les Cartes, filtre des parcours, dispersion des départs, statistiques épurées");
+var appSrc23 = fs.readFileSync(path.join(ROOT, "js/app.js"), "utf8");
+ok(/statsTab: "cartes"/.test(appSrc23), "23a: le Carnet s'ouvre par défaut sur l'onglet Cartes");
+w.CONFIG.STATS_FULL = false;
+w.uiState.statsTab = "stats"; w.uiState.perfTab = "tableau"; w.uiState.statFiltersOpen = true;
+w.uiState.compileMetrics = ["vpar", "pts", "gir"];
+if (!w.state.rounds.some(function (r) { return r.id === "r23"; })) {
+  w.state.rounds.push({ id: "r23", userId: w.state.me, courseId: "gc1", type: "amical", date: Date.now() - 7200e3, index: 14.2, scores: w.courseById("gc1").pars.slice(), details: dets13, oppScores: null });
+}
+nav("stats");
+ok($$('[data-action="perf-tab"]').length === 6, "23b: 6 catégories de statistiques affichées (épuration)");
+ok(!$('[data-action="perf-tab"][data-tab="scrambling"]') && !$('[data-action="perf-tab"][data-tab="board"]'), "23c: Scrambling et Vue d'ensemble masqués");
+ok(/Score moyen vs par/.test(viewText()) && /Par ou mieux/.test(viewText()), "23d: indicateurs clés et jauges intégrés à l'onglet Tableau");
+ok($$('[data-action="compile-metric"]').length === 8, "23e: compilateur de graphiques complet (tout est décochable)");
+var coches23 = $$('[data-action="compile-metric"]').filter(function (b) { return b.textContent.indexOf("\u2713") !== -1; }).length;
+ok(coches23 === 3, "23f: 3 graphiques cochés par défaut (± Par, Points, GIR)");
+ok(/Filtre \u2014 Parties analys\u00e9es/.test(viewText()), "23g: zone renommée « Filtre — Parties analysées »");
+ok(!!$('[data-action="perf-course-all"]') && $$('[data-action="perf-course-tog"]').length >= 1, "23h: filtre parcours avec sélection globale « Tous »");
+var tog23 = $$('[data-action="perf-course-tog"]')[0];
+var wasOn23 = tog23.textContent.indexOf("\u2713") !== -1;
+click(tog23);
+ok(($$('[data-action="perf-course-tog"]')[0].textContent.indexOf("\u2717") !== -1) === wasOn23, "23i: décocher un parcours l'exclut du filtre");
+click($('[data-action="perf-course-all"]'));
+ok($$('[data-action="perf-course-tog"]').every(function (b) { return b.textContent.indexOf("\u2713") !== -1; }), "23j: « Tous » réinclut tous les parcours");
+click($('[data-action="perf-tab"][data-tab="depart"]'));
+ok(!!$("#dsp-host") && typeof w.renderDispersion === "function", "23k: carte Dispersion des départs dans l'onglet Départ");
+ok($("#dsp-host .dsp h3") && /Tous les trous/.test($("#dsp-host .dsp h3").textContent), "23l: dispersion rendue (vue Tous les trous)");
+ok($$("#dsp-host .dsp-row").length >= 5, "23m: une ligne par trou éligible (par 3 exclus) + Total");
+var rowDsp23 = $$("#dsp-host .dsp-row")[1];
+click(rowDsp23);
+ok(/Trou /.test($("#dsp-host .dsp h3").textContent), "23n: clic sur un trou -> dispersion de ce trou");
+w.CONFIG.STATS_FULL = true;
+nav("stats");
+ok($$('[data-action="perf-tab"]').length === 10, "23o: STATS_FULL=true réaffiche les 10 catégories");
+w.state.rounds = w.state.rounds.filter(function (r) { return r.id !== "r23"; });
 
 /* ---------- résultat ---------- */
 console.log("\n========================================");
